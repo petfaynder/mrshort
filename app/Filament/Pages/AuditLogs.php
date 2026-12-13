@@ -18,7 +18,7 @@ class AuditLogs extends Page implements HasTable
 
     protected static ?string $navigationIcon = 'heroicon-o-clipboard-document-list';
     protected static ?string $navigationLabel = 'Audit Logs';
-    protected static ?string $navigationGroup = 'System';
+    protected static ?string $navigationGroup = 'Sistem & Ayarlar';
     protected static ?int $navigationSort = 100;
     protected static string $view = 'filament.pages.audit-logs';
 

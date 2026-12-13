@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Clusters\Gamification;
+
 use App\Filament\Resources\TeamResource\Pages;
 use App\Filament\Resources\TeamResource\RelationManagers;
 use App\Models\Team;
@@ -16,7 +18,7 @@ class TeamResource extends Resource
     protected static ?string $model = Team::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-user-group';
-    protected static ?string $navigationGroup = 'Competitions';
+    protected static ?string $cluster = Gamification::class;
     protected static ?string $navigationLabel = 'Takımlar';
     protected static ?int $navigationSort = 11;
 

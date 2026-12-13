@@ -43,7 +43,7 @@ class CampaignTemplateResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-clipboard-document-list';
 
-    protected static ?string $navigationGroup = 'Reklam Yönetimi';
+    protected static ?string $navigationGroup = 'Finans & Reklam';
 
     protected static ?int $navigationSort = 1;
 

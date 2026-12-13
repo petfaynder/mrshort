@@ -51,10 +51,19 @@
                     <li><a href="{{ route('payout.rates') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
                         <span class="material-symbols-outlined text-lg">payments</span> Payout Rates
                     </a></li>
+                    <li><a href="{{ route('seo.cpm-calculator') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
+                        <span class="material-symbols-outlined text-lg">calculate</span> CPM Calculator
+                    </a></li>
+                    <li><a href="{{ route('seo.monetize', 'telegram') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
+                        <span class="material-symbols-outlined text-lg">send</span> Monetize Telegram
+                    </a></li>
+                    <li><a href="{{ route('seo.comparison', 'ouo-io') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
+                        <span class="material-symbols-outlined text-lg">compare_arrows</span> Alternatives
+                    </a></li>
                     <li><a href="{{ route('api.documentation') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
                         <span class="material-symbols-outlined text-lg">api</span> API Documentation
                     </a></li>
-                    @if(setting('blog_enabled', false))
+                    @if(setting('blog_enabled', true))
                     <li><a href="{{ route('blog.index') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
                         <span class="material-symbols-outlined text-lg">article</span> Blog
                     </a></li>

@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Clusters\Gamification;
+
 use App\Filament\Resources\StreakMilestoneResource\Pages;
 use App\Models\StreakMilestone;
 use App\Models\GamificationReward;
@@ -17,7 +19,7 @@ class StreakMilestoneResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-fire';
 
-    protected static ?string $navigationGroup = 'Features';
+    protected static ?string $cluster = Gamification::class;
 
     protected static ?string $navigationLabel = 'Streak Milestones';
 

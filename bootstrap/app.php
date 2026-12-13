@@ -15,6 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: \App\Http\Middleware\TrustProxies::class);
         $middleware->validateCsrfTokens(except: [
             '/payment/cryptomus/callback',
+            '/payment/gumroad/callback',
         ]);
         
         // Register middleware alias
@@ -31,6 +32,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             \App\Http\Middleware\CheckDeactivatedAccount::class,
             \App\Http\Middleware\SecurityHeaders::class,
+            \App\Http\Middleware\SeoRedirectAndNoIndex::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

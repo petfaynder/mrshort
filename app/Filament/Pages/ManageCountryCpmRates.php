@@ -25,7 +25,7 @@ class ManageCountryCpmRates extends Page implements HasForms
 
     protected static string $view = 'filament.pages.manage-country-cpm-rates';
 
-    protected static ?string $navigationGroup = 'Reklam Yönetimi';
+    protected static ?string $navigationGroup = 'Finans & Reklam';
 
     protected static ?string $navigationLabel = 'Ülke CPM Oranları';
 
@@ -205,7 +205,12 @@ class ManageCountryCpmRates extends Page implements HasForms
                     'advertiser_rate' => $advertiserRate,
                 ]
             );
+
+            \Illuminate\Support\Facades\Cache::forget("geo_country_cpm:{$country->iso_code}");
         }
+
+        \Illuminate\Support\Facades\Cache::forget('seo_live_country_cpm_rates');
+        \Illuminate\Support\Facades\Cache::forget('seo_llms_txt_v1');
 
         Notification::make()
             ->title('CPM rates updated successfully.')

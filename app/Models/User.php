@@ -200,6 +200,57 @@ class User extends Authenticatable implements FilamentUser
         return (float) ($this->link_earnings ?? 0) + (float) ($this->referral_earnings ?? 0);
     }
 
+    /**
+     * Atomically check and deduct balance from link_earnings first, then referral_earnings.
+     * Uses SELECT ... FOR UPDATE to prevent double-spend race conditions.
+     */
+    public function deductEarnings(float $amount): bool
+    {
+        if ($amount <= 0) {
+            return false;
+        }
+
+        return (bool) \Illuminate\Support\Facades\DB::transaction(function () use ($amount) {
+            $locked = static::where('id', $this->id)->lockForUpdate()->first();
+            if (!$locked) {
+                return false;
+            }
+
+            $linkEarnings = (float) ($locked->link_earnings ?? 0);
+            $referralEarnings = (float) ($locked->referral_earnings ?? 0);
+            $totalAvailable = $linkEarnings + $referralEarnings;
+
+            if ($totalAvailable + 0.0000001 < $amount) {
+                return false;
+            }
+
+            $fromLink = min($linkEarnings, $amount);
+            $fromReferral = max(0.0, $amount - $fromLink);
+
+            $locked->link_earnings = max(0.0, round($linkEarnings - $fromLink, 10));
+            $locked->referral_earnings = max(0.0, round($referralEarnings - $fromReferral, 10));
+            $locked->save();
+
+            $this->link_earnings = $locked->link_earnings;
+            $this->referral_earnings = $locked->referral_earnings;
+
+            return true;
+        });
+    }
+
+    /**
+     * Atomically refund an amount back to link_earnings (e.g. cancelled withdrawal).
+     */
+    public function refundEarnings(float $amount): void
+    {
+        if ($amount <= 0) {
+            return;
+        }
+
+        static::where('id', $this->id)->increment('link_earnings', $amount);
+        $this->refresh();
+    }
+
     public function getLevelAttribute(): int
     {
         return $this->userLevel ? $this->userLevel->level : 1;

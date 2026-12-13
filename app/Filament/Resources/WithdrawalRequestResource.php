@@ -20,7 +20,7 @@ class WithdrawalRequestResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-banknotes';
     
-    protected static ?string $navigationGroup = 'Finansal İşlemler';
+    protected static ?string $navigationGroup = 'Finans & Reklam';
     
     protected static ?string $navigationLabel = 'Para Çekme Talepleri';
     
@@ -29,18 +29,37 @@ class WithdrawalRequestResource extends Resource
     protected static ?string $pluralModelLabel = 'Para Çekme Talepleri';
     
     protected static ?int $navigationSort = 1;
-    
+
+    protected static ?string $recordTitleAttribute = 'id';
+
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['id', 'payment_method', 'user.name', 'user.email'];
+    }
+
+    public static function getGlobalSearchResultDetails(\Illuminate\Database\Eloquent\Model $record): array
+    {
+        return [
+            'Kullanıcı' => $record->user?->name ?? '-',
+            'Tutar' => '$' . number_format((float) $record->amount, 2),
+            'Durum' => $record->status,
+        ];
+    }
+
     public static function getNavigationBadge(): ?string
     {
-        $count = static::getModel()::where('status', 'pending')->count();
-        return $count > 0 ? (string) $count : null;
+        return cache()->remember('admin_nav_pending_withdrawals', 60, function () {
+            $count = static::getModel()::where('status', 'pending')->count();
+            return $count > 0 ? (string) $count : null;
+        });
     }
-    
+
     public static function getNavigationBadgeColor(): ?string
     {
-        // Flagged pending varsa kırmızı
-        $flaggedCount = static::getModel()::where('status', 'pending')->where('is_flagged', true)->count();
-        return $flaggedCount > 0 ? 'danger' : 'warning';
+        return cache()->remember('admin_nav_flagged_withdrawals_color', 60, function () {
+            $flaggedCount = static::getModel()::where('status', 'pending')->where('is_flagged', true)->count();
+            return $flaggedCount > 0 ? 'danger' : 'warning';
+        });
     }
 
     public static function form(Form $form): Form
@@ -287,14 +306,35 @@ class WithdrawalRequestResource extends Resource
                     ->label('Reddet')
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
-                    ->action(function (WithdrawalRequest $record): void {
+                    ->form([
+                        Forms\Components\Toggle::make('refund_balance')
+                            ->label('Bakiyeyi kullanıcıya iade et')
+                            ->helperText('Fraud/hile kaynaklı retlerde kapalı bırakın.')
+                            ->default(fn (WithdrawalRequest $record): bool => !$record->is_flagged),
+                        Forms\Components\Textarea::make('reason')
+                            ->label('Ret Nedeni')
+                            ->default('Your withdrawal request was rejected by admin.')
+                            ->rows(2),
+                    ])
+                    ->action(function (WithdrawalRequest $record, array $data): void {
                         $record->update(['status' => 'cancelled']);
-                        
-                        // Send email notification to user
-                        \App\Services\EmailService::sendWithdrawalStatusEmail($record, 'cancelled', 'Your withdrawal request was rejected by admin.');
-                        
+
+                        if (!empty($data['refund_balance']) && $record->user) {
+                            $record->user->refundEarnings((float) $record->amount);
+                        }
+
+                        cache()->forget('admin_nav_pending_withdrawals');
+                        cache()->forget('admin_nav_flagged_withdrawals_color');
+                        cache()->forget('admin_withdrawal_stats_overview');
+
+                        \App\Services\EmailService::sendWithdrawalStatusEmail(
+                            $record,
+                            'cancelled',
+                            $data['reason'] ?? 'Your withdrawal request was rejected by admin.'
+                        );
+
                         \Filament\Notifications\Notification::make()
-                            ->title('Talep reddedildi')
+                            ->title('Talep reddedildi' . (!empty($data['refund_balance']) ? ' (bakiye iade edildi)' : ''))
                             ->warning()
                             ->send();
                     })
@@ -305,6 +345,28 @@ class WithdrawalRequestResource extends Resource
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
+                    Tables\Actions\BulkAction::make('approve_clean')
+                        ->label('Temiz Talepleri Onayla')
+                        ->icon('heroicon-o-check-circle')
+                        ->color('success')
+                        ->requiresConfirmation()
+                        ->modalDescription('Seçili kayıtlar arasından yalnızca BEKLEMEDE ve İŞARETSİZ (clean) olanlar onaylanacaktır.')
+                        ->action(function (\Illuminate\Database\Eloquent\Collection $records): void {
+                            $approved = 0;
+                            foreach ($records as $record) {
+                                if ($record->status === 'pending' && !$record->is_flagged) {
+                                    $record->update(['status' => 'approved']);
+                                    \App\Services\EmailService::sendWithdrawalStatusEmail($record, 'approved');
+                                    $approved++;
+                                }
+                            }
+                            cache()->forget('admin_nav_pending_withdrawals');
+                            cache()->forget('admin_withdrawal_stats_overview');
+                            \Filament\Notifications\Notification::make()
+                                ->title("{$approved} temiz talep onaylandı")
+                                ->success()
+                                ->send();
+                        }),
                     Tables\Actions\DeleteBulkAction::make(),
                 ]),
             ]);

@@ -100,4 +100,22 @@ class BlogPost extends Model
     {
         return route('blog.show', $this->slug);
     }
+
+    /**
+     * Resolve featured image URL cleanly for both public asset paths (/images/...) and storage uploads.
+     */
+    public function getFeaturedImageUrlAttribute(): ?string
+    {
+        if (empty($this->featured_image)) {
+            return null;
+        }
+
+        if (str_starts_with($this->featured_image, 'http://')
+            || str_starts_with($this->featured_image, 'https://')
+            || str_starts_with($this->featured_image, '/')) {
+            return $this->featured_image;
+        }
+
+        return \Illuminate\Support\Facades\Storage::url($this->featured_image);
+    }
 }

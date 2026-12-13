@@ -19,7 +19,7 @@ class CpmTierResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-chart-bar';
     
-    protected static ?string $navigationGroup = 'Finansal İşlemler';
+    protected static ?string $navigationGroup = 'Finans & Reklam';
     
     protected static ?string $navigationLabel = 'CPM Seviyeleri';
     

@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Clusters\Gamification;
+
 use App\Filament\Resources\UserInventoryResource\Pages;
 use App\Filament\Resources\UserInventoryResource\RelationManagers;
 use App\Models\UserInventory;
@@ -19,7 +21,7 @@ class UserInventoryResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-archive-box';
     
-    protected static ?string $navigationGroup = 'Kullanıcı Yönetimi';
+    protected static ?string $cluster = Gamification::class;
     
     protected static ?string $navigationLabel = 'Kullanıcı Envanteri';
     

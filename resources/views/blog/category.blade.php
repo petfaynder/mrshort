@@ -1,6 +1,14 @@
 @extends('layouts.blog')
 
 @section('title', $category->name . ' - Blog - ' . setting('site_name', 'MrShort'))
+@section('meta_description', $category->description ?: ('Explore ' . $category->name . ' articles and link monetization guides on ' . setting('site_name', 'MrShort') . '.'))
+
+@push('head')
+<link rel="canonical" href="{{ route('blog.category', $category->slug) }}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{ $category->name }} - Blog - {{ setting('site_name', 'MrShort') }}">
+<meta property="og:url" content="{{ route('blog.category', $category->slug) }}">
+@endpush
 
 @section('content')
 <div class="min-h-screen bg-[#050505] relative overflow-hidden">
@@ -67,8 +75,8 @@
                         @foreach($posts as $post)
                         <article class="group bg-white/5 border border-white/10 rounded-2xl overflow-hidden hover:border-white/20 transition-all duration-300 hover:scale-[1.01]">
                             <a href="{{ route('blog.show', $post->slug) }}">
-                                @if($post->featured_image)
-                                <img src="{{ Storage::url($post->featured_image) }}" alt="{{ $post->title }}" class="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-500">
+                                @if($post->featured_image_url)
+                                <img src="{{ $post->featured_image_url }}" alt="{{ $post->title }}" class="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-500">
                                 @else
                                 <div class="w-full h-48 bg-gradient-to-br from-gray-800 to-gray-900 flex items-center justify-center">
                                     <span class="material-symbols-outlined text-5xl text-gray-700">article</span>

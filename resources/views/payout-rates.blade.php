@@ -3,8 +3,20 @@
 <head>
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-    <title>Payout Rates - MrShort</title>
-    <meta name="description" content="MrShort Payout Rates - Check our competitive CPM rates for different countries and start earning today."/>
+    @php
+        $payoutSchemas = [[
+            '@type' => 'BreadcrumbList',
+            'itemListElement' => [
+                ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => url('/')],
+                ['@type' => 'ListItem', 'position' => 2, 'name' => 'Payout Rates', 'item' => route('payout.rates')],
+            ],
+        ]];
+    @endphp
+    <x-seo-head
+        :title="'Payout Rates & Country CPM Table - ' . setting('site_name', 'MrShort')"
+        description="Check live country-by-country CPM payout rates on MrShort. Earn high revenue per 1,000 valid clicks with instant PayPal, Crypto, and Bank payouts."
+        :schemas="$payoutSchemas"
+    />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet"/>

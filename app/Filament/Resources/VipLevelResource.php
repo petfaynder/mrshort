@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Clusters\Gamification;
+
 use App\Filament\Resources\VipLevelResource\Pages;
 use App\Models\VipLevel;
 use Filament\Forms;
@@ -15,7 +17,7 @@ class VipLevelResource extends Resource
     protected static ?string $model = VipLevel::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-star';
-    protected static ?string $navigationGroup = 'Gamification';
+    protected static ?string $cluster = Gamification::class;
     protected static ?string $navigationLabel = 'VIP Seviyeleri';
     protected static ?int $navigationSort = 12;
 

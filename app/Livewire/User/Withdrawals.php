@@ -125,12 +125,8 @@ class Withdrawals extends Component
 
         // Wrap the entire operation in a transaction for true atomicity
         $success = \Illuminate\Support\Facades\DB::transaction(function () use ($user, $paymentDetails) {
-            // 1. Atomically check & decrement balance first
-            $affected = \App\Models\User::where('id', $user->id)
-                ->where('earnings', '>=', $this->withdrawal_amount)
-                ->decrement('earnings', $this->withdrawal_amount);
-
-            if (!$affected) {
+            // 1. Atomically check & deduct balance (link_earnings + referral_earnings)
+            if (!$user->deductEarnings((float) $this->withdrawal_amount)) {
                 return false; // Insufficient balance — transaction rolls back
             }
 
@@ -158,15 +154,20 @@ class Withdrawals extends Component
 
     public function cancelWithdrawal($id)
     {
-        $withdrawal = WithdrawalRequest::where('id', $id)->where('user_id', Auth::id())->where('status', 'pending')->first();
+        \Illuminate\Support\Facades\DB::transaction(function () use ($id) {
+            $withdrawal = WithdrawalRequest::where('id', $id)
+                ->where('user_id', Auth::id())
+                ->where('status', 'pending')
+                ->lockForUpdate()
+                ->first();
 
-        if ($withdrawal) {
-            // Atomically refund the balance
-            \App\Models\User::where('id', Auth::id())->increment('earnings', $withdrawal->amount);
+            if ($withdrawal) {
+                $withdrawal->status = 'cancelled';
+                $withdrawal->save();
 
-            $withdrawal->status = 'cancelled';
-            $withdrawal->save();
-        }
+                Auth::user()->refundEarnings((float) $withdrawal->amount);
+            }
+        });
     }
 
     public function render()

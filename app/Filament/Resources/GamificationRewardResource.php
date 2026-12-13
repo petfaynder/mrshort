@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Clusters\Gamification;
+
 use App\Filament\Resources\GamificationRewardResource\Pages;
 use App\Filament\Resources\GamificationRewardResource\RelationManagers;
 use App\Models\GamificationReward;
@@ -19,7 +21,7 @@ class GamificationRewardResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-gift';
     
-    protected static ?string $navigationGroup = 'Gamification';
+    protected static ?string $cluster = Gamification::class;
     
     protected static ?string $navigationLabel = 'Ödüller';
     

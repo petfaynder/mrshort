@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Clusters\Gamification;
+
 use App\Filament\Resources\LevelConfigurationResource\Pages;
 use App\Filament\Resources\LevelConfigurationResource\RelationManagers;
 use App\Models\LevelConfiguration;
@@ -19,7 +21,7 @@ class LevelConfigurationResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-arrow-trending-up';
     
-    protected static ?string $navigationGroup = 'Gamification';
+    protected static ?string $cluster = Gamification::class;
     
     protected static ?string $navigationLabel = 'Seviye Ayarları';
     

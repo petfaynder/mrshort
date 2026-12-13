@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Clusters\Gamification;
+
 use App\Filament\Resources\UserRewardResource\Pages;
 use App\Filament\Resources\UserRewardResource\RelationManagers;
 use App\Models\UserReward;
@@ -19,7 +21,7 @@ class UserRewardResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-gift';
     
-    protected static ?string $navigationGroup = 'Kullanıcı Yönetimi';
+    protected static ?string $cluster = Gamification::class;
     
     protected static ?string $navigationLabel = 'Kullanıcı Ödülleri';
     

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" fill="none">
+  <rect width="1200" height="675" rx="20" fill="#090d16"/>
+  <text x="64" y="84" font-family="monospace" font-size="13" font-weight="700" fill="#f472b6">CREATOR BONUSES &amp; GAMIFICATION</text>
+  <text x="64" y="138" font-family="system-ui, sans-serif" font-size="42" font-weight="900" fill="#ffffff">Stack Multipliers Beyond Base CPM</text>
+  <!-- Cards -->
+  <rect x="64" y="194" width="336" height="416" rx="20" fill="#101726" stroke="#f59e0b" stroke-opacity="0.4"/>
+  <text x="94" y="248" font-family="monospace" font-size="13" font-weight="700" fill="#fbbf24">MONTHLY VIP TIERS</text>
+  <text x="94" y="294" font-family="system-ui, sans-serif" font-size="28" font-weight="800" fill="#ffffff">Up to +20% CPM</text>
+  <text x="94" y="336" font-family="system-ui, sans-serif" font-size="15" fill="#94a3b8">Hit monthly earnings milestones</text>
+  <text x="94" y="360" font-family="system-ui, sans-serif" font-size="15" fill="#94a3b8">to unlock Bronze, Silver, Gold,</text>
+  <text x="94" y="384" font-family="system-ui, sans-serif" font-size="15" fill="#94a3b8">Platinum &amp; Diamond CPM boosts.</text>
+  <rect x="94" y="438" width="276" height="14" rx="7" fill="#1e293b"/>
+  <rect x="94" y="438" width="212" height="14" rx="7" fill="#f59e0b"/>
+  <text x="94" y="480" font-family="monospace" font-size="13" fill="#fde68a">Gold VIP • 76% to Platinum</text>
+
+  <rect x="432" y="194" width="336" height="416" rx="20" fill="#101726" stroke="#10b981" stroke-opacity="0.4"/>
+  <text x="462" y="248" font-family="monospace" font-size="13" font-weight="700" fill="#34d399">TELEGRAM TRAFFIC BOOST</text>
+  <text x="462" y="294" font-family="system-ui, sans-serif" font-size="28" font-weight="800" fill="#ffffff">+10% Verified</text>
+  <text x="462" y="336" font-family="system-ui, sans-serif" font-size="15" fill="#94a3b8">Share your links across Telegram</text>
+  <text x="462" y="360" font-family="system-ui, sans-serif" font-size="15" fill="#94a3b8">channels &amp; groups to earn an</text>
+  <text x="462" y="384" font-family="system-ui, sans-serif" font-size="15" fill="#94a3b8">extra 10% automatically tracked</text>
+  <text x="462" y="408" font-family="system-ui, sans-serif" font-size="15" fill="#94a3b8">on every paid click.</text>
+  <rect x="462" y="460" width="276" height="48" rx="12" fill="#10b981" fill-opacity="0.16" stroke="#10b981" stroke-opacity="0.4"/>
+  <text x="600" y="490" text-anchor="middle" font-family="monospace" font-size="14" font-weight="700" fill="#34d399">VERIFIED ACTIVE ✓</text>
+
+  <rect x="800" y="194" width="336" height="416" rx="20" fill="#101726" stroke="#6366f1" stroke-opacity="0.4"/>
+  <text x="830" y="248" font-family="monospace" font-size="13" font-weight="700" fill="#818cf8">DAILY REWARDS &amp; LEAGUES</text>
+  <text x="830" y="294" font-family="system-ui, sans-serif" font-size="28" font-weight="800" fill="#ffffff">Spin, Boxes &amp; XP</text>
+  <text x="830" y="336" font-family="system-ui, sans-serif" font-size="15" fill="#94a3b8">Keep daily streaks alive, open</text>
+  <text x="830" y="360" font-family="system-ui, sans-serif" font-size="15" fill="#94a3b8">Mystery Boxes, compete in Weekly</text>
+  <text x="830" y="384" font-family="system-ui, sans-serif" font-size="15" fill="#94a3b8">Competitions &amp; climb Battle Pass</text>
+  <text x="830" y="408" font-family="system-ui, sans-serif" font-size="15" fill="#94a3b8">seasons for cash prizes.</text>
+  <rect x="830" y="460" width="276" height="48" rx="12" fill="#6366f1" fill-opacity="0.2" stroke="#6366f1" stroke-opacity="0.5"/>
+  <text x="968" y="490" text-anchor="middle" font-family="monospace" font-size="14" font-weight="700" fill="#c7d2fe">14-Day Streak • +250 XP</text>
+</svg>

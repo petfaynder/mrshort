@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Clusters\Gamification;
+
 use App\Filament\Resources\DailyChallengePoolResource\Pages;
 use App\Models\DailyChallengePool;
 use Filament\Forms;
@@ -16,7 +18,7 @@ class DailyChallengePoolResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-clipboard-document-check';
 
-    protected static ?string $navigationGroup = 'Features';
+    protected static ?string $cluster = Gamification::class;
 
     protected static ?string $navigationLabel = 'Daily Challenges';
 

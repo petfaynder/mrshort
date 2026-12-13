@@ -21,7 +21,7 @@ class LinkClickResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-cursor-arrow-rays';
     
-    protected static ?string $navigationGroup = 'Link Management';
+    protected static ?string $navigationGroup = 'Yayıncılar & Linkler';
     
     protected static ?string $navigationLabel = 'Statistics Table';
     

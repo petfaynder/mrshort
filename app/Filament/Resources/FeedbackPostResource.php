@@ -16,7 +16,7 @@ class FeedbackPostResource extends Resource
     protected static ?string $model = FeedbackPost::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-chat-bubble-left-right';
-    protected static ?string $navigationGroup = 'Feedback System';
+    protected static ?string $navigationGroup = 'Destek & Topluluk';
 
     public static function form(Form $form): Form
     {

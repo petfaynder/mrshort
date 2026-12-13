@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Clusters\Gamification;
+
 use App\Filament\Resources\MysteryBoxResource\Pages;
 use App\Models\MysteryBox;
 use Filament\Forms;
@@ -16,7 +18,7 @@ class MysteryBoxResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-gift';
 
-    protected static ?string $navigationGroup = 'Features';
+    protected static ?string $cluster = Gamification::class;
 
     protected static ?string $navigationLabel = 'Mystery Boxes';
 

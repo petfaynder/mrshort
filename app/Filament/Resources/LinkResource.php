@@ -22,7 +22,7 @@ class LinkResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-link';
     
-    protected static ?string $navigationGroup = 'Link Yönetimi';
+    protected static ?string $navigationGroup = 'Yayıncılar & Linkler';
     
     protected static ?string $navigationLabel = 'Linkler';
     
@@ -30,7 +30,22 @@ class LinkResource extends Resource
     
     protected static ?string $pluralModelLabel = 'Linkler';
     
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 2;
+
+    protected static ?string $recordTitleAttribute = 'code';
+
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['code', 'original_url', 'title'];
+    }
+
+    public static function getGlobalSearchResultDetails(\Illuminate\Database\Eloquent\Model $record): array
+    {
+        return [
+            'Hedef' => \Illuminate\Support\Str::limit($record->original_url, 48),
+            'Tıklama' => number_format((int) $record->clicks),
+        ];
+    }
 
     public static function form(Form $form): Form
     {

@@ -10,10 +10,28 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="dns-prefetch" href="https://lh3.googleusercontent.com">
     
-    {{-- SEO Meta Tags from Site Settings --}}
-    <title>{{ setting('seo_meta_title', setting('site_name', 'MrShort') . ' - Monetize Your Links | Highest CPM Rates') }}</title>
-    <meta name="description" content="{{ setting('seo_description', 'Turn your links into revenue. Get the highest CPM rates in the industry, instant payouts, and powerful analytics.') }}"/>
-    <meta name="keywords" content="{{ setting('seo_keywords', 'link shortener, url shortener, earn money, monetize links') }}"/>
+    {{-- Full Technical SEO, Canonical, OpenGraph, Twitter & JSON-LD Schema --}}
+    @php
+        $homeSchemas = [[
+            '@type' => 'SoftwareApplication',
+            'name' => setting('site_name', 'MrShort'),
+            'applicationCategory' => 'BusinessApplication',
+            'operatingSystem' => 'Web',
+            'url' => url('/'),
+            'description' => setting('seo_description', 'Turn your links into revenue. Get the highest CPM rates in the industry, instant payouts, and powerful analytics.'),
+            'offers' => [
+                '@type' => 'Offer',
+                'price' => '0',
+                'priceCurrency' => 'USD',
+            ],
+        ]];
+    @endphp
+    <x-seo-head
+        :title="setting('seo_meta_title', setting('site_name', 'MrShort') . ' - Monetize Your Links | Highest CPM Rates')"
+        :description="setting('seo_description', 'Turn your links into revenue. Get the highest CPM rates in the industry, instant payouts, and powerful analytics.')"
+        :keywords="setting('seo_keywords', 'link shortener, url shortener, earn money, monetize links')"
+        :schemas="$homeSchemas"
+    />
     
     {{-- Favicon --}}
     @if(setting('favicon_url'))

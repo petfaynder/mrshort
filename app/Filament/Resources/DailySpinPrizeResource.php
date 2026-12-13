@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Clusters\Gamification;
+
 use App\Filament\Resources\DailySpinPrizeResource\Pages;
 use App\Models\DailySpinPrize;
 use Filament\Forms;
@@ -16,7 +18,7 @@ class DailySpinPrizeResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-gift';
 
-    protected static ?string $navigationGroup = 'Features';
+    protected static ?string $cluster = Gamification::class;
 
     protected static ?string $navigationLabel = 'Daily Spin';
 

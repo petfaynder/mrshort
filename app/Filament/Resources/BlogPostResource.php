@@ -16,9 +16,18 @@ class BlogPostResource extends Resource
 {
     protected static ?string $model = BlogPost::class;
     protected static ?string $navigationIcon = 'heroicon-o-document-text';
-    protected static ?string $navigationGroup = 'Content';
-    protected static ?string $navigationLabel = 'Posts';
-    protected static ?int $navigationSort = 1;
+    protected static ?string $navigationGroup = 'İçerik & SEO';
+    protected static ?string $navigationLabel = 'Blog Yazıları';
+    protected static ?string $modelLabel = 'Blog Yazısı';
+    protected static ?string $pluralModelLabel = 'Blog Yazıları';
+    protected static ?int $navigationSort = 3;
+
+    protected static ?string $recordTitleAttribute = 'title';
+
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['title', 'slug', 'excerpt'];
+    }
 
     public static function form(Form $form): Form
     {

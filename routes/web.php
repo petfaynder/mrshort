@@ -8,7 +8,20 @@ use App\Http\Controllers\LinkController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\Auth\GoogleController;
+use App\Http\Controllers\SeoController;
+use App\Http\Controllers\SeoLandingController;
 use App\Http\Controllers\TutorialController;
+
+// Technical SEO & GEO Endpoints
+Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->name('seo.sitemap');
+Route::get('/robots.txt', [SeoController::class, 'robots'])->name('seo.robots');
+Route::get('/llms.txt', [SeoController::class, 'llms'])->name('seo.llms');
+Route::get('/indexnow-key.txt', [SeoController::class, 'indexNowKey'])->name('seo.indexnow');
+
+// High-Intent SEO Landing Pages
+Route::get('/cpm-calculator', [SeoLandingController::class, 'cpmCalculator'])->name('seo.cpm-calculator');
+Route::get('/alternatives/{competitor}', [SeoLandingController::class, 'comparison'])->name('seo.comparison');
+Route::get('/monetize/{channel}', [SeoLandingController::class, 'monetize'])->name('seo.monetize');
 
 // Google OAuth Routes
 Route::get('/auth/google', [GoogleController::class, 'redirectToGoogle'])->name('auth.google');
@@ -137,72 +150,73 @@ Route::middleware('auth')->group(function () {
 
 require __DIR__.'/auth.php';
 
-Route::post('/links', [LinkController::class, 'store'])->name('links.store');
-// Guest Shorten Route (Public)
-Route::post('/guest/shorten', [LinkController::class, 'apiStore'])->name('guest.shorten');
+Route::post('/links', [LinkController::class, 'store'])
+    ->middleware('throttle:30,1')
+    ->name('links.store');
+
+// Guest Shorten Route (Public - rate limited to prevent abuse)
+Route::post('/guest/shorten', [LinkController::class, 'apiStore'])
+    ->middleware('throttle:20,1')
+    ->name('guest.shorten');
 
 // Shortlink captcha verification (POST only - captcha shown in interstitial overlay)
-Route::post('/go/{code}/captcha', [LinkController::class, 'verifyCaptcha'])->name('shortlink.captcha.verify');
+Route::post('/go/{code}/captcha', [LinkController::class, 'verifyCaptcha'])
+    ->middleware('throttle:30,1')
+    ->name('shortlink.captcha.verify');
 
 // Reklam Adımı Gösterim Route (MUST be before /{code} catch-all)
 Route::get('/link/{link:code}/step/{stepNumber}', [LinkController::class, 'showAdStep'])
     ->name('link.ad_step')
-    ->whereNumber('stepNumber'); // stepNumber'ın sayı olmasını sağla
+    ->whereNumber('stepNumber');
 
 // Click completion after all ad steps viewed
 Route::get('/link/{link:code}/complete', [LinkController::class, 'recordClickAndRedirect'])
     ->name('link.complete');
 
-// Shortlink redirect (catch-all - MUST be LAST)
-Route::get('/{code}', [LinkController::class, 'redirect'])
-    ->name('shortlink.redirect')
-    ->where('code', '^(?!admin|api|auth|livewire|storage|sanctum|filament|user|dashboard|profile|page|blog|feedback|login|register|logout|password|verify|confirm|link).*$');
-
-// Reklam Tıklama Takip Route (Yeni)
-Route::post('/ads/track-click/{adType}/{adId}', [LinkController::class, 'trackAdClick'])->name('ads.track-click');
+// Reklam Tıklama Takip Route
+Route::post('/ads/track-click/{adType}/{adId}', [LinkController::class, 'trackAdClick'])
+    ->middleware('throttle:60,1')
+    ->name('ads.track-click');
 
 // Yönetilebilir Sayfalar Route
 Route::get('/page/{slug}', [PageController::class, 'show'])->name('page.show');
 
 // Link istatistikleri route'u
 Route::get('/stats/{code}', [LinkController::class, 'showStats'])->name('stats');
-// Admin Login As User (Impersonation)
-// IMPORTANT: This SWITCHES your session to the user. Use incognito or different browser for admin panel.
+
+// Admin Login As User (Impersonation — POST only for CSRF protection)
 Route::middleware(['auth'])->group(function () {
-    // Start impersonating a user
-    Route::get('/admin/users/{user}/login-as', function (App\Models\User $user) {
-        // Only admins can impersonate
+    Route::post('/admin/users/{user}/login-as', function (App\Models\User $user) {
         if (!auth()->user()->is_admin) {
             abort(403);
         }
-        
-        // Store original admin ID so we can switch back
+
         session()->put('impersonating_from_admin_id', auth()->id());
-        
-        // Actually login as the target user
         \Illuminate\Support\Facades\Auth::login($user);
-        
+
         return redirect()->route('dashboard');
     })->name('admin.users.login-as');
-    
-    // Stop impersonating and return to admin
-    Route::get('/admin/stop-impersonation', function () {
+
+    Route::post('/admin/stop-impersonation', function () {
         $adminId = session()->get('impersonating_from_admin_id');
-        
+
         if (!$adminId) {
             return redirect()->route('dashboard');
         }
-        
-        // Clear impersonation session
+
         session()->forget('impersonating_from_admin_id');
-        
-        // Login back as admin
+
         $admin = App\Models\User::find($adminId);
-        if ($admin) {
+        if ($admin && $admin->is_admin) {
             \Illuminate\Support\Facades\Auth::login($admin);
         }
-        
+
         return redirect()->route('filament.admin.resources.users.index');
     })->name('admin.stop-impersonation');
 });
+
+// Shortlink redirect (catch-all - MUST be LAST)
+Route::get('/{code}', [LinkController::class, 'redirect'])
+    ->name('shortlink.redirect')
+    ->where('code', '^(?!admin|api|auth|livewire|storage|sanctum|filament|user|dashboard|profile|page|blog|feedback|login|register|logout|password|verify|confirm|link|stats|alternatives|monetize|cpm-calculator|sitemap\.xml|llms\.txt|robots\.txt|indexnow).*$');
 

@@ -19,7 +19,7 @@ class UserAdCampaignResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-user-group';
     
-    protected static ?string $navigationGroup = 'Reklam Yönetimi';
+    protected static ?string $navigationGroup = 'Finans & Reklam';
     
     protected static ?string $navigationLabel = 'User Ad Campaigns';
     

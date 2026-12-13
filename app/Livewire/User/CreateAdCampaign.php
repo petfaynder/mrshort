@@ -254,8 +254,11 @@ class CreateAdCampaign extends Component
 
         // Handle Payment
         if ($this->payment_method === 'balance') {
-             // Deduct balance
-            $user->decrement('earnings', $this->calculated_cost);
+            if (!$user->deductEarnings((float) $this->calculated_cost)) {
+                $campaign->delete();
+                $this->addError('payment_method', 'Insufficient balance for this campaign.');
+                return;
+            }
             $campaign->update(['payment_status' => 'paid']);
         } elseif ($this->payment_method === 'crypto') {
             try {

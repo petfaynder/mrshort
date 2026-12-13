@@ -1,19 +1,65 @@
 <?php
 
-namespace App\Filament\Resources\DashboardResource\Pages; // İdealde App\Filament\Pages olmalı
+namespace App\Filament\Resources\DashboardResource\Pages;
 
-// use App\Filament\Resources\DashboardResource; // Resource'a bağlı olmayacak
-use Filament\Pages\Page; // Page sınıfını kullanacağız
-use App\Livewire\AdminDashboardStats; // Livewire bileşenimizi import ediyoruz
+use App\Filament\Widgets\AdminExecutiveStatsWidget;
+use App\Filament\Widgets\PendingWithdrawalsTriageWidget;
+use App\Filament\Widgets\SystemHealthWidget;
+use App\Filament\Widgets\TrafficAndEarningsChartWidget;
+use Filament\Actions\Action;
+use Filament\Notifications\Notification;
+use Filament\Pages\Dashboard as BaseDashboard;
+use Illuminate\Support\Facades\Artisan;
 
-class Dashboard extends Page
+class Dashboard extends BaseDashboard
 {
-    // protected static string $resource = DashboardResource::class; // Resource'a bağlı olmayacak
+    protected static ?string $navigationIcon = 'heroicon-o-squares-2x2';
 
-    protected static ?string $navigationIcon = 'heroicon-o-home'; // Navigasyon ikonu
-    protected static ?string $navigationLabel = 'Anasayfa'; // Navigasyon etiketi (nullable string olarak düzeltildi)
-    protected static ?string $title = 'Admin Paneli Anasayfa'; // Sayfa başlığı
+    protected static ?string $navigationLabel = 'Komuta Merkezi';
 
-    protected static string $view = 'filament.resources.dashboard-resource.pages.dashboard';
+    protected static ?string $title = 'Komuta Merkezi';
+
+    protected static ?int $navigationSort = -10;
+
+    public function getColumns(): int | string | array
+    {
+        return [
+            'default' => 1,
+            'md' => 2,
+            'xl' => 3,
+        ];
+    }
+
+    public function getWidgets(): array
+    {
+        return [
+            AdminExecutiveStatsWidget::class,
+            TrafficAndEarningsChartWidget::class,
+            SystemHealthWidget::class,
+            PendingWithdrawalsTriageWidget::class,
+        ];
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('clear_cache')
+                ->label('Önbelleği Temizle')
+                ->icon('heroicon-o-arrow-path')
+                ->color('gray')
+                ->action(function (): void {
+                    Artisan::call('cache:clear');
+                    Notification::make()
+                        ->title('Uygulama önbelleği temizlendi')
+                        ->success()
+                        ->send();
+                }),
+            Action::make('user_dashboard')
+                ->label('Yayıncı Paneli')
+                ->icon('heroicon-o-arrow-top-right-on-square')
+                ->color('primary')
+                ->url(route('dashboard'))
+                ->openUrlInNewTab(),
+        ];
+    }
 }
-

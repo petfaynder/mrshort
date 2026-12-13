@@ -109,7 +109,7 @@ class SiteSetting extends Model
     /**
      * Cast value based on type
      */
-    protected static function castValue(SiteSetting $setting): mixed
+    public static function castValue(SiteSetting $setting): mixed
     {
         $value = $setting->value;
         

@@ -199,31 +199,37 @@ class LinkController extends Controller
             if (file_exists($databasePath)) {
                 try {
                     $reader = new Reader($databasePath);
-                    \Log::info('Starting GeoIP lookup.', ['ip' => $clientIp]);
                     $record = $reader->country($clientIp);
                     $countryIsoCode = $record->country->isoCode;
-                    \Log::info('GeoIP country code detected.', ['ip' => $clientIp, 'country_iso_code' => $countryIsoCode]);
 
-                    // Find Country model by ISO code
-                    $countryModel = \App\Models\Country::where('iso_code', $countryIsoCode)->first();
-                    if ($countryModel) {
-                        $countryId = $countryModel->id;
-                        \Log::info('Country found in database.', ['country_id' => $countryId, 'country_name' => $countryModel->name]);
-                        
-                        // Get country-specific CPM rate (publisher rate)
-                        $countryCpmRate = \App\Models\CpmRate::where('country_id', $countryId)->first();
-                        if ($countryCpmRate && $countryCpmRate->publisher_rate > 0) {
-                            $cpmRate = (float) $countryCpmRate->publisher_rate;
-                            \Log::info('Using country-specific CPM rate.', ['country_id' => $countryId, 'cpm_rate' => $cpmRate]);
+                    // Cached Country + Publisher CPM lookup (eliminates 2 DB queries per redirect)
+                    $countryInfo = \Illuminate\Support\Facades\Cache::remember(
+                        "geo_country_cpm:{$countryIsoCode}",
+                        300,
+                        function () use ($countryIsoCode) {
+                            $countryModel = \App\Models\Country::where('iso_code', $countryIsoCode)->first();
+                            if (!$countryModel) {
+                                return null;
+                            }
+                            $countryCpmRate = \App\Models\CpmRate::where('country_id', $countryModel->id)->first();
+                            return [
+                                'id' => $countryModel->id,
+                                'cpm' => ($countryCpmRate && $countryCpmRate->publisher_rate > 0)
+                                    ? (float) $countryCpmRate->publisher_rate
+                                    : 0.0,
+                            ];
                         }
-                    } else {
-                        \Log::warning('Country not found in database.', ['iso_code' => $countryIsoCode]);
+                    );
+
+                    if ($countryInfo) {
+                        $countryId = $countryInfo['id'];
+                        if ($countryInfo['cpm'] > 0) {
+                            $cpmRate = $countryInfo['cpm'];
+                        }
                     }
                 } catch (\Exception $e) {
-                    \Log::error('GeoIP query failed.', ['ip' => $request->ip(), 'error' => $e->getMessage(), 'trace' => $e->getTraceAsString()]);
+                    \Log::debug('GeoIP lookup failed.', ['ip' => $clientIp, 'error' => $e->getMessage()]);
                 }
-            } else {
-                \Log::warning('GeoLite2-Country.mmdb file not found.', ['path' => $databasePath]);
             }
 
             // Determine device, OS, browser, and bot status using Jenssegers/Agent
@@ -488,13 +494,11 @@ class LinkController extends Controller
                     $linkClick->update(['bonus_amount' => $bonusAmount]);
                 }
 
-                // Update user earnings (earnings is a computed accessor: link_earnings + referral_earnings)
-                $user->link_earnings += $earning;
+                // Atomically update user earnings to prevent race conditions under concurrent clicks
+                \App\Models\User::where('id', $user->id)->increment('link_earnings', $earning);
 
                 // Track monthly earnings for VIP level system
-                $user->increment('monthly_earnings', $earning);
-
-                $user->save();
+                \App\Models\User::where('id', $user->id)->increment('monthly_earnings', $earning);
 
                 // Process referral earnings if enabled
                 if ($user->referred_by_user_id && setting('enable_referrals', true)) {
@@ -503,8 +507,7 @@ class LinkController extends Controller
                         $referralCommissionRate = (float) setting('referral_commission_rate', 15) / 100;
                         $commissionAmount = $earning * $referralCommissionRate;
 
-                        $referrerUser->referral_earnings += $commissionAmount;
-                        $referrerUser->save();
+                        \App\Models\User::where('id', $referrerUser->id)->increment('referral_earnings', $commissionAmount);
 
                         // Log each commission as a transaction row for accurate daily chart breakdown
                         \App\Models\ReferralTransaction::create([

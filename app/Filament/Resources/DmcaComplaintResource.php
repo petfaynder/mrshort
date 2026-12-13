@@ -21,19 +21,21 @@ class DmcaComplaintResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-shield-exclamation';
 
-    protected static ?string $navigationLabel = 'DMCA Complaints';
+    protected static ?string $navigationLabel = 'DMCA Şikayetleri';
 
-    protected static ?string $navigationGroup = 'Support';
+    protected static ?string $navigationGroup = 'Destek & Topluluk';
 
-    protected static ?int $navigationSort = 10;
+    protected static ?int $navigationSort = 2;
 
-    protected static ?string $modelLabel = 'DMCA Complaint';
+    protected static ?string $modelLabel = 'DMCA Şikayeti';
 
-    protected static ?string $pluralModelLabel = 'DMCA Complaints';
+    protected static ?string $pluralModelLabel = 'DMCA Şikayetleri';
 
     public static function getNavigationBadge(): ?string
     {
-        return static::getModel()::where('status', 'pending')->count() ?: null;
+        return cache()->remember('admin_nav_pending_dmca', 60, function () {
+            return static::getModel()::where('status', 'pending')->count() ?: null;
+        });
     }
 
     public static function getNavigationBadgeColor(): ?string

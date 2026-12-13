@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Clusters\Gamification;
+
 use App\Filament\Resources\SeasonResource\Pages;
 use App\Models\Season;
 use App\Models\SeasonReward;
@@ -16,7 +18,7 @@ class SeasonResource extends Resource
     protected static ?string $model = Season::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-trophy';
-    protected static ?string $navigationGroup = 'Competitions';
+    protected static ?string $cluster = Gamification::class;
     protected static ?string $navigationLabel = 'Sezonlar & Battle Pass';
     protected static ?int $navigationSort = 10;
 

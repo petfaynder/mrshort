@@ -23,7 +23,7 @@ class UserResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-users';
     
-    protected static ?string $navigationGroup = 'Kullanıcı Yönetimi';
+    protected static ?string $navigationGroup = 'Yayıncılar & Linkler';
     
     protected static ?string $navigationLabel = 'Kullanıcılar';
     
@@ -32,6 +32,22 @@ class UserResource extends Resource
     protected static ?string $pluralModelLabel = 'Kullanıcılar';
     
     protected static ?int $navigationSort = 1;
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['name', 'email', 'register_ip'];
+    }
+
+    public static function getGlobalSearchResultDetails(\Illuminate\Database\Eloquent\Model $record): array
+    {
+        return [
+            'E-posta' => $record->email,
+            'Durum' => $record->status ?? 'active',
+            'Bakiye' => '$' . number_format((float) $record->earnings, 2),
+        ];
+    }
     
     // Performance fix: Use cache to avoid N+1 count per page load for the badge
     public static function getNavigationBadge(): ?string
@@ -116,18 +132,17 @@ class UserResource extends Resource
                                     Forms\Components\DateTimePicker::make('expiration')
                                         ->label('Plan Expiration Date')
                                         ->nullable(),
-                                    TextInput::make('earnings')
-                                        ->label('Total Earnings')
-                                        ->numeric()->step(0.0001)
-                                        ->default(0)
-                                        ->nullable(),
+                                    Forms\Components\Placeholder::make('computed_earnings')
+                                        ->label('Toplam Bakiye (Hesaplanan)')
+                                        ->content(fn (?User $record): string => $record ? '$' . number_format($record->earnings, 4) : '$0.0000')
+                                        ->helperText('Link + Referans kazançları toplamıdır.'),
                                     TextInput::make('link_earnings')
-                                        ->label('Link Earnings')
+                                        ->label('Link Kazançları')
                                         ->numeric()->step(0.0001)
                                         ->default(0)
                                         ->nullable(),
                                     TextInput::make('referral_earnings')
-                                        ->label('Referral Earnings')
+                                        ->label('Referans Kazançları')
                                         ->numeric()->step(0.0001)
                                         ->default(0)
                                         ->nullable(),
@@ -272,9 +287,12 @@ class UserResource extends Resource
                         default => 'secondary',
                     }),
                 Tables\Columns\TextColumn::make('earnings')
-                    ->label('Earnings')
-                    ->money('USD') // veya sistemin para birimi
-                    ->sortable(),
+                    ->label('Bakiye')
+                    ->getStateUsing(fn (User $record): float => $record->earnings)
+                    ->money('USD')
+                    ->sortable(query: function (Builder $query, string $direction): Builder {
+                        return $query->orderByRaw("(COALESCE(link_earnings, 0) + COALESCE(referral_earnings, 0)) {$direction}");
+                    }),
                 Tables\Columns\IconColumn::make('is_admin')
                     ->label('Admin')
                     ->boolean()
@@ -318,10 +336,17 @@ class UserResource extends Resource
             ->actions([
                 Tables\Actions\EditAction::make(),
                 Tables\Actions\Action::make('loginAsUser')
-                    ->label('Login as User')
+                    ->label('Kullanıcı Olarak Gir')
                     ->icon('heroicon-o-arrow-right-on-rectangle')
-                    ->url(fn (User $record): string => route('admin.users.login-as', ['user' => $record]))
-                    ->openUrlInNewTab(),
+                    ->color('info')
+                    ->requiresConfirmation()
+                    ->modalHeading('Kullanıcı Oturumuna Geç')
+                    ->modalDescription(fn (User $record): string => "{$record->name} ({$record->email}) hesabına geçiş yapmak istediğinize emin misiniz?")
+                    ->action(function (User $record) {
+                        session()->put('impersonating_from_admin_id', auth()->id());
+                        \Illuminate\Support\Facades\Auth::login($record);
+                        return redirect()->route('dashboard');
+                    }),
                 Tables\Actions\Action::make('deleteAccount')
                     ->label('Delete Account')
                     ->icon('heroicon-o-trash')

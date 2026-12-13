@@ -18,7 +18,7 @@ class ReportsResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-chart-bar';
 
-    protected static ?string $navigationGroup = 'Raporlar';
+    protected static ?string $navigationGroup = 'Yayıncılar & Linkler';
     
     protected static ?string $navigationLabel = 'Tıklama Raporları';
     

@@ -20,20 +20,29 @@ class TicketResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-ticket';
     
-    protected static ?string $navigationGroup = 'Support';
+    protected static ?string $navigationGroup = 'Destek & Topluluk';
     
-    protected static ?string $navigationLabel = 'Tickets';
+    protected static ?string $navigationLabel = 'Destek Talepleri';
     
-    protected static ?string $modelLabel = 'Ticket';
+    protected static ?string $modelLabel = 'Destek Talebi';
     
-    protected static ?string $pluralModelLabel = 'Tickets';
+    protected static ?string $pluralModelLabel = 'Destek Talepleri';
     
     protected static ?int $navigationSort = 1;
+
+    protected static ?string $recordTitleAttribute = 'subject';
+
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['subject', 'user.name', 'user.email'];
+    }
     
     public static function getNavigationBadge(): ?string
     {
-        $count = static::getModel()::where('status', 'open')->count();
-        return $count > 0 ? (string) $count : null;
+        return cache()->remember('admin_nav_open_tickets', 60, function () {
+            $count = static::getModel()::where('status', 'open')->count();
+            return $count > 0 ? (string) $count : null;
+        });
     }
     
     public static function getNavigationBadgeColor(): ?string

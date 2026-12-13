@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Clusters\Gamification;
+
 use App\Filament\Resources\GamificationGoalResource\Pages;
 use App\Filament\Resources\GamificationGoalResource\RelationManagers;
 use App\Models\GamificationGoal;
@@ -19,7 +21,7 @@ class GamificationGoalResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-flag';
     
-    protected static ?string $navigationGroup = 'Gamification';
+    protected static ?string $cluster = Gamification::class;
     
     protected static ?string $navigationLabel = 'Hedefler';
     

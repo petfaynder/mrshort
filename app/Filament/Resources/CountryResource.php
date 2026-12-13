@@ -19,7 +19,7 @@ class CountryResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-globe-alt';
     
-    protected static ?string $navigationGroup = 'Sistem Ayarları';
+    protected static ?string $navigationGroup = 'Sistem & Ayarlar';
     
     protected static ?string $navigationLabel = 'Ülkeler';
     

@@ -14,7 +14,7 @@ class BlogController extends Controller
     public function index(Request $request)
     {
         // Check if blog is enabled
-        if (!setting('blog_enabled', false)) {
+        if (!setting('blog_enabled', true)) {
             abort(404);
         }
 
@@ -62,7 +62,7 @@ class BlogController extends Controller
      */
     public function show(string $slug)
     {
-        if (!setting('blog_enabled', false)) {
+        if (!setting('blog_enabled', true)) {
             abort(404);
         }
 
@@ -94,7 +94,7 @@ class BlogController extends Controller
      */
     public function category(string $slug)
     {
-        if (!setting('blog_enabled', false)) {
+        if (!setting('blog_enabled', true)) {
             abort(404);
         }
 

@@ -29,7 +29,7 @@ class ShowBasicStatsCommand extends Command
     {
         $totalLinks = Link::count();
         $totalClicks = Link::sum('clicks');
-        $totalEarnings = User::sum('earnings');
+        $totalEarnings = (float) User::selectRaw('COALESCE(SUM(link_earnings + referral_earnings), 0) as total')->value('total');
 
         $this->info('--- Basic Statistics ---');
         $this->info("Total Links: {$totalLinks}");

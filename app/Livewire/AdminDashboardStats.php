@@ -70,9 +70,9 @@ class AdminDashboardStats extends Component
     public function loadStats()
     {
         // Temel Kazanç ve Görüntülenme Metrikleri
-        $this->totalPublisherEarnings = User::sum('earnings');
-        $this->totalLinkEarnings = User::sum('link_earnings');
-        $this->totalReferralEarnings = User::sum('referral_earnings');
+        $this->totalLinkEarnings = (float) User::sum('link_earnings');
+        $this->totalReferralEarnings = (float) User::sum('referral_earnings');
+        $this->totalPublisherEarnings = $this->totalLinkEarnings + $this->totalReferralEarnings;
         $this->totalViews = LinkClick::count();
 
         // Kullanıcı Aktivitesi Metrikleri

@@ -1,6 +1,15 @@
 @extends('layouts.blog')
 
 @section('title', 'Blog - ' . setting('site_name', 'MrShort'))
+@section('meta_description', 'Tips, tutorials, CPM optimization guides, and platform insights to maximize your link monetization earnings on ' . setting('site_name', 'MrShort') . '.')
+
+@push('head')
+<link rel="canonical" href="{{ route('blog.index') }}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Blog - {{ setting('site_name', 'MrShort') }}">
+<meta property="og:description" content="Tips, tutorials, and insights to help you maximize your link monetization earnings.">
+<meta property="og:url" content="{{ route('blog.index') }}">
+@endpush
 
 @section('content')
 <div class="min-h-screen bg-[#050505] relative overflow-hidden">
@@ -36,8 +45,8 @@
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                     @foreach($featuredPosts as $featured)
                     <a href="{{ route('blog.show', $featured->slug) }}" class="group relative bg-white/5 border border-white/10 rounded-2xl overflow-hidden hover:border-electric-blue/50 transition-all duration-300 hover:scale-[1.02]">
-                        @if($featured->featured_image)
-                        <img src="{{ Storage::url($featured->featured_image) }}" alt="{{ $featured->title }}" class="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-500">
+                        @if($featured->featured_image_url)
+                        <img src="{{ $featured->featured_image_url }}" alt="{{ $featured->title }}" class="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-500">
                         @else
                         <div class="w-full h-48 bg-gradient-to-br from-electric-blue/20 to-bright-magenta/20 flex items-center justify-center">
                             <span class="material-symbols-outlined text-5xl text-white/30">article</span>
@@ -108,8 +117,8 @@
                         @foreach($posts as $post)
                         <article class="group bg-white/5 border border-white/10 rounded-2xl overflow-hidden hover:border-white/20 transition-all duration-300 hover:scale-[1.01]">
                             <a href="{{ route('blog.show', $post->slug) }}">
-                                @if($post->featured_image)
-                                <img src="{{ Storage::url($post->featured_image) }}" alt="{{ $post->title }}" class="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-500">
+                                @if($post->featured_image_url)
+                                <img src="{{ $post->featured_image_url }}" alt="{{ $post->title }}" class="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-500">
                                 @else
                                 <div class="w-full h-48 bg-gradient-to-br from-gray-800 to-gray-900 flex items-center justify-center">
                                     <span class="material-symbols-outlined text-5xl text-gray-700">article</span>

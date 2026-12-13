@@ -39,15 +39,11 @@ class VisitorDetectionService
         // Şimdilik basit bir header kontrolü yapalım
         $countryCode = null;
         
-        // CloudFlare CF-IPCountry header'ı
+        // CloudFlare CF-IPCountry header'ı (güvenilir edge header)
         if ($request->header('CF-IPCountry')) {
             $countryCode = strtoupper($request->header('CF-IPCountry'));
         }
-        
-        // X-Country header (opsiyonel)
-        if (!$countryCode && $request->header('X-Country')) {
-            $countryCode = strtoupper($request->header('X-Country'));
-        }
+        // Not: X-Country gibi istemci tarafından sahtelenebilen header'lara güvenilmez.
         
         // Ülke kodunu doğrula
         if ($countryCode && $countryCode !== 'XX') {

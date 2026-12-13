@@ -19,7 +19,7 @@ class PageResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-document-text';
     
-    protected static ?string $navigationGroup = 'Sistem Ayarları';
+    protected static ?string $navigationGroup = 'İçerik & SEO';
     
     protected static ?string $navigationLabel = 'Sayfalar';
     

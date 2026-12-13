@@ -70,7 +70,13 @@ class PaymentController extends Controller
     {
         $data = $request->all();
 
-        Log::info('Gumroad webhook received', $data);
+        Log::info('Gumroad webhook received', ['sale_id' => $data['sale_id'] ?? null]);
+
+        // Validate webhook via Gumroad API before trusting payload
+        if (!$this->gumroadService->validateWebhook($data)) {
+            Log::warning('Gumroad webhook validation failed', ['sale_id' => $data['sale_id'] ?? null]);
+            return response()->json(['error' => 'Invalid webhook'], 403);
+        }
 
         // Extract campaign ID from custom fields
         $campaignId = $this->gumroadService->extractCampaignId($data);

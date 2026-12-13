@@ -23,10 +23,10 @@ class SiteSettings extends Page implements HasForms
 
     protected static ?string $navigationIcon = 'heroicon-o-cog-6-tooth';
     protected static string $view = 'filament.pages.site-settings';
-    protected static ?string $navigationGroup = 'System';
-    protected static ?string $navigationLabel = 'Site Settings';
-    protected static ?string $title = 'Site Settings';
-    protected static ?int $navigationSort = 100;
+    protected static ?string $navigationGroup = 'Sistem & Ayarlar';
+    protected static ?string $navigationLabel = 'Site Ayarları';
+    protected static ?string $title = 'Site Ayarları';
+    protected static ?int $navigationSort = 1;
 
     public ?array $data = [];
 
@@ -70,13 +70,12 @@ class SiteSettings extends Page implements HasForms
             $this->data[$key] = $value;
         }
         
-        // Override with actual database values
+        // Single-query bulk load using SiteSetting::castValue() (handles decryption & casting without N+1)
         $settings = SiteSetting::all();
         foreach ($settings as $setting) {
-            $dbValue = SiteSetting::get($setting->key);
-            // Convert '0' and '1' strings back to boolean for toggles
-            if (in_array($setting->key, $booleanFields) && !is_bool($dbValue)) {
-                $dbValue = $dbValue === '1' || $dbValue === 1 || $dbValue === true;
+            $dbValue = SiteSetting::castValue($setting);
+            if (in_array($setting->key, $booleanFields, true) && !is_bool($dbValue)) {
+                $dbValue = $dbValue === '1' || $dbValue === 1 || $dbValue === 'true' || $dbValue === true;
             }
             $this->data[$setting->key] = $dbValue;
         }
@@ -87,6 +86,8 @@ class SiteSettings extends Page implements HasForms
         return $form
             ->schema([
                 Tabs::make('Settings')
+                    ->vertical()
+                    ->persistTabInQueryString()
                     ->tabs([
                         $this->getGeneralTab(),
                         $this->getSeoTab(),

@@ -17,7 +17,7 @@ class DomainResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-globe-alt';
 
-    protected static ?string $navigationGroup = 'Settings';
+    protected static ?string $navigationGroup = 'Sistem & Ayarlar';
 
     protected static ?int $navigationSort = 5;
 

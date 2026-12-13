@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Clusters\Gamification;
+
 use App\Filament\Resources\CompetitionResource\Pages;
 use App\Models\Competition;
 use App\Models\GamificationReward;
@@ -17,7 +19,7 @@ class CompetitionResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-trophy';
 
-    protected static ?string $navigationGroup = 'Competitions';
+    protected static ?string $cluster = Gamification::class;
 
     protected static ?string $navigationLabel = 'Yarışmalar';
 

@@ -103,9 +103,12 @@
     <div class="flex items-center justify-center gap-2 flex-wrap text-sm">
         <span class="material-symbols-outlined text-base">visibility</span>
         <span class="font-medium">Logged in as: <strong>{{ Auth::user()->name }} ({{ Auth::user()->email }})</strong></span>
-        <a href="{{ route('admin.stop-impersonation') }}" class="bg-white text-amber-600 px-3 py-0.5 rounded-md font-semibold hover:bg-amber-100 transition-colors text-sm">
-            ← Return to Admin Panel
-        </a>
+        <form method="POST" action="{{ route('admin.stop-impersonation') }}" class="inline">
+            @csrf
+            <button type="submit" class="bg-white text-amber-600 px-3 py-0.5 rounded-md font-semibold hover:bg-amber-100 transition-colors text-sm cursor-pointer">
+                ← Admin Paneline Dön
+            </button>
+        </form>
     </div>
 </div>
 <style>

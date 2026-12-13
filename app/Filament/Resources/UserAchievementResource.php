@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Clusters\Gamification;
+
 use App\Filament\Resources\UserAchievementResource\Pages;
 use App\Filament\Resources\UserAchievementResource\RelationManagers;
 use App\Models\UserAchievement;
@@ -19,7 +21,7 @@ class UserAchievementResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-trophy';
     
-    protected static ?string $navigationGroup = 'Kullanıcı Yönetimi';
+    protected static ?string $cluster = Gamification::class;
     
     protected static ?string $navigationLabel = 'Kullanıcı Başarımları';
     

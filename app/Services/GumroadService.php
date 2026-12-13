@@ -53,22 +53,32 @@ class GumroadService
      */
     public function validateWebhook($data)
     {
-        // Gumroad doesn't provide signature validation like Cryptomus
-        // Instead, we verify by checking the sale via API
+        // Gumroad doesn't provide HMAC signatures; verify the sale via Gumroad API
         if (!$this->accessToken) {
-            Log::warning('Gumroad access token not configured, skipping API verification');
-            return true; // Allow if no token configured (for testing)
+            if (app()->environment('production')) {
+                Log::error('Gumroad access token not configured in production — rejecting webhook.');
+                return false;
+            }
+            Log::warning('Gumroad access token not configured in non-production, skipping API verification');
+            return true;
         }
 
         $saleId = $data['sale_id'] ?? null;
-        
         if (!$saleId) {
             return false;
         }
 
+        // Optional seller/product match check
+        if ($this->productId && isset($data['product_permalink']) && $data['product_permalink'] !== $this->productId) {
+            Log::warning('Gumroad webhook product mismatch', [
+                'expected' => $this->productId,
+                'received' => $data['product_permalink'],
+            ]);
+            return false;
+        }
+
         try {
-            // Verify the sale exists via Gumroad API
-            $response = Http::get($this->baseUrl . '/sales/' . $saleId, [
+            $response = Http::timeout(10)->get($this->baseUrl . '/sales/' . $saleId, [
                 'access_token' => $this->accessToken,
             ]);
 

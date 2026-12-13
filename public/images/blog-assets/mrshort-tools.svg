@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" fill="none">
+  <rect width="1200" height="675" rx="20" fill="#090d16"/>
+  <text x="64" y="84" font-family="monospace" font-size="13" font-weight="700" fill="#a78bfa">MRSHORT PUBLISHER AUTOMATION SUITE</text>
+  <text x="64" y="138" font-family="system-ui, sans-serif" font-size="42" font-weight="900" fill="#ffffff">Built-In Tools to Scale Link Revenue</text>
+  <!-- 4 Tool Cards -->
+  <rect x="64" y="190" width="516" height="200" rx="18" fill="#101726" stroke="#38bdf8" stroke-opacity="0.35"/>
+  <text x="96" y="238" font-family="system-ui, sans-serif" font-size="22" font-weight="800" fill="#38bdf8">Mass Shortener &amp; Quick Link</text>
+  <text x="96" y="276" font-family="system-ui, sans-serif" font-size="15" fill="#94a3b8">Convert dozens of download, mirror, or resource URLs in one click.</text>
+  <rect x="96" y="304" width="452" height="54" rx="10" fill="#090d16" stroke="#ffffff" stroke-opacity="0.08"/>
+  <text x="114" y="336" font-family="monospace" font-size="13" fill="#34d399">mrshort.io/x9k2a  •  mrshort.io/p4m8z  •  mrshort.io/v2q7c</text>
+
+  <rect x="620" y="190" width="516" height="200" rx="18" fill="#101726" stroke="#6366f1" stroke-opacity="0.35"/>
+  <text x="652" y="238" font-family="system-ui, sans-serif" font-size="22" font-weight="800" fill="#818cf8">Full Page Script &amp; WordPress Plugin</text>
+  <text x="652" y="276" font-family="system-ui, sans-serif" font-size="15" fill="#94a3b8">Auto-monetize selected outbound domains while keeping internal SEO clean.</text>
+  <rect x="652" y="304" width="452" height="54" rx="10" fill="#090d16" stroke="#ffffff" stroke-opacity="0.08"/>
+  <text x="670" y="336" font-family="monospace" font-size="13" fill="#c4b5fd">&lt;script src="mrshort.io/js/full-page.js" async&gt;&lt;/script&gt;</text>
+
+  <rect x="64" y="424" width="516" height="200" rx="18" fill="#101726" stroke="#10b981" stroke-opacity="0.35"/>
+  <text x="96" y="472" font-family="system-ui, sans-serif" font-size="22" font-weight="800" fill="#34d399">Async Dead Link Checker</text>
+  <text x="96" y="510" font-family="system-ui, sans-serif" font-size="15" fill="#94a3b8">Background queue worker scans all destination URLs so broken links never</text>
+  <text x="96" y="534" font-family="system-ui, sans-serif" font-size="15" fill="#94a3b8">waste your traffic or hurt audience trust.</text>
+  <rect x="96" y="556" width="230" height="36" rx="10" fill="#10b981" fill-opacity="0.16"/>
+  <text x="116" y="579" font-family="monospace" font-size="13" font-weight="700" fill="#34d399">98.7% Healthy • 2 Fixed</text>
+
+  <rect x="620" y="424" width="516" height="200" rx="18" fill="#101726" stroke="#f59e0b" stroke-opacity="0.35"/>
+  <text x="652" y="472" font-family="system-ui, sans-serif" font-size="22" font-weight="800" fill="#fbbf24">Developer REST API (Sanctum)</text>
+  <text x="652" y="510" font-family="system-ui, sans-serif" font-size="15" fill="#94a3b8">Integrate automated link shortening into bots, CMS workflows &amp; apps.</text>
+  <rect x="652" y="538" width="452" height="54" rx="10" fill="#090d16" stroke="#ffffff" stroke-opacity="0.08"/>
+  <text x="670" y="570" font-family="monospace" font-size="13" fill="#fde68a">POST /api/shorten  →  {"short_link": "mrshort.io/a8f3k"}</text>
+</svg>

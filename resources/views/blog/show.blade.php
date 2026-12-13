@@ -1,19 +1,61 @@
 @extends('layouts.blog')
 
 @section('title', $post->title . ' - Blog - ' . setting('site_name', 'MrShort'))
+@section('meta_description', $post->excerpt ?: Str::limit(strip_tags($post->content), 160))
 
 @push('head')
-<meta name="description" content="{{ $post->excerpt ?: Str::limit(strip_tags($post->content), 160) }}">
+@php
+    $postImage = $post->featured_image
+        ? (str_starts_with($post->featured_image, 'http') || str_starts_with($post->featured_image, '/') ? url($post->featured_image) : url(Storage::url($post->featured_image)))
+        : asset('images/blog-assets/mrshort-dashboard.svg');
+    $articleSchema = [
+        '@context' => 'https://schema.org',
+        '@graph' => [
+            [
+                '@type' => 'Article',
+                'headline' => $post->title,
+                'description' => $post->excerpt ?: Str::limit(strip_tags($post->content), 160),
+                'image' => $postImage,
+                'datePublished' => optional($post->published_at)->toAtomString(),
+                'dateModified' => optional($post->updated_at ?? $post->published_at)->toAtomString(),
+                'author' => [
+                    '@type' => 'Person',
+                    'name' => $post->author?->name ?? setting('site_name', 'MrShort') . ' Editorial',
+                ],
+                'publisher' => [
+                    '@type' => 'Organization',
+                    'name' => setting('site_name', 'MrShort'),
+                    'url' => url('/'),
+                ],
+                'mainEntityOfPage' => url()->current(),
+            ],
+            [
+                '@type' => 'BreadcrumbList',
+                'itemListElement' => [
+                    ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => url('/')],
+                    ['@type' => 'ListItem', 'position' => 2, 'name' => 'Blog', 'item' => route('blog.index')],
+                    ['@type' => 'ListItem', 'position' => 3, 'name' => $post->title, 'item' => url()->current()],
+                ],
+            ],
+        ],
+    ];
+@endphp
+<link rel="canonical" href="{{ url()->current() }}">
 @if($post->meta_tags)
     @foreach($post->meta_tags as $name => $content)
     <meta name="{{ $name }}" content="{{ $content }}">
     @endforeach
 @endif
+<meta property="og:type" content="article">
+<meta property="og:url" content="{{ url()->current() }}">
 <meta property="og:title" content="{{ $post->title }}">
 <meta property="og:description" content="{{ $post->excerpt ?: Str::limit(strip_tags($post->content), 160) }}">
-@if($post->featured_image)
-<meta property="og:image" content="{{ Storage::url($post->featured_image) }}">
-@endif
+<meta property="og:image" content="{{ $postImage }}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{ $post->title }}">
+<meta name="twitter:description" content="{{ $post->excerpt ?: Str::limit(strip_tags($post->content), 160) }}">
+<meta name="twitter:image" content="{{ $postImage }}">
+<script type="application/ld+json">{!! json_encode($articleSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}</script>
 @endpush
 
 @section('content')
@@ -76,8 +118,13 @@
 
             <!-- Featured Image -->
             @if($post->featured_image)
+            @php
+                $featuredSrc = (str_starts_with($post->featured_image, 'http') || str_starts_with($post->featured_image, '/'))
+                    ? $post->featured_image
+                    : Storage::url($post->featured_image);
+            @endphp
             <div class="mb-12 rounded-2xl overflow-hidden ring-1 ring-white/10">
-                <img src="{{ Storage::url($post->featured_image) }}" alt="{{ $post->title }}" class="w-full h-auto">
+                <img src="{{ $featuredSrc }}" alt="{{ $post->title }}" class="w-full h-auto" loading="eager">
             </div>
             @endif
 
