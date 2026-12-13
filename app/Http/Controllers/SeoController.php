@@ -61,14 +61,17 @@ class SeoController extends Controller
 
             // Published CMS pages
             if (Schema::hasTable('pages')) {
-                Page::where('is_published', true)->get(['slug', 'updated_at'])->each(function ($page) use (&$urls, $baseUrl) {
-                    $urls[] = [
-                        'loc' => "{$baseUrl}/page/{$page->slug}",
-                        'lastmod' => ($page->updated_at ?? now())->toAtomString(),
-                        'changefreq' => 'monthly',
-                        'priority' => '0.6',
-                    ];
-                });
+                Page::query()
+                    ->when(Schema::hasColumn('pages', 'is_published'), fn ($q) => $q->where('is_published', true))
+                    ->get(['slug', 'updated_at'])
+                    ->each(function ($page) use (&$urls, $baseUrl) {
+                        $urls[] = [
+                            'loc' => "{$baseUrl}/page/{$page->slug}",
+                            'lastmod' => ($page->updated_at ?? now())->toAtomString(),
+                            'changefreq' => 'monthly',
+                            'priority' => '0.6',
+                        ];
+                    });
             }
 
             // Blog index, categories, and published posts
