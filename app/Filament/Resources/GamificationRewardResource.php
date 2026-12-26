@@ -47,6 +47,12 @@ class GamificationRewardResource extends Resource
                         'badge' => 'Rozet (Başarım)',
                         'points' => 'Puan',
                         'virtual_currency' => 'Sanal Para Birimi (Coin)',
+                        'cpm_booster' => 'CPM Artırıcı (%)',
+                        'xp_booster' => 'XP Artırıcı (%)',
+                        'ad_priority' => 'Reklam Önceliği (%)',
+                        'discount_coupon' => 'Reklam İndirim Kuponu (%)',
+                        'premium_access' => 'Premium Erişim',
+                        'profile_theme' => 'Profil Teması',
                         'special_content' => 'Özel İçerik Erişimi',
                         'avatar_item' => 'Avatar Öğesi',
                     ])
@@ -83,6 +89,21 @@ class GamificationRewardResource extends Resource
                     ->searchable(),
                 Tables\Columns\TextColumn::make('type')
                     ->label('Tür')
+                    ->badge()
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
+                        'badge' => 'Rozet (Başarım)',
+                        'points' => 'Puan',
+                        'virtual_currency' => 'Sanal Para (Coin)',
+                        'cpm_booster' => 'CPM Artırıcı (%)',
+                        'xp_booster' => 'XP Artırıcı (%)',
+                        'ad_priority' => 'Reklam Önceliği (%)',
+                        'discount_coupon' => 'İndirim Kuponu (%)',
+                        'premium_access' => 'Premium Erişim',
+                        'profile_theme' => 'Profil Teması',
+                        'special_content' => 'Özel İçerik',
+                        'avatar_item' => 'Avatar Öğesi',
+                        default => $state,
+                    })
                     ->searchable(),
                 Tables\Columns\TextColumn::make('value')
                     ->label('Değer')

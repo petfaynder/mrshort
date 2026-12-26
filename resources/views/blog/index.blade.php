@@ -1,12 +1,15 @@
+@php
+    $siteName = setting('site_name') ?: (config('app.name') && config('app.name') !== 'Laravel' ? config('app.name') : 'MRShort');
+@endphp
 @extends('layouts.blog')
 
-@section('title', 'Blog - ' . setting('site_name', 'MrShort'))
-@section('meta_description', 'Tips, tutorials, CPM optimization guides, and platform insights to maximize your link monetization earnings on ' . setting('site_name', 'MrShort') . '.')
+@section('title', 'Blog - ' . $siteName)
+@section('meta_description', 'Tips, tutorials, CPM optimization guides, and platform insights to maximize your link monetization earnings on ' . $siteName . '.')
 
 @push('head')
 <link rel="canonical" href="{{ route('blog.index') }}">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Blog - {{ setting('site_name', 'MrShort') }}">
+<meta property="og:title" content="Blog - {{ $siteName }}">
 <meta property="og:description" content="Tips, tutorials, and insights to help you maximize your link monetization earnings.">
 <meta property="og:url" content="{{ route('blog.index') }}">
 @endpush
@@ -15,7 +18,7 @@
 <div class="min-h-screen bg-[#050505] relative overflow-hidden">
     <!-- Background Grid -->
     <div class="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px]"></div>
-    
+
     <!-- Spotlight Effect -->
     <div class="absolute top-0 left-1/4 w-[600px] h-[600px] bg-electric-blue/5 rounded-full blur-[150px]"></div>
     <div class="absolute bottom-0 right-1/4 w-[600px] h-[600px] bg-bright-magenta/5 rounded-full blur-[150px]"></div>
@@ -24,13 +27,13 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <!-- Header -->
             <div class="text-center mb-16">
-                <div class="inline-flex items-center px-5 py-2 rounded-full border border-gray-800 bg-gray-900/50 backdrop-blur-sm mb-6">
-                    <span class="text-sm font-mono text-gray-400 tracking-wider">LATEST NEWS & UPDATES</span>
+                <div class="inline-flex items-center px-5 py-2 rounded-full border border-cyan-500/40 bg-cyan-500/10 backdrop-blur-sm mb-6">
+                    <span class="text-sm font-mono text-cyan-300 font-semibold tracking-wider">LATEST NEWS &amp; UPDATES</span>
                 </div>
                 <h1 class="text-6xl md:text-8xl font-bold tracking-tighter text-white mb-6 leading-none">
                     BLOG<span class="text-transparent bg-clip-text bg-gradient-to-r from-electric-blue to-bright-magenta">.</span>
                 </h1>
-                <p class="text-xl text-gray-400 max-w-2xl mx-auto">
+                <p class="text-xl text-gray-300 max-w-2xl mx-auto">
                     Tips, tutorials, and insights to help you maximize your earnings
                 </p>
             </div>
@@ -75,10 +78,13 @@
                             Search
                         </h3>
                         <form action="{{ route('blog.index') }}" method="GET">
+                            @if(request('category'))
+                                <input type="hidden" name="category" value="{{ request('category') }}">
+                            @endif
                             <div class="relative">
-                                <input type="text" name="search" value="{{ request('search') }}" placeholder="Search posts..." 
-                                    class="w-full bg-white/5 border border-white/10 rounded-xl py-3 px-4 text-white placeholder-gray-500 focus:ring-2 focus:ring-electric-blue/50 focus:border-electric-blue/50 transition-all">
-                                <button type="submit" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-electric-blue transition-colors">
+                                <input type="text" name="search" value="{{ request('search') }}" placeholder="Search posts..."
+                                    class="w-full bg-white/5 border border-white/10 rounded-xl py-3 px-4 pr-10 text-white placeholder-gray-400 focus:ring-2 focus:ring-electric-blue/50 focus:border-electric-blue/50 transition-all">
+                                <button type="submit" aria-label="Search blog posts" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-electric-blue transition-colors">
                                     <span class="material-symbols-outlined">arrow_forward</span>
                                 </button>
                             </div>
@@ -95,14 +101,14 @@
                             <li>
                                 <a href="{{ route('blog.index') }}" class="flex justify-between items-center py-2.5 px-4 rounded-xl {{ !request('search') && !request('category') ? 'bg-gradient-to-r from-electric-blue to-bright-magenta text-white' : 'text-gray-300 hover:bg-white/5' }} transition-all">
                                     <span>All Posts</span>
-                                    <span class="text-sm opacity-70">{{ $posts->total() }}</span>
+                                    <span class="text-sm opacity-80">{{ $totalPublishedCount ?? $posts->total() }}</span>
                                 </a>
                             </li>
                             @foreach($categories as $category)
                             <li>
                                 <a href="{{ route('blog.category', $category->slug) }}" class="flex justify-between items-center py-2.5 px-4 rounded-xl {{ request('category') == $category->slug ? 'bg-gradient-to-r from-electric-blue to-bright-magenta text-white' : 'text-gray-300 hover:bg-white/5' }} transition-all">
                                     <span>{{ $category->name }}</span>
-                                    <span class="text-sm opacity-70">{{ $category->posts_count }}</span>
+                                    <span class="text-sm opacity-80">{{ $category->posts_count }}</span>
                                 </a>
                             </li>
                             @endforeach
@@ -121,7 +127,7 @@
                                 <img src="{{ $post->featured_image_url }}" alt="{{ $post->title }}" class="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-500">
                                 @else
                                 <div class="w-full h-48 bg-gradient-to-br from-gray-800 to-gray-900 flex items-center justify-center">
-                                    <span class="material-symbols-outlined text-5xl text-gray-700">article</span>
+                                    <span class="material-symbols-outlined text-5xl text-gray-600">article</span>
                                 </div>
                                 @endif
                             </a>
@@ -130,20 +136,22 @@
                                     @if($post->category)
                                     <span class="text-xs font-semibold text-electric-blue uppercase tracking-wider">{{ $post->category->name }}</span>
                                     @endif
-                                    <span class="text-xs text-gray-500">{{ $post->published_at->format('M d, Y') }}</span>
+                                    <span class="text-xs text-gray-400">{{ $post->published_at->format('M d, Y') }}</span>
                                 </div>
                                 <a href="{{ route('blog.show', $post->slug) }}">
                                     <h2 class="text-xl font-bold text-white mb-3 group-hover:text-electric-blue transition-colors line-clamp-2">{{ $post->title }}</h2>
                                 </a>
-                                <p class="text-gray-400 text-sm line-clamp-3 mb-4">{{ $post->excerpt ?: Str::limit(strip_tags($post->content), 150) }}</p>
+                                <p class="text-gray-300 text-sm line-clamp-3 mb-4">{{ $post->excerpt ?: Str::limit(strip_tags($post->content), 150) }}</p>
                                 <div class="flex items-center justify-between pt-4 border-t border-white/10">
                                     <div class="flex items-center gap-2">
                                         @if($post->author)
-                                        <img src="https://ui-avatars.com/api/?name={{ urlencode($post->author->name) }}&size=32&background=0D8ABC&color=fff" alt="{{ $post->author->name }}" class="w-8 h-8 rounded-full">
-                                        <span class="text-sm text-gray-400">{{ $post->author->name }}</span>
+                                        <div class="w-7 h-7 rounded-full bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-xs font-bold text-cyan-300">
+                                            {{ strtoupper(substr($post->author->name, 0, 1)) }}
+                                        </div>
+                                        <span class="text-sm text-gray-300">{{ $post->author->name }}</span>
                                         @endif
                                     </div>
-                                    <span class="text-xs text-gray-500 flex items-center gap-1">
+                                    <span class="text-xs text-gray-400 flex items-center gap-1">
                                         <span class="material-symbols-outlined text-sm">schedule</span>
                                         {{ $post->reading_time }} min
                                     </span>
@@ -159,9 +167,9 @@
                     </div>
                     @else
                     <div class="text-center py-16 bg-white/5 border border-white/10 rounded-2xl">
-                        <span class="material-symbols-outlined text-6xl text-gray-700 mb-4">article</span>
+                        <span class="material-symbols-outlined text-6xl text-gray-600 mb-4">article</span>
                         <h3 class="text-2xl font-bold text-white mb-2">No posts found</h3>
-                        <p class="text-gray-400 mb-6">Check back later for new content.</p>
+                        <p class="text-gray-400 mb-6">Try clearing your search filter or check back soon for new guides.</p>
                         <a href="{{ route('blog.index') }}" class="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-electric-blue to-bright-magenta text-white font-bold rounded-full hover:scale-105 transition-transform">
                             <span>Browse All Posts</span>
                             <span class="material-symbols-outlined">arrow_forward</span>

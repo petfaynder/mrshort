@@ -124,7 +124,7 @@ class ReportsManager extends Component implements HasForms, HasTable
             ->query(LinkClick::query())
             ->columns([
                 TextColumn::make('link.user.name')
-                    ->label('User Name')
+                    ->label('Kullanıcı Adı')
                     ->searchable(query: function (Builder $query, string $search): Builder {
                         return $query->whereHas('link.user', function ($query) use ($search) {
                             $query->where('name', 'like', "%{$search}%");
@@ -132,7 +132,7 @@ class ReportsManager extends Component implements HasForms, HasTable
                     })
                     ->sortable(),
                 TextColumn::make('link.user.email')
-                    ->label('User Email')
+                    ->label('E-posta')
                     ->searchable(query: function (Builder $query, string $search): Builder {
                         return $query->whereHas('link.user', function ($query) use ($search) {
                             $query->where('email', 'like', "%{$search}%");
@@ -140,6 +140,7 @@ class ReportsManager extends Component implements HasForms, HasTable
                     })
                     ->sortable(),
                 TextColumn::make('ip_address')
+                    ->label('IP Adresi')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('countryRelation.name')
@@ -147,21 +148,27 @@ class ReportsManager extends Component implements HasForms, HasTable
                     ->placeholder(fn (LinkClick $record): string => $record->country ?: 'Bilinmiyor')
                     ->sortable(),
                 TextColumn::make('cpm_rate')
+                    ->label('CPM Oranı')
                     ->numeric()
                     ->sortable(),
                 TextColumn::make('device_type')
+                    ->label('Cihaz')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('os')
+                    ->label('İşletim Sistemi')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('browser')
+                    ->label('Tarayıcı')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('referrer')
+                    ->label('Yönlendiren')
                     ->searchable()
                     ->sortable(),
                 IconColumn::make('is_bot')
+                    ->label('Bot')
                     ->boolean()
                     ->sortable(),
                 TextColumn::make('created_at')
@@ -196,7 +203,7 @@ class ReportsManager extends Component implements HasForms, HasTable
                         true => 'Bot',
                         false => 'Organik',
                     ])
-                    ->label('Filter by Bot Status'),
+                    ->label('Bot Durumu'),
             ])
             ->actions([
                 //
@@ -206,6 +213,13 @@ class ReportsManager extends Component implements HasForms, HasTable
             ]);
     }
  
+    public function updatedDataUserId(): void
+    {
+        $this->dispatch('heatmap-data-updated', data: $this->clicksByCountryChartData);
+        $this->dispatch('timechart-data-updated', data: $this->clicksOverTime);
+        $this->resetPage('linksPage');
+    }
+
     public function updatedDataSelectedPreset(): void
     {
         $this->applyPreset();
@@ -353,7 +367,7 @@ class ReportsManager extends Component implements HasForms, HasTable
     {
         $paginator = $this->getBaseQuery()
             ->join('links', 'link_clicks.link_id', '=', 'links.id')
-            ->selectRaw('link_clicks.link_id, links.original_url, links.code, count(*) as total_clicks, COALESCE(SUM(CASE WHEN link_clicks.is_skipped = 0 THEN (link_clicks.cpm_rate / 1000) + COALESCE(link_clicks.bonus_amount, 0) ELSE 0 END), 0) as earnings')
+            ->selectRaw('link_clicks.link_id, links.original_url, links.code, count(*) as total_clicks, COALESCE(SUM(CASE WHEN link_clicks.is_skipped = false THEN (link_clicks.cpm_rate / 1000) + COALESCE(link_clicks.bonus_amount, 0) ELSE 0 END), 0) as earnings')
             ->groupBy('link_clicks.link_id', 'links.original_url', 'links.code')
             ->orderByDesc('total_clicks')
             ->paginate(25, ['*'], 'linksPage');
@@ -494,16 +508,26 @@ class ReportsManager extends Component implements HasForms, HasTable
                 $fileName = 'ulkeler_tablo_raporu.csv';
                 break;
             case 'links':
-                // For export we might want to bypass pagination but let's just use the computed for simplicity and limit safety
-                // Or better yet, write a raw query export for ALL. For now matching existing functionality:
-                $data = $this->clicksByLink->getCollection();
-                 $uniqueClicks = $this->uniqueClicksByLink;
-                 $exportData = $data->map(function ($item) use ($uniqueClicks) {
-                     $item['Tekil Tıklama'] = $uniqueClicks->get($item['link_id'], 0);
-                     unset($item['link_id']);
-                     return $item;
-                 });
-                 $data = $exportData;
+                $allLinks = $this->getBaseQuery()
+                    ->join('links', 'link_clicks.link_id', '=', 'links.id')
+                    ->selectRaw('
+                        links.original_url,
+                        links.code,
+                        COUNT(DISTINCT link_clicks.ip_address) as unique_clicks,
+                        COUNT(*) as total_clicks,
+                        COALESCE(SUM(CASE WHEN link_clicks.is_skipped = false THEN (link_clicks.cpm_rate / 1000) + COALESCE(link_clicks.bonus_amount, 0) ELSE 0 END), 0) as earnings
+                    ')
+                    ->groupBy('link_clicks.link_id', 'links.original_url', 'links.code')
+                    ->orderByDesc('total_clicks')
+                    ->get();
+
+                $data = $allLinks->map(fn ($row) => [
+                    'original_url' => $row->original_url,
+                    'short_link' => url($row->code),
+                    'unique_clicks' => (int) $row->unique_clicks,
+                    'total_clicks' => (int) $row->total_clicks,
+                    'earnings' => number_format((float) $row->earnings, 4, '.', ''),
+                ]);
                 $headings = ['Orijinal Link', 'Kısaltılmış Link', 'Tekil Tıklama', 'Toplam Tıklama', 'Kazanç ($)'];
                 $fileName = 'linkler_raporu.csv';
                 break;
@@ -580,13 +604,26 @@ class ReportsManager extends Component implements HasForms, HasTable
                  $fileName = 'ulkeler_tablo_raporu.pdf';
                  break;
             case 'links':
-                $data = collect($this->clicksByLink->items());
-                 $uniqueClicks = $this->uniqueClicksByLink;
-                 $data = $data->map(function ($item) use ($uniqueClicks) {
-                     $item['unique_clicks'] = $uniqueClicks->get($item['link_id'], 0);
-                     unset($item['link_id']);
-                     return $item;
-                 });
+                $allLinks = $this->getBaseQuery()
+                    ->join('links', 'link_clicks.link_id', '=', 'links.id')
+                    ->selectRaw('
+                        links.original_url,
+                        links.code,
+                        COUNT(DISTINCT link_clicks.ip_address) as unique_clicks,
+                        COUNT(*) as total_clicks,
+                        COALESCE(SUM(CASE WHEN link_clicks.is_skipped = false THEN (link_clicks.cpm_rate / 1000) + COALESCE(link_clicks.bonus_amount, 0) ELSE 0 END), 0) as earnings
+                    ')
+                    ->groupBy('link_clicks.link_id', 'links.original_url', 'links.code')
+                    ->orderByDesc('total_clicks')
+                    ->get();
+
+                $data = $allLinks->map(fn ($row) => [
+                    'original_url' => $row->original_url,
+                    'short_link' => url($row->code),
+                    'unique_clicks' => (int) $row->unique_clicks,
+                    'total_clicks' => (int) $row->total_clicks,
+                    'earnings' => number_format((float) $row->earnings, 4, '.', ''),
+                ]);
                 $view = 'reports.pdf.links';
                 $fileName = 'linkler_raporu.pdf';
                 break;

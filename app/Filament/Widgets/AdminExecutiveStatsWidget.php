@@ -21,21 +21,30 @@ class AdminExecutiveStatsWidget extends BaseWidget
     protected function getStats(): array
     {
         $data = Cache::remember('admin_exec_stats_v2', 60, function () {
-            $todayClicks = LinkClick::whereDate('created_at', today())->count();
-            $todayBots = LinkClick::whereDate('created_at', today())->where('is_bot', true)->count();
+            $todayStart = today()->startOfDay();
+            $todayEnd = today()->endOfDay();
+
+            $todayClicks = LinkClick::whereBetween('created_at', [$todayStart, $todayEnd])->count();
+            $todayBots = LinkClick::whereBetween('created_at', [$todayStart, $todayEnd])
+                ->where('is_bot', true)
+                ->count();
             $botRate = $todayClicks > 0 ? round(($todayBots / $todayClicks) * 100, 1) : 0;
 
-            // 7-day click sparkline
+            // 7-day click sparkline using composite-index-friendly range queries
             $sparkline = [];
             for ($i = 6; $i >= 0; $i--) {
-                $sparkline[] = LinkClick::whereDate('created_at', today()->subDays($i))->count();
+                $day = today()->subDays($i);
+                $sparkline[] = LinkClick::whereBetween('created_at', [
+                    $day->copy()->startOfDay(),
+                    $day->copy()->endOfDay(),
+                ])->count();
             }
 
             $totalLinkEarnings = (float) User::sum('link_earnings');
             $totalReferralEarnings = (float) User::sum('referral_earnings');
             $totalOwed = $totalLinkEarnings + $totalReferralEarnings;
 
-            $todayPayoutAccrued = (float) LinkClick::whereDate('created_at', today())
+            $todayPayoutAccrued = (float) LinkClick::whereBetween('created_at', [$todayStart, $todayEnd])
                 ->where('is_skipped', false)
                 ->selectRaw('COALESCE(SUM((cpm_rate / 1000) + COALESCE(bonus_amount, 0)), 0) as total')
                 ->value('total');
@@ -45,7 +54,7 @@ class AdminExecutiveStatsWidget extends BaseWidget
             $flaggedWithdrawalCount = WithdrawalRequest::where('status', 'pending')->where('is_flagged', true)->count();
 
             $totalUsers = User::count();
-            $todayUsers = User::whereDate('created_at', today())->count();
+            $todayUsers = User::whereBetween('created_at', [$todayStart, $todayEnd])->count();
             $openTickets = Ticket::where('status', 'open')->count();
             $pendingDmca = DmcaComplaint::where('status', 'pending')->count();
             $totalLinks = Link::count();

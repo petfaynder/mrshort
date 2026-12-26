@@ -1,3 +1,6 @@
+@php
+    $siteName = setting('site_name') ?: (config('app.name') && config('app.name') !== 'Laravel' ? config('app.name') : 'MRShort');
+@endphp
 <div class="py-8">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="grid grid-cols-1 lg:grid-cols-4 gap-8">
@@ -6,15 +9,15 @@
                 <!-- Project Info -->
                 <div>
                    <h1 class="text-2xl font-bold text-heading-light dark:text-heading-dark">Feedback</h1>
-                   <p class="text-sm text-text-light dark:text-text-dark mt-1">Help us improve MRShort by suggesting new features or voting on existing ones.</p>
+                   <p class="text-sm text-text-light dark:text-text-dark mt-1">Help us improve {{ $siteName }} by suggesting new features or voting on existing ones.</p>
                 </div>
 
                 <!-- Search -->
                 <div class="relative">
-                    <input 
-                        wire:model.live.debounce.300ms="search" 
-                        type="text" 
-                        placeholder="Search suggestions..." 
+                    <input
+                        wire:model.live.debounce.300ms="search"
+                        type="text"
+                        placeholder="Search suggestions..."
                         class="w-full pl-10 pr-4 py-2 border border-border-light dark:border-border-dark rounded-lg bg-card-light dark:bg-card-dark text-sm focus:ring-2 focus:ring-primary focus:border-transparent"
                     >
                     <svg class="absolute left-3 top-2.5 h-5 w-5 text-text-light dark:text-text-dark opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -46,12 +49,13 @@
                                     'declined' => 'bg-red-500',
                                 ];
                             @endphp
-                            <button 
-                                wire:click="$set('status', '{{ $key }}')" 
-                                class="w-full text-left px-3 py-2 text-sm font-medium rounded-md flex items-center gap-2 transition-all duration-200 {{ $status === $key ? 'bg-blue-100 text-primary dark:bg-blue-900/20 dark:text-blue-400' : 'text-text-light hover:bg-gray-100 dark:text-text-dark dark:hover:bg-gray-800' }}"
+                            <button
+                                type="button"
+                                wire:click="$set('status', '{{ $key }}')"
+                                class="w-full text-left px-3 py-2 text-sm font-medium rounded-md flex items-center gap-2 transition-all duration-200 cursor-pointer {{ $status === $key ? 'bg-blue-100 text-primary dark:bg-blue-900/20 dark:text-blue-400' : 'text-text-light hover:bg-gray-100 dark:text-text-dark dark:hover:bg-gray-800' }}"
                             >
                                 @if($key !== 'all')
-                                    <span class="w-2 h-2 rounded-full {{ $colors[$key] }}"></span>
+                                    <span class="w-2 h-2 rounded-full {{ $colors[$key] ?? 'bg-gray-400' }}"></span>
                                 @endif
                                 <span class="flex-1">{{ $label }}</span>
                                 @if($status === $key)
@@ -79,13 +83,13 @@
                 <!-- Sorting & Meta -->
                 <div class="flex items-center justify-between mb-6">
                     <h2 class="text-lg font-medium text-text-light dark:text-text-dark">
-                        <span class="font-bold text-heading-light dark:text-heading-dark">{{ $posts->total() }}</span> suggestions
+                        <span class="font-bold text-heading-light dark:text-heading-dark">{{ $posts->total() }}</span> {{ \Illuminate\Support\Str::plural('suggestion', $posts->total()) }}
                     </h2>
                     <div class="flex items-center space-x-2 bg-card-light dark:bg-card-dark rounded-lg p-1 shadow-sm border border-border-light dark:border-border-dark">
-                        <button wire:click="$set('sort', 'popular')" class="px-3 py-1.5 text-sm font-medium rounded-md transition-all duration-200 {{ $sort === 'popular' ? 'bg-gray-100 text-heading-light dark:bg-gray-700 dark:text-heading-dark' : 'text-text-light hover:text-heading-light dark:text-text-dark dark:hover:text-heading-dark' }}">
+                        <button type="button" wire:click="$set('sort', 'popular')" class="px-3 py-1.5 text-sm font-medium rounded-md transition-all duration-200 cursor-pointer {{ $sort === 'popular' ? 'bg-gray-100 text-heading-light dark:bg-gray-700 dark:text-heading-dark' : 'text-text-light hover:text-heading-light dark:text-text-dark dark:hover:text-heading-dark' }}">
                             🔥 Most Wanted
                         </button>
-                        <button wire:click="$set('sort', 'newest')" class="px-3 py-1.5 text-sm font-medium rounded-md transition-all duration-200 {{ $sort === 'newest' ? 'bg-gray-100 text-heading-light dark:bg-gray-700 dark:text-heading-dark' : 'text-text-light hover:text-heading-light dark:text-text-dark dark:hover:text-heading-dark' }}">
+                        <button type="button" wire:click="$set('sort', 'newest')" class="px-3 py-1.5 text-sm font-medium rounded-md transition-all duration-200 cursor-pointer {{ $sort === 'newest' ? 'bg-gray-100 text-heading-light dark:bg-gray-700 dark:text-heading-dark' : 'text-text-light hover:text-heading-light dark:text-text-dark dark:hover:text-heading-dark' }}">
                             ✨ Newest
                         </button>
                     </div>

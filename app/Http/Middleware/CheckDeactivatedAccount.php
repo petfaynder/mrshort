@@ -13,12 +13,24 @@ class CheckDeactivatedAccount
      */
     protected array $allowedRoutes = [
         'user.contact',
+        'user.contact.send',
+        'user.contact.submit',
+        'contact',
+        'contact.send',
         'logout',
         'dashboard',
-        'livewire.update',
-        'livewire.upload-file',
-        'livewire.preview-file',
-        'admin.stop-impersonation', // Allow admins to return to admin panel
+        'admin.stop-impersonation',
+        'admin.impersonate.stop',
+    ];
+
+    /**
+     * Livewire component names allowed for deactivated users (appeal / support / contact only).
+     */
+    protected array $allowedLivewireFragments = [
+        'contact',
+        'support',
+        'ticket',
+        'appeal',
     ];
 
     /**
@@ -27,43 +39,111 @@ class CheckDeactivatedAccount
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
-        
+
         if (!$user) {
             return $next($request);
         }
-        
-        // If admin is impersonating, allow all requests
-        if (session()->has('impersonating_from_admin_id')) {
+
+        // Allow active admin impersonation sessions to inspect deactivated/banned accounts safely
+        if (
+            ($request->hasSession() && $request->session()->has('impersonating_from_admin_id'))
+            || session()->has('impersonating_from_admin_id')
+        ) {
             return $next($request);
         }
-        
-        // Check if user is deactivated
+
+        // Permanently banned accounts: block API/Livewire mutations and redirect regular logins to /login with error
+        if ($user->status === 'banned') {
+            $reason = $user->deactivation_reason
+                ? "Your account has been permanently banned ({$user->deactivation_reason})."
+                : 'Your account has been permanently banned.';
+
+            if ($request->hasSession()) {
+                auth()->guard('web')->logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+            }
+
+            if ($request->expectsJson() || $request->is('api/*') || $request->is('livewire/*')) {
+                return response()->json(['message' => $reason], 403);
+            }
+
+            return redirect()->route('login')->with('error', $reason);
+        }
+
+        // Deactivated accounts: block API and unauthorized Livewire mutations
         if ($user->status === 'deactivated') {
+            if ($request->is('api/*')) {
+                return response()->json([
+                    'message' => 'Your account is deactivated. API access is disabled.',
+                ], 403);
+            }
+
             $currentRoute = $request->route()?->getName();
-            
-            // Allow access to specific routes
-            if ($currentRoute && in_array($currentRoute, $this->allowedRoutes)) {
+
+            if ($request->is('livewire/*') || in_array($currentRoute, ['livewire.update', 'livewire.upload-file', 'livewire.preview-file'], true)) {
+                if ($this->isAllowedDeactivatedLivewireRequest($request)) {
+                    return $next($request);
+                }
+
+                return response()->json([
+                    'message' => 'Your account is deactivated. Only support/contact actions are permitted.',
+                ], 403);
+            }
+
+            if ($currentRoute && in_array($currentRoute, $this->allowedRoutes, true)) {
                 return $next($request);
             }
-            
-            // Allow all Livewire requests
-            if ($request->is('livewire/*')) {
+
+            if ($request->is('admin/stop-impersonation') || $request->is('logout')) {
                 return $next($request);
             }
-            
-            // Redirect to dashboard (where modal will show)
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'Your account is deactivated.',
+                ], 403);
+            }
+
             return redirect()->route('dashboard');
         }
-        
-        // Check if user is banned
-        if ($user->status === 'banned') {
-            auth()->logout();
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
-            
-            return redirect('/')->with('error', 'Your account has been permanently banned.');
-        }
-        
+
         return $next($request);
+    }
+
+    protected function isAllowedDeactivatedLivewireRequest(Request $request): bool
+    {
+        $components = $request->input('components');
+
+        if (!is_array($components) || empty($components)) {
+            return false;
+        }
+
+        foreach ($components as $component) {
+            $snapshotRaw = $component['snapshot'] ?? null;
+            if (!is_string($snapshotRaw) || $snapshotRaw === '') {
+                return false;
+            }
+
+            $snapshot = json_decode($snapshotRaw, true);
+            $componentName = strtolower((string) ($snapshot['memo']['name'] ?? ''));
+            if ($componentName === '') {
+                return false;
+            }
+
+            $matched = false;
+            foreach ($this->allowedLivewireFragments as $fragment) {
+                if (str_contains($componentName, $fragment)) {
+                    $matched = true;
+                    break;
+                }
+            }
+
+            if (!$matched) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

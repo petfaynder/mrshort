@@ -3,7 +3,6 @@
 namespace App\Filament\Resources\UserAdCampaignResource\Pages;
 
 use App\Filament\Resources\UserAdCampaignResource;
-use Filament\Actions;
 use Filament\Resources\Pages\CreateRecord;
 
 class CreateUserAdCampaign extends CreateRecord
@@ -12,8 +11,14 @@ class CreateUserAdCampaign extends CreateRecord
 
     protected function mutateFormDataBeforeCreate(array $data): array
     {
-        $data['campaign_type'] = 'user'; // Ensure campaign type is set
-        $data['is_active'] = true; // Auto-activate on create (or set based on approval)
+        $data['campaign_type'] = 'user';
+        $data['is_active'] = (bool) ($data['is_active'] ?? false);
+
         return $data;
+    }
+
+    protected function afterCreate(): void
+    {
+        UserAdCampaignResource::bustCaches();
     }
 }

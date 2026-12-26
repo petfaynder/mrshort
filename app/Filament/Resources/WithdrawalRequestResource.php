@@ -328,40 +328,32 @@ class WithdrawalRequestResource extends Resource
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
                     ->form([
-                        Forms\Components\Toggle::make('refund_balance')
-                            ->label('Bakiyeyi kullanıcıya iade et')
-                            ->helperText('Fraud/hile kaynaklı retlerde kapalı bırakın.')
-                            ->default(fn (WithdrawalRequest $record): bool => !$record->is_flagged),
                         Forms\Components\Textarea::make('reason')
                             ->label('Ret Nedeni')
-                            ->default('Your withdrawal request was rejected by admin.')
-                            ->rows(2),
+                            ->default('Para çekme talebiniz yönetici tarafından reddedildi.')
+                            ->rows(2)
+                            ->required(),
                     ])
                     ->action(function (WithdrawalRequest $record, array $data): void {
-                        $record->update(['status' => 'cancelled']);
+                        $refunded = $record->cancelOrRejectWithRefund('cancelled');
 
-                        if (!empty($data['refund_balance']) && $record->user) {
-                            $record->user->refundEarnings((float) $record->amount);
-                        }
-
-                        cache()->forget('admin_nav_pending_withdrawals');
-                        cache()->forget('admin_nav_flagged_withdrawals_color');
-                        cache()->forget('admin_withdrawal_stats_overview');
+                        self::bustCaches();
 
                         \App\Services\EmailService::sendWithdrawalStatusEmail(
                             $record,
                             'cancelled',
-                            $data['reason'] ?? 'Your withdrawal request was rejected by admin.'
+                            $data['reason'] ?? 'Para çekme talebiniz yönetici tarafından reddedildi.'
                         );
 
                         \Filament\Notifications\Notification::make()
-                            ->title('Talep reddedildi' . (!empty($data['refund_balance']) ? ' (bakiye iade edildi)' : ''))
+                            ->title('Talep reddedildi' . ($refunded ? ' (bakiye iade edildi)' : ''))
                             ->warning()
                             ->send();
                     })
                     ->requiresConfirmation()
-                    ->modalHeading('Talebi Reddet')
-                    ->visible(fn (WithdrawalRequest $record): bool => in_array($record->status, ['pending', 'approved'])),
+                    ->modalHeading('Talebi Reddet ve İade Et')
+                    ->modalDescription('Bu talep iptal edilecek, tutar kullanıcının bakiyesine iade edilecek ve bağlı tıklamalar serbest bırakılacaktır.')
+                    ->visible(fn (WithdrawalRequest $record): bool => in_array($record->status, ['pending', 'approved'], true)),
                 Tables\Actions\EditAction::make(),
             ])
             ->bulkActions([
@@ -381,14 +373,14 @@ class WithdrawalRequestResource extends Resource
                                     $approved++;
                                 }
                             }
-                            cache()->forget('admin_nav_pending_withdrawals');
-                            cache()->forget('admin_withdrawal_stats_overview');
+                            self::bustCaches();
                             \Filament\Notifications\Notification::make()
                                 ->title("{$approved} temiz talep onaylandı")
                                 ->success()
                                 ->send();
                         }),
-                    Tables\Actions\DeleteBulkAction::make(),
+                    Tables\Actions\DeleteBulkAction::make()
+                        ->after(fn () => self::bustCaches()),
                 ]),
             ]);
     }

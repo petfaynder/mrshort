@@ -384,20 +384,42 @@ class CampaignTemplateResource extends Resource
                                                         ->helperText('URL yerine doğrudan pop-under JS ağ kodu çalıştırmak isterseniz buraya ekleyebilirsiniz.'),
                                                 ],
                                                 AdType::Html->value => [
+                                                    Select::make('ad_data.size')
+                                                        ->label('Reklam Alanı Boyutu (Opsiyonel)')
+                                                        ->options([
+                                                            '728x90' => '728×90 (Leaderboard)',
+                                                            '300x250' => '300×250 (Medium Rectangle)',
+                                                            '160x600' => '160×600 (Wide Skyscraper)',
+                                                        ])
+                                                        ->nullable()
+                                                        ->placeholder('Esnek / Varsayılan Boyut')
+                                                        ->helperText('HTML reklam kutusunun yerleşeceği boyutu seçebilirsiniz.'),
                                                     Textarea::make('ad_data.content')
                                                         ->label('HTML Kodu')
                                                         ->rows(6)
                                                         ->required()
+                                                        ->columnSpanFull()
                                                         ->extraAttributes(['class' => 'font-mono text-sm'])
                                                         ->helperText('Gösterilecek özel HTML reklam kodunu girin.'),
                                                 ],
                                                 AdType::ThirdParty->value => [
+                                                    Select::make('ad_data.size')
+                                                        ->label('Reklam Alanı Boyutu (Opsiyonel)')
+                                                        ->options([
+                                                            '728x90' => '728×90 (Leaderboard)',
+                                                            '300x250' => '300×250 (Medium Rectangle)',
+                                                            '160x600' => '160×600 (Wide Skyscraper)',
+                                                        ])
+                                                        ->nullable()
+                                                        ->placeholder('Esnek / Varsayılan Boyut')
+                                                        ->helperText('Üçüncü parti reklam etiketinin yerleşeceği slot boyutunu seçin.'),
                                                     Textarea::make('ad_data.code')
                                                         ->label('Üçüncü Parti Reklam Kodu (HTML/JS)')
                                                         ->rows(6)
                                                         ->required()
+                                                        ->columnSpanFull()
                                                         ->extraAttributes(['class' => 'font-mono text-sm'])
-                                                        ->helperText('Google Ads, Facebook Pixel gibi üçüncü parti reklam kodlarını buraya yapıştırın.'),
+                                                        ->helperText('Google Ads, Adsterra, PropellerAds gibi üçüncü parti reklam kodlarını buraya yapıştırın.'),
                                                 ],
                                                 default => [
                                                     Placeholder::make('no_ad_type_selected')
@@ -411,13 +433,40 @@ class CampaignTemplateResource extends Resource
                                     ->defaultItems(1)
                                     ->minItems(1)
                                     ->collapsible()
-                                    ->itemLabel(fn (array $state): ?string => filled($state['ad_type'] ?? null) ? AdType::tryFrom((string) $state['ad_type'])?->getLabel() : 'Yeni Reklam'),
+                                    ->itemLabel(function (array $state): ?string {
+                                        $adType = $state['ad_type'] ?? null;
+                                        if (!filled($adType)) {
+                                            return 'Yeni Reklam İçeriği';
+                                        }
+                                        $enum = $adType instanceof AdType ? $adType : AdType::tryFrom((string) $adType);
+                                        $label = $enum?->getLabel() ?? (string) $adType;
+                                        $size = $state['ad_data']['size'] ?? null;
+                                        $url = $state['ad_data']['url'] ?? null;
+                                        $details = array_filter([
+                                            filled($size) ? $size : null,
+                                            filled($url) ? Str::limit((string) $url, 32) : null,
+                                        ]);
+                                        return $details ? "{$label} (" . implode(' • ', $details) . ')' : $label;
+                                    }),
                             ])
                             ->columns(1)
                             ->defaultItems(1)
                             ->minItems(1)
                             ->collapsible()
-                            ->itemLabel(fn (array $state): ?string => 'Adım ' . ($state['step_number'] ?? ''))
+                            ->itemLabel(function (array $state): ?string {
+                                $num = $state['step_number'] ?? '?';
+                                $typeLabel = null;
+                                if (!empty($state['step_type'])) {
+                                    $stepEnum = $state['step_type'] instanceof StepType
+                                        ? $state['step_type']
+                                        : StepType::tryFrom((string) $state['step_type']);
+                                    $typeLabel = $stepEnum && method_exists($stepEnum, 'getLabel')
+                                        ? $stepEnum->getLabel()
+                                        : (string) ($stepEnum?->value ?? $state['step_type']);
+                                }
+                                $wait = isset($state['wait_time']) && $state['wait_time'] !== '' ? " • {$state['wait_time']} sn" : '';
+                                return "Adım {$num}" . ($typeLabel ? " — {$typeLabel}" : '') . $wait;
+                            })
                             ->orderColumn('step_number'),
                     ]),
 

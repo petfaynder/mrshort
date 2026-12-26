@@ -2,8 +2,9 @@
 
 namespace App\Livewire\Feedback;
 
-use Livewire\Component;
 use App\Models\FeedbackPost;
+use Illuminate\Support\Facades\DB;
+use Livewire\Component;
 
 class FeedbackItem extends Component
 {
@@ -17,13 +18,23 @@ class FeedbackItem extends Component
 
         $user = auth()->user();
 
-        if ($this->post->isVotedBy($user)) {
-            $this->post->votes()->where('user_id', $user->id)->delete();
-            $this->post->decrement('vote_count');
-        } else {
-            $this->post->votes()->create(['user_id' => $user->id]);
-            $this->post->increment('vote_count');
-        }
+        DB::transaction(function () use ($user) {
+            $lockedPost = FeedbackPost::whereKey($this->post->id)->lockForUpdate()->first();
+            if (!$lockedPost) {
+                return;
+            }
+
+            $existingVote = $lockedPost->votes()->where('user_id', $user->id)->first();
+            if ($existingVote) {
+                $existingVote->delete();
+                if ($lockedPost->vote_count > 0) {
+                    $lockedPost->decrement('vote_count');
+                }
+            } else {
+                $lockedPost->votes()->create(['user_id' => $user->id]);
+                $lockedPost->increment('vote_count');
+            }
+        });
 
         $this->post->refresh();
     }

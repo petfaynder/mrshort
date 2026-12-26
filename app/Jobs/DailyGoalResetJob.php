@@ -30,14 +30,14 @@ class DailyGoalResetJob implements ShouldQueue
     {
         Log::info('DailyGoalResetJob started.');
 
-        // Günlük hedefleri bul
-        $dailyGoals = GamificationGoal::where('category', 'daily')->get();
+        $dailyGoalIds = GamificationGoal::where('category', 'daily')->pluck('id');
 
-        foreach ($dailyGoals as $goal) {
-            // Bu hedefe ait tamamlanmamış başarımları sıfırla
-            UserAchievement::where('goal_id', $goal->id)
-                            ->whereNull('completed_at')
-                            ->update(['current_value' => 0]);
+        if ($dailyGoalIds->isNotEmpty()) {
+            UserAchievement::whereIn('goal_id', $dailyGoalIds)
+                ->update([
+                    'current_value' => 0,
+                    'completed_at' => null,
+                ]);
         }
 
         Log::info('DailyGoalResetJob completed.');

@@ -7,15 +7,15 @@
                     <span class="text-2xl">🎉</span>
                     <div>
                         <h3 class="text-lg font-bold text-amber-900 dark:text-amber-100">
-                            Active Campaign: {{ $this->activeCampaign->name }}
+                            Aktif Kampanya: {{ $this->activeCampaign->name }}
                         </h3>
                         <p class="text-sm text-amber-700 dark:text-amber-300 mt-1">
-                            All CPM rates are currently multiplied by <span class="font-bold">{{ $this->activeCampaign->multiplier }}x</span>
+                            Tüm yayıncı CPM oranları şu anda <span class="font-bold">{{ $this->activeCampaign->multiplier }}x</span> çarpanıyla uygulanmaktadır.
                         </p>
                         <div class="flex gap-4 mt-2 text-xs text-amber-600 dark:text-amber-400">
-                            <span>Started: {{ $this->activeCampaign->start_date->format('M d, Y H:i') }}</span>
+                            <span>Başlangıç: {{ $this->activeCampaign->start_date->format('d.m.Y H:i') }}</span>
                             <span>•</span>
-                            <span>Ends: {{ $this->activeCampaign->end_date->format('M d, Y H:i') }}</span>
+                            <span>Bitiş: {{ $this->activeCampaign->end_date->format('d.m.Y H:i') }}</span>
                             <span>•</span>
                             <span class="font-semibold">
                                 {{ $this->activeCampaign->end_date->diffForHumans() }}
@@ -37,20 +37,22 @@
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label for="country_rates.{{ $country->id }}.publisher_rate" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Yayıncı Oranı</label>
-                            <input type="number" 
-                                   step="0.0001" 
-                                   wire:model.defer="data.country_rates.{{ $country->id }}.publisher_rate" 
+                            <label for="country_rates.{{ $country->id }}.publisher_rate" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Yayıncı Oranı ($)</label>
+                            <input type="number"
+                                   min="0"
+                                   step="0.0001"
+                                   wire:model.defer="data.country_rates.{{ $country->id }}.publisher_rate"
                                    id="country_rates.{{ $country->id }}.publisher_rate"
                                    {{ $this->activeCampaign ? 'disabled' : '' }}
                                    class="mt-1 block w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed">
                             @error("country_rates.{$country->id}.publisher_rate") <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
                         </div>
                         <div>
-                            <label for="country_rates.{{ $country->id }}.advertiser_rate" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Reklamcı Oranı</label>
-                            <input type="number" 
-                                   step="0.0001" 
-                                   wire:model.defer="data.country_rates.{{ $country->id }}.advertiser_rate" 
+                            <label for="country_rates.{{ $country->id }}.advertiser_rate" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Reklamveren Oranı ($)</label>
+                            <input type="number"
+                                   min="0"
+                                   step="0.0001"
+                                   wire:model.defer="data.country_rates.{{ $country->id }}.advertiser_rate"
                                    id="country_rates.{{ $country->id }}.advertiser_rate"
                                    {{ $this->activeCampaign ? 'disabled' : '' }}
                                    class="mt-1 block w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed">
@@ -62,9 +64,9 @@
         </div>
 
         <div class="flex justify-end">
-            <x-filament::button 
-                type="submit" 
-                icon="heroicon-o-check" 
+            <x-filament::button
+                type="submit"
+                icon="heroicon-o-check"
                 size="lg"
                 :disabled="!!$this->activeCampaign">
                 CPM Oranlarını Kaydet

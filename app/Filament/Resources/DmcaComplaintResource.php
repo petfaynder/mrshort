@@ -105,7 +105,10 @@ class DmcaComplaintResource extends Resource
                 Tables\Columns\TextColumn::make('link_code')
                     ->label('Kısa Link')
                     ->searchable()
-                    ->url(fn (DmcaComplaint $record): string => url('/' . $record->link_code), shouldOpenInNewTab: true)
+                    ->badge()
+                    ->url(fn (DmcaComplaint $record): string => $record->link_id
+                        ? LinkResource::getUrl('edit', ['record' => $record->link_id])
+                        : LinkResource::getUrl('index', ['tableSearch' => $record->link_code]))
                     ->color('primary'),
                 Tables\Columns\IconColumn::make('link.is_blocked')
                     ->label('Engelli Mi?')

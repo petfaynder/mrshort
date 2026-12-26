@@ -17,93 +17,103 @@ class GumroadService
         $this->accessToken = config('services.gumroad.access_token');
     }
 
-    /**
-     * Generate Gumroad checkout URL with custom price
-     * 
-     * @param float $amount Amount in USD
-     * @param int $orderId Campaign ID to track the payment
-     * @return string Checkout URL
-     */
-    public function createPaymentUrl($amount, $orderId)
+    public function createPaymentUrl($amount, $orderId): string
     {
         if (!$this->productId) {
             throw new \Exception('Gumroad product ID not configured.');
         }
 
-        // Convert amount to cents for Gumroad
-        $priceInCents = (int) round($amount * 100);
-        
-        // Build Gumroad checkout URL with custom fields
-        // Gumroad uses URL parameters for "Pay what you want" pricing and custom fields
-        $checkoutUrl = "https://gumroad.com/l/{$this->productId}?" . http_build_query([
-            'wanted' => 'true', // Enable pay what you want
-            'price' => $priceInCents, // Price in cents
-            'campaign_id' => $orderId, // Custom field for tracking
-        ]);
+        $priceInCents = max(100, (int) round(((float) $amount) * 100));
 
-        return $checkoutUrl;
+        return "https://gumroad.com/l/{$this->productId}?" . http_build_query([
+            'wanted' => 'true',
+            'price' => $priceInCents,
+            'campaign_id' => $orderId,
+        ]);
     }
 
     /**
-     * Validate Gumroad Ping webhook
-     * Gumroad sends webhooks as x-www-form-urlencoded POST requests
-     * 
-     * @param array $data Webhook payload
-     * @return bool
+     * Validate Gumroad Ping webhook by fetching the canonical sale object from Gumroad API
+     * and verifying product, price, campaign_id, and non-refunded status.
      */
-    public function validateWebhook($data)
+    public function verifySale(array $data, int $expectedCampaignId, float $expectedAmountUsd): array|false
     {
-        // Gumroad doesn't provide HMAC signatures; verify the sale via Gumroad API
         if (!$this->accessToken) {
             if (app()->environment('production')) {
                 Log::error('Gumroad access token not configured in production — rejecting webhook.');
                 return false;
             }
-            Log::warning('Gumroad access token not configured in non-production, skipping API verification');
-            return true;
+
+            // Non-production fallback check on payload price
+            $payloadCents = (int) ($data['price'] ?? 0);
+            if ($payloadCents > 0 && $payloadCents + 1 < (int) round($expectedAmountUsd * 100)) {
+                return false;
+            }
+            return $data;
         }
 
-        $saleId = $data['sale_id'] ?? null;
-        if (!$saleId) {
-            return false;
-        }
-
-        // Optional seller/product match check
-        if ($this->productId && isset($data['product_permalink']) && $data['product_permalink'] !== $this->productId) {
-            Log::warning('Gumroad webhook product mismatch', [
-                'expected' => $this->productId,
-                'received' => $data['product_permalink'],
-            ]);
+        $saleId = trim((string) ($data['sale_id'] ?? ''));
+        if ($saleId === '') {
             return false;
         }
 
         try {
-            $response = Http::timeout(10)->get($this->baseUrl . '/sales/' . $saleId, [
+            $response = Http::timeout(10)->get($this->baseUrl . '/sales/' . urlencode($saleId), [
                 'access_token' => $this->accessToken,
             ]);
 
-            if ($response->successful()) {
-                $sale = $response->json();
-                return isset($sale['success']) && $sale['success'] === true;
+            if (!$response->successful()) {
+                return false;
             }
 
-            return false;
-        } catch (\Exception $e) {
-            Log::error('Gumroad webhook validation error: ' . $e->getMessage());
+            $payload = $response->json();
+            if (empty($payload['success']) || empty($payload['sale']) || !is_array($payload['sale'])) {
+                return false;
+            }
+
+            $sale = $payload['sale'];
+
+            if ($this->productId && !empty($sale['product_permalink']) && $sale['product_permalink'] !== $this->productId) {
+                Log::warning('Gumroad sale product mismatch', ['sale_id' => $saleId]);
+                return false;
+            }
+
+            $apiCampaignId = $sale['custom_fields']['campaign_id'] ?? $sale['url_params']['campaign_id'] ?? null;
+            if ((string) $apiCampaignId !== (string) $expectedCampaignId) {
+                Log::warning('Gumroad sale campaign_id mismatch', [
+                    'sale_id' => $saleId,
+                    'expected' => $expectedCampaignId,
+                    'actual' => $apiCampaignId,
+                ]);
+                return false;
+            }
+
+            $paidCents = (int) ($sale['price'] ?? 0);
+            $expectedCents = (int) round($expectedAmountUsd * 100);
+            if ($paidCents + 1 < $expectedCents) {
+                Log::warning('Gumroad sale underpayment tamper attempt rejected', [
+                    'sale_id' => $saleId,
+                    'expected_cents' => $expectedCents,
+                    'paid_cents' => $paidCents,
+                ]);
+                return false;
+            }
+
+            return $sale;
+        } catch (\Throwable $e) {
+            Log::error('Gumroad webhook verification error: ' . $e->getMessage());
             return false;
         }
     }
 
-    /**
-     * Extract campaign ID from Gumroad webhook data
-     * 
-     * @param array $data Webhook payload
-     * @return int|null
-     */
+    public function validateWebhook($data): bool
+    {
+        $campaignId = (int) ($this->extractCampaignId($data) ?: 0);
+        return $this->verifySale((array) $data, $campaignId, 0.0) !== false;
+    }
+
     public function extractCampaignId($data)
     {
-        // Gumroad sends custom fields in the webhook
-        // The campaign_id is passed as a URL parameter which becomes a custom field
-        return $data['campaign_id'] ?? $data['custom_fields']['campaign_id'] ?? null;
+        return $data['campaign_id'] ?? $data['custom_fields']['campaign_id'] ?? $data['url_params']['campaign_id'] ?? null;
     }
 }

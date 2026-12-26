@@ -72,77 +72,87 @@ class UserDailyChallenge extends Model
      */
     public function updateProgress(string $type, int $amount = 1): void
     {
-        // Find matching challenges - exact match or prefix match
-        $challenges = DailyChallengePool::whereIn('id', $this->challenge_ids)
-            ->where(function ($query) use ($type) {
-                $query->where('type', $type)
-                    ->orWhere('type', 'like', $type . '_%');
-            })
-            ->get();
-
-        if ($challenges->isEmpty()) {
+        if ($amount <= 0) {
             return;
         }
 
-        $progress = $this->progress ?? [];
-        $completedIds = $this->completed_ids ?? [];
-        $pointsAwarded = 0;
-
-        foreach ($challenges as $challenge) {
-            // Skip already completed
-            if (in_array($challenge->id, $completedIds)) {
-                continue;
+        \Illuminate\Support\Facades\DB::transaction(function () use ($type, $amount) {
+            $locked = static::where('id', $this->id)->lockForUpdate()->first();
+            if (!$locked || empty($locked->challenge_ids)) {
+                return;
             }
 
-            $currentProgress = $progress[$challenge->id] ?? 0;
-            $newProgress = $currentProgress + $amount;
-            $progress[$challenge->id] = $newProgress;
+            $challenges = DailyChallengePool::whereIn('id', $locked->challenge_ids)
+                ->where(function ($query) use ($type) {
+                    $query->where('type', $type)
+                        ->orWhere('type', 'like', $type . '_%');
+                })
+                ->get();
 
-            // Check if completed
-            if ($newProgress >= $challenge->target_value) {
-                $completedIds[] = $challenge->id;
-                $pointsAwarded += $challenge->points_reward;
+            if ($challenges->isEmpty()) {
+                return;
             }
-        }
 
-        $this->progress = $progress;
-        $this->completed_ids = array_unique($completedIds);
-        $this->save();
+            $progress = $locked->progress ?? [];
+            $completedIds = $locked->completed_ids ?? [];
+            $pointsAwarded = 0;
 
-        // Award points after save to prevent race conditions
-        if ($pointsAwarded > 0) {
-            $this->user->gamification_points += $pointsAwarded;
-            $this->user->save();
-        }
+            foreach ($challenges as $challenge) {
+                if (in_array($challenge->id, $completedIds)) {
+                    continue;
+                }
+
+                $currentProgress = (int) ($progress[$challenge->id] ?? 0);
+                $newProgress = $currentProgress + $amount;
+                $progress[$challenge->id] = $newProgress;
+
+                if ($newProgress >= $challenge->target_value) {
+                    $completedIds[] = $challenge->id;
+                    $pointsAwarded += (int) $challenge->points_reward;
+                }
+            }
+
+            $locked->progress = $progress;
+            $locked->completed_ids = array_values(array_unique($completedIds));
+            $locked->save();
+
+            if ($pointsAwarded > 0) {
+                User::where('id', $locked->user_id)->increment('gamification_points', $pointsAwarded);
+            }
+        });
+
+        $this->refresh();
     }
 
     /**
-     * Claim bonus for completing all challenges
+     * Claim bonus for completing all challenges atomically
      */
     public function claimBonus(): bool
     {
-        if ($this->bonus_claimed) {
-            return false;
-        }
+        return \Illuminate\Support\Facades\DB::transaction(function () {
+            $locked = static::where('id', $this->id)->lockForUpdate()->first();
+            if (!$locked || $locked->bonus_claimed) {
+                return false;
+            }
 
-        $completedCount = count($this->completed_ids ?? []);
-        $totalCount = count($this->challenge_ids ?? []);
+            $completedCount = count($locked->completed_ids ?? []);
+            $totalCount = count($locked->challenge_ids ?? []);
 
-        if ($completedCount < $totalCount) {
-            return false;
-        }
+            if ($totalCount === 0 || $completedCount < $totalCount) {
+                return false;
+            }
 
-        // Award bonus
-        $bonusSetting = \App\Models\GamificationSetting::where('setting_key', 'daily_challenge_bonus')->first();
-        $bonusPoints = $bonusSetting ? (int) $bonusSetting->setting_value : 150;
+            $bonusSetting = \App\Models\GamificationSetting::where('setting_key', 'daily_challenge_bonus')->first();
+            $bonusPoints = $bonusSetting ? (int) $bonusSetting->setting_value : 150;
 
-        $this->user->gamification_points += $bonusPoints;
-        $this->user->save();
+            $locked->bonus_claimed = true;
+            $locked->save();
 
-        $this->bonus_claimed = true;
-        $this->save();
+            User::where('id', $locked->user_id)->increment('gamification_points', $bonusPoints);
 
-        return true;
+            $this->refresh();
+            return true;
+        });
     }
 
     /**

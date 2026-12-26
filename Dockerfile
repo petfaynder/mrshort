@@ -55,9 +55,11 @@ COPY . /var/www/html
 COPY --from=composer /app/vendor/ /var/www/html/vendor/
 COPY --from=npm /app/public/build/ /var/www/html/public/build/
 
-# Set up permissions and entrypoint (normalize CRLF -> LF just in case)
+# Set up permissions, stage GeoIP databases outside storage volume, and prepare entrypoint
 COPY .docker/entrypoint.sh /usr/local/bin/entrypoint.sh
-RUN sed -i 's/\r$//' /usr/local/bin/entrypoint.sh \
+RUN mkdir -p /usr/local/share/geoip \
+    && cp -f /var/www/html/storage/app/private/geoip/*.mmdb /usr/local/share/geoip/ 2>/dev/null || true \
+    && sed -i 's/\r$//' /usr/local/bin/entrypoint.sh \
     && chmod +x /usr/local/bin/entrypoint.sh \
     && php /var/www/html/artisan storage:link || true \
     && chown -R www-data:www-data /var/www/html \

@@ -7,9 +7,13 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use App\Models\User;
+use App\Models\GamificationReward;
 use App\Models\LevelConfiguration;
+use App\Models\User;
+use App\Models\UserReward;
+use App\Services\GamificationService;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 class LevelUpCheckJob implements ShouldQueue
 {
@@ -30,23 +34,70 @@ class LevelUpCheckJob implements ShouldQueue
     {
         Log::info('LevelUpCheckJob started.');
 
-        // Tüm kullanıcıları döngüye al
-        User::chunk(100, function ($users) {
-            foreach ($users as $user) {
-                $currentLevel = $user->userLevel ? $user->userLevel->level : 0;
-                $nextLevelConfig = LevelConfiguration::where('level', $currentLevel + 1)->first();
+        // Preload all level configurations & active level rewards once (0 N+1 queries)
+        $levels = LevelConfiguration::orderBy('level')->get()->keyBy('level');
+        if ($levels->isEmpty()) {
+            Log::info('LevelUpCheckJob skipped: no level configurations.');
+            return;
+        }
 
-                if ($nextLevelConfig && $user->gamification_points >= $nextLevelConfig->required_experience) {
-                    if ($user->userLevel) {
-                        $user->userLevel->update(['level' => $nextLevelConfig->level, 'experience_points' => $user->gamification_points]);
-                    } else {
-                        $user->userLevel()->create(['level' => $nextLevelConfig->level, 'experience_points' => $user->gamification_points]);
+        $rewardsByLevelId = GamificationReward::whereNotNull('level_id')
+            ->where('is_active', true)
+            ->get()
+            ->groupBy('level_id');
+
+        $hasUserRewardsTable = Schema::hasTable('user_rewards');
+        $hasAchievementIdCol = $hasUserRewardsTable && Schema::hasColumn('user_rewards', 'achievement_id');
+        $gamificationService = new GamificationService();
+
+        User::with('userLevel')
+            ->whereHas('userLevel')
+            ->chunkById(200, function ($users) use ($levels, $rewardsByLevelId, $hasUserRewardsTable, $hasAchievementIdCol, $gamificationService) {
+                foreach ($users as $user) {
+                    $userLevel = $user->userLevel;
+                    if (!$userLevel) {
+                        continue;
                     }
-                    Log::info('User ' . $user->id . ' leveled up to level ' . $nextLevelConfig->level);
-                    // Seviye atlama ödülü varsa dağıtılabilir
+
+                    $leveledUp = false;
+                    $targetLevel = (int) $userLevel->level;
+                    $xp = (int) $userLevel->experience_points;
+                    $earnedConfigs = [];
+
+                    while (true) {
+                        $nextConfig = $levels->get($targetLevel + 1);
+                        if (!$nextConfig || $xp < (int) $nextConfig->required_experience) {
+                            break;
+                        }
+                        $targetLevel = (int) $nextConfig->level;
+                        $earnedConfigs[] = $nextConfig;
+                        $leveledUp = true;
+                    }
+
+                    if ($leveledUp) {
+                        $userLevel->update(['level' => $targetLevel]);
+
+                        foreach ($earnedConfigs as $config) {
+                            $levelRewards = $rewardsByLevelId->get($config->id, collect());
+                            foreach ($levelRewards as $reward) {
+                                if ($hasUserRewardsTable) {
+                                    $payload = [
+                                        'user_id' => $user->id,
+                                        'reward_id' => $reward->id,
+                                    ];
+                                    if ($hasAchievementIdCol) {
+                                        $payload['achievement_id'] = null;
+                                    }
+                                    UserReward::firstOrCreate($payload);
+                                }
+                                $gamificationService->distributeReward($user, $reward);
+                            }
+                        }
+
+                        Log::info('User ' . $user->id . ' leveled up to level ' . $targetLevel);
+                    }
                 }
-            }
-        });
+            });
 
         Log::info('LevelUpCheckJob completed.');
     }

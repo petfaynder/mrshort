@@ -2,7 +2,13 @@
 
 namespace App\Filament\Pages;
 
+use App\Models\AuditLog;
 use App\Models\SiteSetting;
+use App\Services\AuditService;
+use Filament\Forms\Components\Actions;
+use Filament\Forms\Components\Actions\Action as FormAction;
+use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Tabs;
@@ -10,12 +16,16 @@ use Filament\Forms\Components\Tabs\Tab;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
-use Filament\Forms\Components\Repeater;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Forms\Form;
+use Filament\Forms\Get;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Redis;
+use Illuminate\Support\HtmlString;
 
 class SiteSettings extends Page implements HasForms
 {
@@ -30,6 +40,66 @@ class SiteSettings extends Page implements HasForms
 
     public ?array $data = [];
 
+    /**
+     * All boolean toggle setting keys for consistent hydration and persistence.
+     */
+    protected array $booleanFields = [
+        'adblock_detection_enabled',
+        'click_reduction_enabled',
+        'wordpress_enabled',
+        'blog_enabled',
+        'blog_on_shortlink_page',
+        'blog_comments_enabled',
+        'url_safety_enabled',
+        'enable_https_short_links',
+        'email_account_activation',
+        'close_registration',
+        'maintenance_mode',
+        'display_homepage_stats',
+        'display_cookie_notification',
+        'enable_referrals',
+        'withdrawals_enabled',
+        'notify_new_user',
+        'notify_withdrawal',
+        'notify_ticket',
+        'notify_dmca',
+        'notify_admin_new_user',
+        'notify_admin_new_withdrawal',
+        'notify_user_withdrawal_approved',
+        'notify_user_withdrawal_completed',
+        'notify_user_withdrawal_cancelled',
+        'popup_user_campaigns_enabled',
+        'queue_emails',
+        'queue_analytics',
+        'content_themes_enabled',
+        'content_theme_adult_enabled',
+        'content_theme_gaming_enabled',
+        'content_theme_download_enabled',
+        'content_theme_video_enabled',
+        'captcha_enabled',
+        'captcha_on_login',
+        'captcha_on_register',
+        'captcha_on_forgot_password',
+        'captcha_on_contact',
+        'captcha_on_shortlink',
+        'captcha_on_home_shortener',
+        'seo_autopilot_enabled',
+    ];
+
+    /**
+     * Sensitive secret keys that must always be encrypted at rest.
+     */
+    protected array $encryptedFields = [
+        'captcha_secret_key',
+        'mail_password',
+        'google_safe_browsing_key',
+        'phishtank_api_key',
+        'wordpress_api_token',
+        'seo_ai_api_key',
+        'cryptomus_api_key',
+        'gumroad_access_token',
+    ];
+
     public function mount(): void
     {
         $this->loadSettings();
@@ -37,10 +107,68 @@ class SiteSettings extends Page implements HasForms
 
     protected function loadSettings(): void
     {
-        // Set default values for settings that may not exist in database
         $defaults = [
+            'site_name' => 'MRShort',
+            'timezone' => 'UTC',
+            'logo_url' => '',
+            'favicon_url' => '',
+            'contact_email' => '',
+            'admin_email' => '',
+            'maintenance_mode' => false,
+            'display_homepage_stats' => true,
+            'fake_users_base' => 0,
+            'fake_links_base' => 0,
+            'fake_clicks_base' => 0,
+            'display_cookie_notification' => true,
+            'currency_code' => 'USD',
+            'currency_symbol' => '$',
+            'currency_position' => 'before',
+            'price_decimals' => 2,
+            'link_code_length' => 6,
+            'alias_min_length' => 4,
+            'alias_max_length' => 8,
+            'mass_shrinker_limit' => 20,
+            'default_cpm_rate' => 0.001,
+            'enable_referrals' => true,
+            'referral_commission_rate' => 15,
+            'paid_views_per_day' => 1,
+            'click_reduction_enabled' => false,
+            'click_record_ratio' => 100,
+            'click_guarantee_count' => 5,
+            'close_registration' => false,
+            'email_account_activation' => true,
+            'signup_bonus' => 0,
+            'enable_https_short_links' => true,
+            'url_safety_enabled' => false,
+            'blog_enabled' => false,
+            'blog_posts_per_page' => 10,
+            'blog_on_shortlink_page' => false,
+            'blog_comments_enabled' => false,
+            'mail_mailer' => 'smtp',
+            'mail_host' => '',
+            'mail_port' => 587,
+            'mail_encryption' => 'tls',
+            'mail_username' => '',
+            'mail_password' => '',
+            'notify_admin_new_user' => false,
+            'notify_admin_new_withdrawal' => true,
+            'notify_ticket' => true,
+            'notify_dmca' => true,
+            'notify_user_withdrawal_approved' => true,
+            'notify_user_withdrawal_completed' => true,
+            'notify_user_withdrawal_cancelled' => true,
+            'delete_inactive_links_months' => 0,
+            'delete_unverified_users_months' => 0,
+            'withdrawals_enabled' => true,
+            'min_withdrawal_amount' => 5,
+            'withdraw_business_days' => 4,
+            'bank_transfer_instructions' => '',
+            'adblock_detection_enabled' => true,
             'popup_admin_weight' => 70,
             'popup_user_campaigns_enabled' => true,
+            'wordpress_enabled' => false,
+            'wordpress_pages_count' => 2,
+            'wordpress_wait_time' => 5,
             'queue_emails' => true,
             'queue_analytics' => false,
             'cache_ttl_default' => 3600,
@@ -56,6 +184,7 @@ class SiteSettings extends Page implements HasForms
             'captcha_turnstile_theme' => config('services.turnstile.theme', 'auto'),
             'captcha_site_key' => config('services.turnstile.site_key', ''),
             'captcha_secret_key' => config('services.turnstile.secret_key', ''),
+            'captcha_v3_min_score' => 0.5,
             'captcha_on_login' => false,
             'captcha_on_register' => true,
             'captcha_on_forgot_password' => true,
@@ -63,40 +192,34 @@ class SiteSettings extends Page implements HasForms
             'captcha_on_shortlink' => true,
             'captcha_on_home_shortener' => false,
         ];
-        
-        // Toggle fields that need boolean conversion
-        $booleanFields = [
-            'popup_user_campaigns_enabled',
-            'queue_emails',
-            'queue_analytics',
-            'content_themes_enabled',
-            'content_theme_adult_enabled',
-            'content_theme_gaming_enabled',
-            'content_theme_download_enabled',
-            'content_theme_video_enabled',
-            'captcha_enabled',
-            'captcha_on_login',
-            'captcha_on_register',
-            'captcha_on_forgot_password',
-            'captcha_on_contact',
-            'captcha_on_shortlink',
-            'captcha_on_home_shortener',
-        ];
-        
-        // Initialize with defaults
-        foreach ($defaults as $key => $value) {
-            $this->data[$key] = $value;
+
+        for ($step = 1; $step <= 10; $step++) {
+            $defaults["thirdparty_ads_step_{$step}"] = [];
         }
-        
-        // Single-query bulk load using SiteSetting::castValue() (handles decryption & casting without N+1)
+
+        $loaded = $defaults;
+
         $settings = SiteSetting::all();
         foreach ($settings as $setting) {
             $dbValue = SiteSetting::castValue($setting);
-            if (in_array($setting->key, $booleanFields, true) && !is_bool($dbValue)) {
-                $dbValue = $dbValue === '1' || $dbValue === 1 || $dbValue === 'true' || $dbValue === true;
+            if (in_array($setting->key, $this->booleanFields, true)) {
+                $dbValue = is_bool($dbValue)
+                    ? $dbValue
+                    : ($dbValue === '1' || $dbValue === 1 || $dbValue === 'true');
+            } elseif (str_starts_with($setting->key, 'thirdparty_ads_step_')) {
+                if (is_string($dbValue)) {
+                    $decoded = json_decode($dbValue, true);
+                    $dbValue = is_array($decoded) ? array_values($decoded) : [];
+                } elseif (is_array($dbValue)) {
+                    $dbValue = array_values($dbValue);
+                } else {
+                    $dbValue = [];
+                }
             }
-            $this->data[$setting->key] = $dbValue;
+            $loaded[$setting->key] = $dbValue;
         }
+
+        $this->form->fill($loaded);
     }
 
     public function form(Form $form): Form
@@ -131,16 +254,16 @@ class SiteSettings extends Page implements HasForms
 
     protected function getGeneralTab(): Tab
     {
-        return Tab::make('General')
+        return Tab::make('Genel')
             ->icon('heroicon-o-home')
             ->schema([
-                Section::make('Site Information')
+                Section::make('Site Bilgileri & Marka')
                     ->schema([
                         TextInput::make('site_name')
-                            ->label('Site Name')
+                            ->label('Site Adı')
                             ->placeholder('MRShort'),
                         Select::make('timezone')
-                            ->label('Timezone')
+                            ->label('Zaman Dilimi')
                             ->options(function () {
                                 $timezones = [];
                                 foreach (\DateTimeZone::listIdentifiers() as $tz) {
@@ -149,50 +272,64 @@ class SiteSettings extends Page implements HasForms
                                     $city = str_replace('_', ' ', $parts[1] ?? $tz);
                                     $offset = (new \DateTimeZone($tz))->getOffset(new \DateTime()) / 3600;
                                     $sign = $offset >= 0 ? '+' : '-';
-                                    $offsetStr = sprintf('UTC%s%02d:%02d', $sign, abs((int)$offset), abs(($offset - (int)$offset) * 60));
+                                    $offsetStr = sprintf('UTC%s%02d:%02d', $sign, abs((int) $offset), abs(($offset - (int) $offset) * 60));
                                     $timezones[$continent]["$tz"] = "$city ($offsetStr)";
                                 }
                                 return $timezones;
                             })
                             ->searchable()
                             ->default('UTC')
-                            ->helperText('Affects all date/time calculations site-wide. Requires cache clear after change.'),
+                            ->helperText('Site genelindeki tüm tarih ve saat hesaplamalarını etkiler.'),
+                        TextInput::make('logo_url')
+                            ->label('Logo URL')
+                            ->placeholder('/images/logo.svg veya https://...'),
+                        TextInput::make('favicon_url')
+                            ->label('Favicon URL')
+                            ->placeholder('/favicon.svg veya https://...'),
+                        TextInput::make('contact_email')
+                            ->label('İletişim E-postası')
+                            ->email()
+                            ->placeholder('iletisim@mrshort.io'),
+                        TextInput::make('admin_email')
+                            ->label('Yönetici Bildirim E-postası')
+                            ->email()
+                            ->placeholder('admin@mrshort.io'),
                     ])->columns(2),
-                Section::make('Maintenance Mode')
+                Section::make('Bakım Modu')
                     ->schema([
                         Toggle::make('maintenance_mode')
-                            ->label('Enable Maintenance Mode')
-                            ->helperText('When enabled, visitors will see a maintenance page'),
+                            ->label('Bakım Modunu Etkinleştir')
+                            ->helperText('Etkinleştirildiğinde ziyaretçiler bakım sayfasını görür (yöneticiler erişmeye devam eder).'),
                         Textarea::make('maintenance_message')
-                            ->label('Maintenance Message')
-                            ->placeholder('We are currently performing maintenance. Please check back soon.')
+                            ->label('Bakım Mesajı')
+                            ->placeholder('Şu anda planlı bakım çalışması yapıyoruz. Lütfen kısa süre sonra tekrar deneyin.')
                             ->rows(3),
                     ])->columns(2),
-                Section::make('Homepage Counters')
-                    ->description('Add base values to the counters displayed on homepage')
+                Section::make('Anasayfa Sayaçları')
+                    ->description('Anasayfada gösterilen istatistik sayaçlarına eklenecek taban değerler')
                     ->schema([
                         Toggle::make('display_homepage_stats')
-                            ->label('Show Counters')
+                            ->label('Sayaçları Göster')
                             ->default(true),
                         TextInput::make('fake_users_base')
-                            ->label('Users Counter Addition')
+                            ->label('Kullanıcı Sayacı Ek Değeri')
                             ->numeric()
                             ->default(0)
-                            ->helperText('Added to real count'),
+                            ->helperText('Gerçek sayıya eklenir'),
                         TextInput::make('fake_links_base')
-                            ->label('Links Counter Addition')
+                            ->label('Link Sayacı Ek Değeri')
                             ->numeric()
                             ->default(0),
                         TextInput::make('fake_clicks_base')
-                            ->label('Clicks Counter Addition')
+                            ->label('Tıklama Sayacı Ek Değeri')
                             ->numeric()
                             ->default(0),
                     ])->columns(4),
-                Section::make('Cookie Notice')
+                Section::make('Çerez Bildirimi')
                     ->schema([
                         Toggle::make('display_cookie_notification')
-                            ->label('Show Cookie Notice')
-                            ->helperText('GDPR compliant cookie warning')
+                            ->label('Çerez Uyarı Bandını Göster')
+                            ->helperText('KVKK / GDPR uyumlu çerez bilgilendirmesi')
                             ->default(true),
                     ]),
             ]);
@@ -203,108 +340,108 @@ class SiteSettings extends Page implements HasForms
         return Tab::make('SEO')
             ->icon('heroicon-o-magnifying-glass')
             ->schema([
-                Section::make('Meta Tags')
+                Section::make('Meta Etiketleri')
                     ->schema([
                         TextInput::make('seo_meta_title')
-                            ->label('Meta Title')
-                            ->placeholder('MRShort - #1 Link Shortener')
+                            ->label('Meta Başlık (Title)')
+                            ->placeholder('MRShort - #1 Link Kısaltma Servisi')
                             ->maxLength(70)
-                            ->helperText('Title shown in Google search results (max 70 chars)'),
+                            ->helperText('Google arama sonuçlarında görünen başlık (maks. 70 karakter)'),
                         Textarea::make('seo_keywords')
-                            ->label('Keywords')
-                            ->placeholder('link shortener, url shortener, earn money')
+                            ->label('Anahtar Kelimeler (Keywords)')
+                            ->placeholder('link kısaltma, url shortener, link kısalt para kazan')
                             ->rows(2)
-                            ->helperText('Separate with commas'),
+                            ->helperText('Virgül ile ayırın'),
                         Textarea::make('seo_description')
-                            ->label('Meta Description')
-                            ->placeholder('Shorten your links and earn money with every click.')
+                            ->label('Meta Açıklama (Description)')
+                            ->placeholder('Linklerinizi kısaltın ve her tıklamadan yüksek CPM oranlarıyla kazanç elde edin.')
                             ->rows(3)
                             ->maxLength(160)
-                            ->helperText('Description shown in Google search results (max 160 chars)'),
+                            ->helperText('Google arama sonuçlarında görünen açıklama (maks. 160 karakter)'),
                     ]),
             ]);
     }
 
     protected function getCurrencyTab(): Tab
     {
-        return Tab::make('Currency')
+        return Tab::make('Para Birimi')
             ->icon('heroicon-o-currency-dollar')
             ->schema([
-                Section::make('Currency Settings')
-                    ->description('Currency format displayed across the site')
+                Section::make('Para Birimi Ayarları')
+                    ->description('Site genelinde görüntülenen para birimi formatı')
                     ->schema([
                         TextInput::make('currency_code')
-                            ->label('Currency Code')
+                            ->label('Para Birimi Kodu')
                             ->placeholder('USD')
                             ->maxLength(5)
                             ->default('USD'),
                         TextInput::make('currency_symbol')
-                            ->label('Currency Symbol')
+                            ->label('Para Birimi Sembolü')
                             ->placeholder('$')
                             ->maxLength(5)
                             ->default('$'),
                         Select::make('currency_position')
-                            ->label('Symbol Position')
+                            ->label('Sembol Konumu')
                             ->options([
-                                'before' => 'Before ($50)',
-                                'after' => 'After (50$)',
+                                'before' => 'Önce ($50)',
+                                'after' => 'Sonra (50$)',
                             ])
                             ->default('before'),
                         TextInput::make('price_decimals')
-                            ->label('Decimal Places')
+                            ->label('Ondalık Basamak')
                             ->numeric()
                             ->minValue(0)
                             ->maxValue(4)
                             ->default(2)
-                            ->helperText('Number of decimals in prices'),
+                            ->helperText('Tutarlarda gösterilecek ondalık hane sayısı'),
                     ])->columns(4),
             ]);
     }
 
     protected function getLinksTab(): Tab
     {
-        return Tab::make('Links')
+        return Tab::make('Linkler')
             ->icon('heroicon-o-link')
             ->schema([
-                Section::make('Link Creation')
+                Section::make('Link Oluşturma')
                     ->schema([
                         TextInput::make('link_code_length')
-                            ->label('Code Length')
+                            ->label('Kısa Kod Uzunluğu')
                             ->numeric()
                             ->minValue(4)
                             ->maxValue(12)
                             ->default(6)
-                            ->helperText('Number of characters in short link'),
+                            ->helperText('Otomatik üretilen kısa link karakter sayısı'),
                         TextInput::make('alias_min_length')
-                            ->label('Min Alias Length')
+                            ->label('Min. Özel Kod Uzunluğu')
                             ->numeric()
                             ->default(4),
                         TextInput::make('alias_max_length')
-                            ->label('Max Alias Length')
+                            ->label('Maks. Özel Kod Uzunluğu')
                             ->numeric()
                             ->default(8),
                         TextInput::make('mass_shrinker_limit')
-                            ->label('Mass Shrinker Limit')
+                            ->label('Toplu Kısaltıcı Limiti')
                             ->numeric()
                             ->default(20)
-                            ->helperText('Max URLs at once'),
+                            ->helperText('Tek seferde kısaltılabilecek maksimum URL'),
                     ])->columns(4),
-                Section::make('Restrictions')
+                Section::make('Kısıtlamalar')
                     ->schema([
                         Textarea::make('banned_words')
-                            ->label('Banned Words')
-                            ->placeholder('porn,sex,warez,hack')
-                            ->helperText('Comma separated. URLs containing these will be blocked')
+                            ->label('Yasaklı Kelimeler')
+                            ->placeholder('warez,phishing,malware')
+                            ->helperText('Virgülle ayırın. Bu kelimeleri içeren URL\'ler engellenir.')
                             ->rows(2),
                         Textarea::make('disallowed_domains')
-                            ->label('Disallowed Domains')
+                            ->label('Yasaklı Alan Adları')
                             ->placeholder('bit.ly,adf.ly,goo.gl')
-                            ->helperText('Comma separated. Links from these domains cannot be shortened')
+                            ->helperText('Virgülle ayırın. Bu alan adlarına ait linkler kısaltılamaz.')
                             ->rows(2),
                         Textarea::make('reserved_aliases')
-                            ->label('Reserved Aliases')
+                            ->label('Rezerve Kısa Kodlar')
                             ->placeholder('admin,api,login,register')
-                            ->helperText('These aliases cannot be used')
+                            ->helperText('Bu özel takma adlar kullanıcılar tarafından alınamaz.')
                             ->rows(2),
                     ])->columns(3),
             ]);
@@ -312,65 +449,65 @@ class SiteSettings extends Page implements HasForms
 
     protected function getEarningsTab(): Tab
     {
-        return Tab::make('Earnings')
+        return Tab::make('Kazanç & CPM')
             ->icon('heroicon-o-banknotes')
             ->schema([
-                Section::make('CPM Settings')
+                Section::make('CPM Ayarları')
                     ->schema([
                         TextInput::make('default_cpm_rate')
-                            ->label('Default CPM')
+                            ->label('Varsayılan CPM Oranı')
                             ->numeric()
                             ->step(0.0001)
                             ->default(0.001)
-                            ->helperText('Rate per 1000 views for unknown countries'),
+                            ->helperText('Özel oranı tanımlanmamış ülkeler için 1000 gösterim başı ücret'),
                     ]),
-                Section::make('Referral System')
+                Section::make('Referans Sistemi')
                     ->schema([
                         Toggle::make('enable_referrals')
-                            ->label('Enable Referral System')
+                            ->label('Referans Sistemini Etkinleştir')
                             ->default(true),
                         TextInput::make('referral_commission_rate')
-                            ->label('Referral Commission (%)')
+                            ->label('Referans Komisyonu (%)')
                             ->numeric()
                             ->minValue(0)
                             ->maxValue(100)
                             ->default(15)
-                            ->helperText('Percentage of referred user earnings'),
+                            ->helperText('Davet edilen kullanıcının kazancından verilecek yüzde pay'),
                     ])->columns(2),
-                Section::make('Click Limits')
+                Section::make('Tıklama Limitleri')
                     ->schema([
                         TextInput::make('paid_views_per_day')
-                            ->label('Paid Views Per Day (per IP)')
+                            ->label('Günlük Ücretli Tekil Gösterim (IP Başına)')
                             ->numeric()
                             ->default(1)
-                            ->helperText('Max paid clicks from same IP per day'),
+                            ->helperText('Aynı IP adresinden 24 saatte sayılacak maksimum ücretli tıklama'),
                         Textarea::make('block_referrer_domains')
-                            ->label('Blocked Referrer Domains')
-                            ->placeholder('facebook.com,twitter.com')
-                            ->helperText('Clicks from these sites are not paid')
+                            ->label('Kazanç Sayılmayacak Referrer Alan Adları')
+                            ->placeholder('traffic-exchange.com')
+                            ->helperText('Bu sitelerden gelen tıklamalara ödeme yapılmaz')
                             ->rows(2),
                     ])->columns(2),
-                Section::make('Advanced')
+                Section::make('Gelişmiş Tıklama Örnekleme')
                     ->schema([
                         Toggle::make('click_reduction_enabled')
-                            ->label('Enable Click Sampling')
+                            ->label('Tıklama Örneklemeyi (Sampling) Etkinleştir')
                             ->default(false)
-                            ->helperText('When enabled, only a percentage of clicks will be recorded'),
+                            ->helperText('Etkinleştirildiğinde tıklamaların yalnızca belirlenen yüzdesi ücretlendirilir'),
                         TextInput::make('click_record_ratio')
-                            ->label('Record Ratio (%)')
+                            ->label('Kayıt Oranı (%)')
                             ->numeric()
                             ->minValue(10)
                             ->maxValue(100)
                             ->default(100)
                             ->suffix('%')
-                            ->helperText('Percentage of clicks to record (100 = all)'),
+                            ->helperText('Ücretlendirilecek tıklama yüzdesi (100 = tümü)'),
                         TextInput::make('click_guarantee_count')
-                            ->label('Guaranteed First Clicks')
+                            ->label('Garantili İlk Tıklama Sayısı')
                             ->numeric()
                             ->minValue(0)
                             ->maxValue(50)
                             ->default(5)
-                            ->helperText('First X paid clicks are always recorded for each user'),
+                            ->helperText('Her kullanıcının gün içindeki ilk X geçerli tıklaması her zaman sayılır'),
                     ])->columns(3)
                     ->collapsed()
                     ->collapsible(),
@@ -379,30 +516,30 @@ class SiteSettings extends Page implements HasForms
 
     protected function getUsersTab(): Tab
     {
-        return Tab::make('Users')
+        return Tab::make('Kullanıcılar')
             ->icon('heroicon-o-users')
             ->schema([
-                Section::make('Registration Settings')
+                Section::make('Kayıt Ayarları')
                     ->schema([
                         Toggle::make('close_registration')
-                            ->label('Close Registration')
-                            ->helperText('When enabled, new registrations are not allowed'),
+                            ->label('Yeni Kayıtları Kapat')
+                            ->helperText('Etkinleştirildiğinde yeni üye kaydı kabul edilmez'),
                         Toggle::make('email_account_activation')
-                            ->label('Require Email Verification')
+                            ->label('E-posta Doğrulaması Zorunlu')
                             ->default(true),
                         TextInput::make('signup_bonus')
-                            ->label('Signup Bonus')
+                            ->label('Kayıt Bonusu')
                             ->numeric()
                             ->default(0)
                             ->prefix('$')
-                            ->helperText('Starting balance for new users'),
+                            ->helperText('Yeni kayıt olan kullanıcılara verilecek başlangıç bakiyesi'),
                     ])->columns(3),
-                Section::make('Restrictions')
+                Section::make('Kısıtlamalar')
                     ->schema([
                         Textarea::make('reserved_usernames')
-                            ->label('Reserved Usernames')
+                            ->label('Rezerve Kullanıcı Adları')
                             ->placeholder('admin,root,support,help')
-                            ->helperText('These names cannot be used during registration')
+                            ->helperText('Kayıt sırasında kullanılamayacak kullanıcı adları')
                             ->rows(2),
                     ]),
             ]);
@@ -410,32 +547,32 @@ class SiteSettings extends Page implements HasForms
 
     protected function getSecurityTab(): Tab
     {
-        return Tab::make('Security')
+        return Tab::make('Güvenlik')
             ->icon('heroicon-o-shield-check')
             ->schema([
                 Section::make('HTTPS')
                     ->schema([
                         Toggle::make('enable_https_short_links')
-                            ->label('HTTPS Short Links')
+                            ->label('Kısa Linklerde HTTPS Zorunlu')
                             ->default(true)
-                            ->helperText('Generated links start with https://'),
+                            ->helperText('Üretilen kısa linkler https:// ile başlar'),
                     ]),
-                Section::make('URL Safety Check')
-                    ->description('API integrations to detect malicious URLs')
+                Section::make('URL Güvenlik Kontrolü')
+                    ->description('Zararlı ve oltalama (phishing) URL tespiti için API entegrasyonları')
                     ->schema([
                         Toggle::make('url_safety_enabled')
-                            ->label('Enable Safety Check')
-                            ->helperText('Check URLs for malware when creating links'),
+                            ->label('URL Güvenlik Tarayıcısını Etkinleştir')
+                            ->helperText('Link kısaltılırken zararlı yazılım taraması yapar'),
                         TextInput::make('google_safe_browsing_key')
-                            ->label('Google Safe Browsing API Key')
+                            ->label('Google Safe Browsing API Anahtarı')
                             ->password()
                             ->revealable()
-                            ->helperText('For malware and phishing detection'),
+                            ->helperText('Zararlı yazılım ve phishing tespiti için'),
                         TextInput::make('phishtank_api_key')
-                            ->label('PhishTank API Key')
+                            ->label('PhishTank API Anahtarı')
                             ->password()
                             ->revealable()
-                            ->helperText('For phishing URL detection'),
+                            ->helperText('Phishing URL veritabanı doğrulaması için'),
                     ])->columns(3),
             ]);
     }
@@ -446,7 +583,7 @@ class SiteSettings extends Page implements HasForms
             ->icon('heroicon-o-shield-check')
             ->schema([
                 Section::make('Cloudflare Turnstile & Captcha Ayarları')
-                    ->description('Link geçiş sayfalarında (tüm temalar dahil) ve formlarda bot koruması sağlar. Cloudflare Dashboard → Turnstile → Add Widget bölümünden mrshort.io alan adınız için Site Key ve Secret Key oluşturup buraya girebilirsiniz (veya Dokploy ortam değişkenlerinde TURNSTILE_SITE_KEY / TURNSTILE_SECRET_KEY olarak tanımlayabilirsiniz).')
+                    ->description('Link geçiş sayfalarında (tüm temalar dahil) ve formlarda bot koruması sağlar. Cloudflare Dashboard → Turnstile → Add Widget bölümünden alan adınız için Site Key ve Secret Key oluşturup buraya girebilirsiniz.')
                     ->schema([
                         Toggle::make('captcha_enabled')
                             ->label('Captcha Korumasını Etkinleştir')
@@ -470,6 +607,7 @@ class SiteSettings extends Page implements HasForms
                                 'light' => 'Açık (Light)',
                             ])
                             ->default('auto')
+                            ->dehydrated(true)
                             ->visible(fn ($get) => ($get('captcha_provider') ?? 'turnstile') === 'turnstile'),
                         TextInput::make('captcha_site_key')
                             ->label('Site Key')
@@ -480,12 +618,13 @@ class SiteSettings extends Page implements HasForms
                             ->revealable()
                             ->placeholder('0x4AAAAAAA...'),
                         TextInput::make('captcha_v3_min_score')
-                            ->label('v3 Min Score')
+                            ->label('v3 Minimum Puan')
                             ->numeric()
                             ->minValue(0)
                             ->maxValue(1)
                             ->step(0.1)
                             ->default(0.5)
+                            ->dehydrated(true)
                             ->helperText('Yalnızca reCAPTCHA v3 için minimum başarı puanı')
                             ->visible(fn ($get) => $get('captcha_provider') === 'recaptcha_v3'),
                     ])->columns(3),
@@ -510,98 +649,139 @@ class SiteSettings extends Page implements HasForms
         return Tab::make('Blog')
             ->icon('heroicon-o-document-text')
             ->schema([
-                Section::make('Blog Settings')
+                Section::make('Blog Ayarları')
                     ->schema([
                         Toggle::make('blog_enabled')
-                            ->label('Enable Blog')
-                            ->reactive(),
+                            ->label('Blog Sistemini Etkinleştir')
+                            ->live(),
                         TextInput::make('blog_posts_per_page')
-                            ->label('Posts Per Page')
+                            ->label('Sayfa Başına Yazı Sayısı')
                             ->numeric()
                             ->default(10),
                         Toggle::make('blog_on_shortlink_page')
-                            ->label('Blog on Interstitial Page')
-                            ->helperText('Show random blog post on link interstitial page'),
+                            ->label('Geçiş Sayfasında Blog Göster')
+                            ->helperText('Link geçiş sayfasında rastgele blog içeriği gösterir'),
                     ])->columns(3),
-                Section::make('Comments')
+                Section::make('Yorumlar')
                     ->schema([
                         Toggle::make('blog_comments_enabled')
-                            ->label('Enable Comments'),
+                            ->label('Yorumları Etkinleştir'),
                         TextInput::make('disqus_shortname')
                             ->label('Disqus Shortname')
-                            ->placeholder('your-site-name')
-                            ->helperText('Get from your Disqus account'),
+                            ->placeholder('siteniz')
+                            ->helperText('Disqus hesabınızdaki site kısa adı'),
                     ])->columns(2),
             ]);
     }
 
     protected function getSocialTab(): Tab
     {
-        return Tab::make('Social')
+        return Tab::make('Sosyal Medya')
             ->icon('heroicon-o-share')
             ->schema([
-                Section::make('Social Media Links')
-                    ->description('Social media links to display in footer and header')
+                Section::make('Sosyal Medya Bağlantıları')
+                    ->description('Alt bilgi (footer) ve üst menüde gösterilecek resmi sosyal medya adresleri')
                     ->schema([
                         TextInput::make('facebook_url')
                             ->label('Facebook')
                             ->url()
-                            ->placeholder('https://facebook.com/yourpage'),
+                            ->placeholder('https://facebook.com/sayfaniz'),
                         TextInput::make('twitter_url')
-                            ->label('Twitter/X')
+                            ->label('Twitter / X')
                             ->url()
-                            ->placeholder('https://twitter.com/yourprofile'),
+                            ->placeholder('https://x.com/profiliniz'),
                         TextInput::make('instagram_url')
                             ->label('Instagram')
                             ->url()
-                            ->placeholder('https://instagram.com/yourprofile'),
+                            ->placeholder('https://instagram.com/profiliniz'),
                         TextInput::make('youtube_url')
                             ->label('YouTube')
                             ->url()
-                            ->placeholder('https://youtube.com/yourchannel'),
+                            ->placeholder('https://youtube.com/@kanaliniz'),
                         TextInput::make('linkedin_url')
                             ->label('LinkedIn')
                             ->url()
-                            ->placeholder('https://linkedin.com/company/yourcompany'),
+                            ->placeholder('https://linkedin.com/company/sirketiniz'),
                     ])->columns(3),
             ]);
     }
 
     protected function getEmailTab(): Tab
     {
-        return Tab::make('Email')
+        return Tab::make('E-posta & SMTP')
             ->icon('heroicon-o-envelope')
             ->schema([
-                Section::make('Sender Information')
+                Section::make('SMTP Sunucu Yapılandırması')
+                    ->description('Sistem e-postalarının gönderileceği posta sunucusu ayarları')
+                    ->schema([
+                        Select::make('mail_mailer')
+                            ->label('E-posta Sürücüsü (Mailer)')
+                            ->options([
+                                'smtp' => 'SMTP',
+                                'log' => 'Log (Geliştirme / Kayıt)',
+                                'sendmail' => 'Sendmail',
+                            ])
+                            ->default('smtp'),
+                        TextInput::make('mail_host')
+                            ->label('SMTP Sunucusu (Host)')
+                            ->placeholder('smtp.mailgun.org'),
+                        TextInput::make('mail_port')
+                            ->label('SMTP Port')
+                            ->numeric()
+                            ->default(587)
+                            ->placeholder('587'),
+                        Select::make('mail_encryption')
+                            ->label('Şifreleme (Encryption)')
+                            ->options([
+                                'tls' => 'TLS',
+                                'ssl' => 'SSL',
+                                'null' => 'Yok (Şifresiz)',
+                            ])
+                            ->default('tls'),
+                        TextInput::make('mail_username')
+                            ->label('SMTP Kullanıcı Adı')
+                            ->placeholder('postmaster@mrshort.io'),
+                        TextInput::make('mail_password')
+                            ->label('SMTP Şifresi')
+                            ->password()
+                            ->revealable(),
+                    ])->columns(3),
+                Section::make('Gönderici Bilgileri')
                     ->schema([
                         TextInput::make('mail_from_address')
-                            ->label('From Email')
+                            ->label('Gönderen E-posta Adresi')
                             ->email()
-                            ->placeholder('noreply@yoursite.com'),
+                            ->placeholder('noreply@mrshort.io'),
                         TextInput::make('mail_from_name')
-                            ->label('From Name')
+                            ->label('Gönderen Adı')
                             ->placeholder('MRShort'),
                     ])->columns(2),
-                Section::make('Admin Notifications')
-                    ->description('Email notifications sent to admin')
+                Section::make('Yönetici Bildirimleri')
+                    ->description('Yönetici e-posta adresine gönderilecek sistem uyarıları')
                     ->schema([
                         Toggle::make('notify_admin_new_user')
-                            ->label('New User Registration'),
+                            ->label('Yeni Kullanıcı Kaydı'),
                         Toggle::make('notify_admin_new_withdrawal')
-                            ->label('New Withdrawal Request')
+                            ->label('Yeni Para Çekme Talebi')
                             ->default(true),
-                    ])->columns(2),
-                Section::make('User Notifications')
-                    ->description('Email notifications sent to users')
+                        Toggle::make('notify_ticket')
+                            ->label('Yeni Destek Talebi')
+                            ->default(true),
+                        Toggle::make('notify_dmca')
+                            ->label('Yeni DMCA Şikayeti')
+                            ->default(true),
+                    ])->columns(4),
+                Section::make('Kullanıcı Bildirimleri')
+                    ->description('Kullanıcılara gönderilecek işlem e-postaları')
                     ->schema([
                         Toggle::make('notify_user_withdrawal_approved')
-                            ->label('Withdrawal Approved')
+                            ->label('Çekim Talebi Onaylandı')
                             ->default(true),
                         Toggle::make('notify_user_withdrawal_completed')
-                            ->label('Withdrawal Completed')
+                            ->label('Ödeme Tamamlandı')
                             ->default(true),
                         Toggle::make('notify_user_withdrawal_cancelled')
-                            ->label('Withdrawal Cancelled')
+                            ->label('Çekim Talebi İptal / Reddedildi')
                             ->default(true),
                     ])->columns(3),
             ]);
@@ -609,72 +789,78 @@ class SiteSettings extends Page implements HasForms
 
     protected function getCronTab(): Tab
     {
-        return Tab::make('Cron')
+        return Tab::make('Zamanlanmış Görevler')
             ->icon('heroicon-o-clock')
             ->schema([
-                Section::make('Automatic Cleanup')
-                    ->description('Scheduled cleanup tasks (0 = disabled)')
+                Section::make('Otomatik Temizlik')
+                    ->description('Periyodik temizlik görevleri (0 = devre dışı)')
                     ->schema([
                         TextInput::make('delete_inactive_links_months')
-                            ->label('Delete Inactive Links (months)')
+                            ->label('Pasif Linkleri Sil (Ay)')
                             ->numeric()
                             ->default(0)
-                            ->helperText('Links with no clicks for X months are deleted (0 = disabled)'),
+                            ->helperText('X ay boyunca hiç tıklama almayan linkler silinir (0 = kapalı)'),
                         TextInput::make('delete_unverified_users_months')
-                            ->label('Delete Unverified Users (months)')
+                            ->label('Doğrulanmamış Kullanıcıları Sil (Ay)')
                             ->numeric()
                             ->default(0)
-                            ->helperText('Users not verified within X months are deleted'),
+                            ->helperText('X ay içinde e-postasını doğrulamayan hesaplar silinir (0 = kapalı)'),
                     ])->columns(2),
             ]);
     }
 
     protected function getWithdrawTab(): Tab
     {
-        return Tab::make('Withdrawals')
+        return Tab::make('Çekim & Ödeme')
             ->icon('heroicon-o-credit-card')
             ->schema([
-                Section::make('Withdrawal Settings')
+                Section::make('Para Çekme Ayarları')
                     ->schema([
                         Toggle::make('withdrawals_enabled')
-                            ->label('Enable Withdrawals')
+                            ->label('Para Çekme Taleplerini Etkinleştir')
                             ->default(true),
                         TextInput::make('min_withdrawal_amount')
-                            ->label('Minimum Withdrawal')
+                            ->label('Minimum Çekim Tutarı')
                             ->numeric()
+                            ->step(0.01)
                             ->default(5)
                             ->prefix('$'),
                         TextInput::make('withdraw_business_days')
-                            ->label('Processing Time (business days)')
+                            ->label('Tahmini İşlem Süresi (İş Günü)')
                             ->numeric()
                             ->default(4)
-                            ->helperText('Estimated time shown to users'),
+                            ->helperText('Kullanıcılara gösterilen tahmini ödeme süresi'),
+                        Textarea::make('bank_transfer_instructions')
+                            ->label('Banka Havalesi / EFT Talimatları — Reklamveren & Yayıncı')
+                            ->placeholder('Banka adı, alıcı ünvanı, IBAN ve açıklama kısmına yazılması gereken bilgileri buraya girin...')
+                            ->rows(4)
+                            ->columnSpanFull(),
                     ])->columns(3),
             ]);
     }
 
     protected function getIntegrationTab(): Tab
     {
-        return Tab::make('Integration')
+        return Tab::make('Entegrasyon')
             ->icon('heroicon-o-code-bracket')
             ->schema([
-                Section::make('Custom Code')
-                    ->description('Custom JavaScript/CSS code to inject into pages')
+                Section::make('Özel Kod Enjeksiyonu')
+                    ->description('Sayfalara eklenecek özel JavaScript / CSS / Analitik kodları')
                     ->schema([
                         Textarea::make('front_head_code')
-                            ->label('Public Pages - Head')
+                            ->label('Herkese Açık Sayfalar — <head>')
                             ->placeholder('<script>...</script>')
-                            ->helperText('Homepage, login, register etc.')
+                            ->helperText('Anasayfa, giriş, kayıt vb.')
                             ->rows(4),
                         Textarea::make('member_head_code')
-                            ->label('Member Area - Head')
+                            ->label('Üye Paneli — <head>')
                             ->placeholder('<script>...</script>')
-                            ->helperText('Dashboard, links, withdrawals etc.')
+                            ->helperText('Dashboard, linkler, çekimler vb.')
                             ->rows(4),
                         Textarea::make('footer_code')
-                            ->label('All Pages - Footer')
+                            ->label('Tüm Sayfalar — Footer (</body> öncesi)')
                             ->placeholder('<script>...</script>')
-                            ->helperText('Before </body> on all pages')
+                            ->helperText('Tüm sayfalarda </body> etiketinden hemen önce eklenir')
                             ->rows(4),
                     ])->columns(3),
             ]);
@@ -682,7 +868,6 @@ class SiteSettings extends Page implements HasForms
 
     protected function getAdvertisingTab(): Tab
     {
-        // Helper function to create repeater for each step
         $createStepRepeater = function (int $stepNumber) {
             return Repeater::make("thirdparty_ads_step_{$stepNumber}")
                 ->label("{$stepNumber}. Sayfa Reklam Kodları")
@@ -706,60 +891,69 @@ class SiteSettings extends Page implements HasForms
                 ->defaultItems(0);
         };
 
-        return Tab::make('Advertising')
+        return Tab::make('Reklam & Geçiş')
             ->icon('heroicon-o-megaphone')
             ->schema([
-                Section::make('Content Theme System')
-                    ->description('When enabled, link transition pages automatically display a theme matching the destination content type (Adult, Gaming, Download, Video). Disabled = all links use the default transition page.')
+                Section::make('AdBlock Koruması')
+                    ->schema([
+                        Toggle::make('adblock_detection_enabled')
+                            ->label('AdBlock Algılamayı Etkinleştir')
+                            ->default(true)
+                            ->helperText('Etkinleştirildiğinde reklam engelleyici kullanan ziyaretçilerden geçişe devam etmek için AdBlock kapatmaları istenir.'),
+                    ]),
+                Section::make('İçerik Teması Sistemi')
+                    ->description('Etkinleştirildiğinde geçiş sayfaları hedef URL kategorisine göre (Adult, Gaming, Download, Video) otomatik özel tema gösterir.')
                     ->schema([
                         Toggle::make('content_themes_enabled')
-                            ->label('Enable Category-Based Themes')
+                            ->label('Kategori Bazlı Geçiş Temalarını Etkinleştir')
                             ->default(true)
-                            ->helperText('Automatically applies Adult / Gaming / Download / Video themes based on the destination URL. Disable to always show the standard ad page.'),
-                        Section::make('Active Theme Categories')
-                            ->description('Choose which content categories use a custom theme. Disabled categories will fall back to the standard transition page.')
+                            ->live()
+                            ->helperText('Hedef URL türüne göre özel tema uygular. Kapatılırsa tüm linkler standart geçiş sayfasını kullanır.'),
+                        Section::make('Aktif Tema Kategorileri')
+                            ->description('Özel tema kullanacak içerik kategorilerini seçin. Kapatılan kategoriler standart geçiş sayfasına düşer.')
                             ->schema([
                                 Toggle::make('content_theme_adult_enabled')
-                                    ->label('🔞 Adult Theme')
+                                    ->label('🔞 Yetişkin (+18) Teması')
                                     ->default(true)
-                                    ->helperText('Show adult-specific transition page for adult/18+ URLs.'),
+                                    ->dehydrated(true)
+                                    ->helperText('+18 hedefli linkler için özel geçiş arayüzü.'),
                                 Toggle::make('content_theme_gaming_enabled')
-                                    ->label('🎮 Gaming Theme')
+                                    ->label('🎮 Oyun Teması')
                                     ->default(true)
-                                    ->helperText('Show gaming-specific transition page for game/streaming URLs.'),
+                                    ->dehydrated(true)
+                                    ->helperText('Oyun ve yayıncı platformu linkleri için özel geçiş arayüzü.'),
                                 Toggle::make('content_theme_download_enabled')
-                                    ->label('📥 Download Theme')
+                                    ->label('📥 İndirme (Download) Teması')
                                     ->default(true)
-                                    ->helperText('Show download-specific transition page for file-hosting URLs.'),
+                                    ->dehydrated(true)
+                                    ->helperText('Dosya barındırma linkleri için özel geçiş arayüzü.'),
                                 Toggle::make('content_theme_video_enabled')
-                                    ->label('▶️ Video Theme')
+                                    ->label('▶️ Video Teması')
                                     ->default(true)
-                                    ->helperText('Show video-specific transition page for video platform URLs.'),
+                                    ->dehydrated(true)
+                                    ->helperText('Video platformu linkleri için özel geçiş arayüzü.'),
                             ])
                             ->columns(2)
-                            ->visible(fn (\Filament\Forms\Get $get) => (bool) $get('content_themes_enabled')),
+                            ->visible(fn (Get $get) => (bool) $get('content_themes_enabled')),
                     ])
                     ->columns(1),
-                Section::make('Pop-under Priority Settings')
-                    ->description('Configure priority between admin and user pop-under URLs when both exist')
+                Section::make('Pop-under Öncelik & Davranış Ayarları')
+                    ->description('Yönetici ve reklamveren pop-under kampanyaları arasındaki gösterim ağırlığını yapılandırın')
                     ->schema([
                         TextInput::make('popup_admin_weight')
-                            ->label('Admin Pop-under Weight (%)')
+                            ->label('Yönetici Pop-under Ağırlığı (%)')
                             ->numeric()
                             ->minValue(0)
                             ->maxValue(100)
                             ->default(70)
-                            ->helperText('Percentage chance to show admin pop-under (user weight = 100 - admin)'),
-                    ])->columns(1),
-                Section::make('Pop-under Behavior')
-                    ->schema([
+                            ->helperText('Yönetici pop-under gösterilme olasılığı (kullanıcı kampanyası ağırlığı = 100 - yönetici)'),
                         Toggle::make('popup_user_campaigns_enabled')
-                            ->label('Enable User Pop-under Campaigns')
+                            ->label('Kullanıcı Pop-under Kampanyalarını Etkinleştir')
                             ->default(true)
-                            ->helperText('When disabled, only admin pop-unders will be shown'),
-                    ]),
+                            ->helperText('Kapatıldığında yalnızca yönetici pop-under reklamları gösterilir'),
+                    ])->columns(2),
                 Section::make('Sayfa Bazlı Üçüncü Parti Reklam Kodları')
-                    ->description('Her reklam geçiş sayfası için ayrı üçüncü parti reklam kodları ekleyin. Pop-under, in-page push, native ads vs. her türlü JS kodu desteklenir. Her sayfaya birden fazla kod ekleyebilirsiniz.')
+                    ->description('Her reklam geçiş sayfası için ayrı üçüncü parti reklam kodları ekleyin. Pop-under, in-page push, native ads vb. her türlü JS kodu desteklenir.')
                     ->schema([
                         $createStepRepeater(1),
                         $createStepRepeater(2),
@@ -782,266 +976,393 @@ class SiteSettings extends Page implements HasForms
         return Tab::make('WordPress')
             ->icon('heroicon-o-globe-alt')
             ->schema([
-                Section::make('WordPress Integration')
-                    ->description('Connect your WordPress blog for AdSense monetization')
+                Section::make('WordPress Entegrasyonu')
+                    ->description('AdSense gelir optimizasyonu için WordPress blogunuzu bağlayın')
                     ->schema([
                         Toggle::make('wordpress_enabled')
-                            ->label('Enable WordPress Integration')
-                            ->reactive()
-                            ->helperText('Allow links to be served through your WordPress blog'),
+                            ->label('WordPress Entegrasyonunu Etkinleştir')
+                            ->live()
+                            ->helperText('Linklerin WordPress blogunuz üzerinden yönlendirilmesine izin verir'),
                         TextInput::make('wordpress_domain')
                             ->label('WordPress Blog URL')
                             ->url()
-                            ->placeholder('https://blog.yoursite.com')
-                            ->helperText('Your WordPress blog address'),
+                            ->placeholder('https://blog.siteniz.com')
+                            ->helperText('WordPress blog adresiniz'),
                         TextInput::make('wordpress_api_token')
-                            ->label('API Token')
+                            ->label('API Anahtarı (Token)')
                             ->password()
                             ->revealable()
-                            ->helperText('Copy this token to your WordPress plugin settings')
+                            ->helperText('Bu anahtarı WordPress eklenti ayarlarınıza kopyalayın')
                             ->suffixAction(
-                                \Filament\Forms\Components\Actions\Action::make('generateToken')
+                                FormAction::make('generateToken')
                                     ->icon('heroicon-o-arrow-path')
-                                    ->tooltip('Generate new token')
+                                    ->tooltip('Yeni anahtar üret')
                                     ->action(function ($set) {
                                         $set('wordpress_api_token', bin2hex(random_bytes(32)));
                                     })
                             ),
                     ])->columns(1),
-                Section::make('Redirect Page Settings')
-                    ->description('Configure how visitors experience your WordPress redirect pages')
+                Section::make('Yönlendirme Sayfası Ayarları')
+                    ->description('Ziyaretçilerin WordPress geçiş sayfalarındaki deneyimini yapılandırın')
                     ->schema([
                         TextInput::make('wordpress_pages_count')
-                            ->label('Number of Pages')
+                            ->label('Sayfa Sayısı')
                             ->numeric()
                             ->minValue(1)
                             ->maxValue(5)
                             ->default(2)
-                            ->helperText('How many AdSense pages to show before redirecting to main site'),
+                            ->helperText('Ana siteye dönmeden önce gösterilecek AdSense sayfası adedi'),
                         TextInput::make('wordpress_wait_time')
-                            ->label('Wait Time (seconds)')
+                            ->label('Bekleme Süresi (Saniye)')
                             ->numeric()
                             ->minValue(3)
                             ->maxValue(30)
                             ->default(5)
-                            ->helperText('How long visitors must wait on each page'),
+                            ->helperText('Her sayfada beklenecek saniye'),
                     ])->columns(2),
             ]);
     }
 
-
     public function save(): void
     {
-        $data = $this->data;
-        
-        foreach ($data as $key => $value) {
-            $setting = SiteSetting::where('key', $key)->first();
-            
-            // Convert boolean to string '1' or '0' for proper storage
-            if (is_bool($value)) {
-                $value = $value ? '1' : '0';
-            }
-            
-            if ($setting) {
-                if ($setting->is_encrypted && $value) {
-                    $value = \Illuminate\Support\Facades\Crypt::encryptString($value);
+        $state = $this->form->getState();
+
+        $existingSettings = SiteSetting::all()->keyBy('key');
+        $changedKeys = [];
+
+        foreach ($state as $key => $value) {
+            if (in_array($key, $this->booleanFields, true)) {
+                $value = (bool) $value;
+            } elseif (is_array($value)) {
+                if (str_starts_with($key, 'thirdparty_ads_') || array_is_list($value)) {
+                    $value = array_values($value);
                 }
-                $setting->update(['value' => is_array($value) ? json_encode($value) : $value]);
+            }
+
+            $setting = $existingSettings->get($key);
+            $isEncrypted = in_array($key, $this->encryptedFields, true) || (bool) ($setting?->is_encrypted ?? false);
+
+            // Determine type BEFORE converting bool to '1'/'0' or encoding JSON
+            $type = $isEncrypted ? 'string' : $this->guessType($value, $key);
+
+            if (is_bool($value)) {
+                $storedValue = $value ? '1' : '0';
+            } elseif (is_array($value)) {
+                $storedValue = json_encode($value);
+            } else {
+                $storedValue = $value !== null ? (string) $value : null;
+            }
+
+            $previousComparable = $setting ? SiteSetting::castValue($setting) : null;
+            if ($previousComparable !== $value) {
+                $changedKeys[] = $key;
+            }
+
+            if ($isEncrypted && filled($storedValue)) {
+                $storedValue = Crypt::encryptString((string) $storedValue);
+            }
+
+            if ($setting) {
+                $setting->update([
+                    'value' => $storedValue,
+                    'type' => $type,
+                    'is_encrypted' => $isEncrypted,
+                ]);
             } else {
                 SiteSetting::create([
                     'group' => $this->guessGroup($key),
                     'key' => $key,
-                    'value' => is_array($value) ? json_encode($value) : $value,
-                    'type' => $this->guessType($value),
+                    'value' => $storedValue,
+                    'type' => $type,
+                    'is_encrypted' => $isEncrypted,
                 ]);
             }
         }
-        
+
         SiteSetting::clearCache();
 
-        // Apply timezone immediately to current request
-        $newTimezone = $this->data['timezone'] ?? null;
+        $newTimezone = $state['timezone'] ?? null;
         if ($newTimezone && $newTimezone !== '') {
             config(['app.timezone' => $newTimezone]);
             date_default_timezone_set($newTimezone);
         }
-        
+
+        $this->recordSettingsAuditLog($changedKeys);
+
         Notification::make()
-            ->title('Settings saved successfully.')
+            ->title('Site ayarları başarıyla kaydedildi.')
             ->success()
             ->send();
+    }
+
+    protected function recordSettingsAuditLog(array $changedKeys): void
+    {
+        $summary = count($changedKeys) > 0
+            ? 'Site ayarları güncellendi (' . implode(', ', array_slice($changedKeys, 0, 12)) . (count($changedKeys) > 12 ? '...' : '') . ').'
+            : 'Site ayarları kaydedildi.';
+
+        try {
+            if (method_exists(AuditService::class, 'logSettingsChange')) {
+                $ref = new \ReflectionMethod(AuditService::class, 'logSettingsChange');
+                $params = $ref->getParameters();
+                $firstType = isset($params[0]) ? (string) $params[0]->getType() : '';
+
+                if (str_contains($firstType, 'int')) {
+                    if ($ref->getNumberOfRequiredParameters() <= 2) {
+                        AuditService::logSettingsChange((int) auth()->id(), $summary);
+                    } else {
+                        AuditService::logSettingsChange((int) auth()->id(), 'site_settings', $changedKeys);
+                    }
+                } elseif (str_contains($firstType, 'array')) {
+                    AuditService::logSettingsChange($changedKeys);
+                } else {
+                    AuditService::logSettingsChange($summary);
+                }
+                return;
+            }
+
+            if (method_exists(AuditService::class, 'log')) {
+                AuditService::log('settings_changed', $summary);
+                return;
+            }
+        } catch (\Throwable) {
+            // Fall through to AuditLog model logging
+        }
+
+        try {
+            AuditLog::log('settings_changed', $summary);
+        } catch (\Throwable) {
+            AuditLog::create([
+                'user_id' => auth()->id(),
+                'action' => 'settings_changed',
+                'description' => $summary,
+                'ip_address' => request()->ip(),
+                'method' => request()->method(),
+            ]);
+        }
     }
 
     protected function guessGroup(string $key): string
     {
         $prefixes = [
-            'site_' => 'general', 'seo_' => 'seo', 'currency_' => 'currency',
-            'link_' => 'links', 'alias_' => 'links', 'banned_' => 'links',
-            'disallowed_' => 'links', 'reserved_' => 'links', 'mass_' => 'links',
-            'referral_' => 'earnings', 'default_cpm_' => 'earnings', 'paid_' => 'earnings',
-            'block_' => 'earnings', 'enable_referrals' => 'earnings',
-            'close_' => 'users', 'email_account_' => 'users', 'signup_' => 'users',
-            'captcha_' => 'captcha', 'url_safety_' => 'security', 'google_safe_' => 'security',
-            'phishtank_' => 'security', 'enable_https_' => 'security',
-            'blog_' => 'blog', 'disqus_' => 'blog',
-            'facebook_' => 'social', 'twitter_' => 'social', 'instagram_' => 'social',
-            'youtube_' => 'social', 'linkedin_' => 'social',
-            'mail_' => 'email', 'notify_' => 'email', 'delete_' => 'cron',
-            'withdrawals_' => 'withdraw', 'min_withdrawal_' => 'withdraw', 'withdraw_' => 'withdraw',
-            'front_' => 'integration', 'member_' => 'integration', 'footer_' => 'integration',
-            'maintenance_' => 'general', 'display_' => 'general', 'fake_' => 'general',
-            'timezone' => 'general', 'price_' => 'currency',
+            'site_' => 'general',
+            'logo_' => 'general',
+            'favicon_' => 'general',
+            'contact_' => 'general',
+            'admin_email' => 'general',
+            'seo_' => 'seo',
+            'currency_' => 'currency',
+            'price_' => 'currency',
+            'link_' => 'links',
+            'alias_' => 'links',
+            'banned_' => 'links',
+            'disallowed_' => 'links',
+            'reserved_aliases' => 'links',
+            'mass_' => 'links',
+            'referral_' => 'earnings',
+            'default_cpm_' => 'earnings',
+            'paid_' => 'earnings',
+            'block_' => 'earnings',
+            'enable_referrals' => 'earnings',
+            'click_' => 'earnings',
+            'close_' => 'users',
+            'email_account_' => 'users',
+            'signup_' => 'users',
+            'reserved_usernames' => 'users',
+            'captcha_' => 'captcha',
+            'url_safety_' => 'security',
+            'google_safe_' => 'security',
+            'phishtank_' => 'security',
+            'enable_https_' => 'security',
+            'blog_' => 'blog',
+            'disqus_' => 'blog',
+            'facebook_' => 'social',
+            'twitter_' => 'social',
+            'instagram_' => 'social',
+            'youtube_' => 'social',
+            'linkedin_' => 'social',
+            'mail_' => 'email',
+            'notify_' => 'email',
+            'delete_' => 'cron',
+            'withdrawals_' => 'withdraw',
+            'min_withdrawal_' => 'withdraw',
+            'withdraw_' => 'withdraw',
+            'bank_transfer_' => 'withdraw',
+            'front_' => 'integration',
+            'member_' => 'integration',
+            'footer_' => 'integration',
+            'maintenance_' => 'general',
+            'display_' => 'general',
+            'fake_' => 'general',
+            'timezone' => 'general',
+            'adblock_' => 'advertising',
             'popup_' => 'advertising',
             'thirdparty_ads_' => 'advertising',
-            'content_themes_' => 'advertising',
+            'content_theme' => 'advertising',
             'wordpress_' => 'wordpress',
-            'cache_' => 'performance', 'queue_' => 'performance',
+            'cache_' => 'performance',
+            'queue_' => 'performance',
         ];
-        
+
         foreach ($prefixes as $prefix => $group) {
             if (str_starts_with($key, $prefix)) {
                 return $group;
             }
         }
+
         return 'general';
     }
 
-    protected function guessType(mixed $value): string
+    protected function guessType(mixed $value, ?string $key = null): string
     {
-        if (is_bool($value)) return 'boolean';
-        if (is_numeric($value)) return 'number';
-        if (is_array($value)) return 'json';
+        if ($key !== null && in_array($key, $this->booleanFields, true)) {
+            return 'boolean';
+        }
+        if (is_bool($value)) {
+            return 'boolean';
+        }
+        if (is_array($value)) {
+            return 'json';
+        }
+        if (is_float($value) || (is_numeric($value) && str_contains((string) $value, '.'))) {
+            return 'float';
+        }
+        if (is_int($value) || (is_string($value) && preg_match('/^-?(0|[1-9]\d*)$/', $value))) {
+            return 'number';
+        }
+
         return 'string';
     }
 
     protected function getPerformanceTab(): Tab
     {
-        return Tab::make('Performance')
+        return Tab::make('Performans')
             ->icon('heroicon-o-bolt')
             ->schema([
-                Section::make('System Status')
-                    ->description('Current performance system status')
+                Section::make('Sistem Durumu')
+                    ->description('Mevcut önbellek ve kuyruk altyapısı durumu')
                     ->schema([
-                        \Filament\Forms\Components\Placeholder::make('cache_driver')
-                            ->label('Cache Driver')
-                            ->content(fn () => strtoupper(config('cache.default'))),
-                        \Filament\Forms\Components\Placeholder::make('session_driver')
-                            ->label('Session Driver')
-                            ->content(fn () => strtoupper(config('session.driver'))),
-                        \Filament\Forms\Components\Placeholder::make('queue_driver')
-                            ->label('Queue Driver')
-                            ->content(fn () => strtoupper(config('queue.default'))),
-                        \Filament\Forms\Components\Placeholder::make('redis_status')
-                            ->label('Redis Status')
+                        Placeholder::make('cache_driver')
+                            ->label('Önbellek Sürücüsü')
+                            ->content(fn () => strtoupper((string) config('cache.default'))),
+                        Placeholder::make('session_driver')
+                            ->label('Oturum Sürücüsü')
+                            ->content(fn () => strtoupper((string) config('session.driver'))),
+                        Placeholder::make('queue_driver')
+                            ->label('Kuyruk Sürücüsü')
+                            ->content(fn () => strtoupper((string) config('queue.default'))),
+                        Placeholder::make('redis_status')
+                            ->label('Redis Durumu')
                             ->content(function () {
                                 try {
                                     if (config('cache.default') === 'redis') {
-                                        \Illuminate\Support\Facades\Redis::ping();
-                                        return new \Illuminate\Support\HtmlString('<span class="text-green-500 font-semibold">✓ Connected</span>');
+                                        Redis::ping();
+                                        return new HtmlString('<span class="text-green-500 font-semibold">✓ Bağlı</span>');
                                     }
-                                    return new \Illuminate\Support\HtmlString('<span class="text-gray-500">Not configured</span>');
-                                } catch (\Exception $e) {
-                                    return new \Illuminate\Support\HtmlString('<span class="text-red-500 font-semibold">✗ Disconnected</span>');
+                                    return new HtmlString('<span class="text-gray-500">Yapılandırılmadı</span>');
+                                } catch (\Exception) {
+                                    return new HtmlString('<span class="text-red-500 font-semibold">✗ Bağlantı Yok</span>');
                                 }
                             }),
-                        \Filament\Forms\Components\Placeholder::make('opcache_status')
-                            ->label('OPcache Status')
+                        Placeholder::make('opcache_status')
+                            ->label('OPcache Durumu')
                             ->content(function () {
                                 if (function_exists('opcache_get_status')) {
                                     $status = @opcache_get_status(false);
-                                    if ($status && $status['opcache_enabled']) {
+                                    if ($status && !empty($status['opcache_enabled'])) {
                                         $memory = round($status['memory_usage']['used_memory'] / 1024 / 1024, 1);
-                                        return new \Illuminate\Support\HtmlString("<span class='text-green-500 font-semibold'>✓ Enabled ({$memory}MB used)</span>");
+                                        return new HtmlString("<span class='text-green-500 font-semibold'>✓ Aktif ({$memory}MB kullanımda)</span>");
                                     }
                                 }
-                                return new \Illuminate\Support\HtmlString('<span class="text-yellow-500">Disabled</span>');
+                                return new HtmlString('<span class="text-yellow-500">Devre Dışı</span>');
                             }),
-                        \Filament\Forms\Components\Placeholder::make('php_version')
-                            ->label('PHP Version')
+                        Placeholder::make('php_version')
+                            ->label('PHP Sürümü')
                             ->content(fn () => PHP_VERSION),
                     ])->columns(3),
-                Section::make('Cache Settings')
-                    ->description('Configure caching behavior')
+                Section::make('Önbellek Süreleri (TTL)')
+                    ->description('Verilerin bellekte tutulma sürelerini yapılandırın')
                     ->schema([
                         TextInput::make('cache_ttl_default')
-                            ->label('Default Cache TTL (seconds)')
+                            ->label('Varsayılan Önbellek Süresi (sn)')
                             ->numeric()
                             ->default(3600)
-                            ->helperText('How long to cache data by default (3600 = 1 hour)'),
+                            ->helperText('3600 = 1 saat'),
                         TextInput::make('cache_ttl_leaderboard')
-                            ->label('Leaderboard Cache TTL (seconds)')
+                            ->label('Liderlik Tablosu Önbellek Süresi (sn)')
                             ->numeric()
                             ->default(3600)
-                            ->helperText('Leaderboard refresh interval'),
+                            ->helperText('Sıralama yenilenme aralığı'),
                         TextInput::make('cache_ttl_settings')
-                            ->label('Settings Cache TTL (seconds)')
+                            ->label('Site Ayarları Önbellek Süresi (sn)')
                             ->numeric()
                             ->default(3600)
-                            ->helperText('How long site settings are cached'),
+                            ->helperText('Site ayarlarının önbellekte tutulma süresi'),
                     ])->columns(3),
-                Section::make('Queue Settings')
-                    ->description('Background job processing settings')
+                Section::make('Kuyruk (Queue) Ayarları')
+                    ->description('Arka plan görev işleme yapılandırması')
                     ->schema([
                         Toggle::make('queue_emails')
-                            ->label('Queue Email Sending')
+                            ->label('E-postaları Kuyrukta Gönder')
                             ->default(true)
-                            ->helperText('Send emails in background instead of blocking requests'),
+                            ->helperText('Kullanıcı isteklerini bekletmeden e-postaları arka planda gönderir'),
                         Toggle::make('queue_analytics')
-                            ->label('Queue Analytics Processing')
+                            ->label('Analitik İşlemeyi Kuyruğa Al')
                             ->default(false)
                             ->disabled()
-                            ->helperText('Coming Soon - Process click analytics in background'),
+                            ->dehydrated(true)
+                            ->helperText('Yakında — Tıklama analitiklerini arka planda işler'),
                     ])->columns(2),
-                Section::make('Cache Management')
-                    ->description('Clear various caches')
+                Section::make('Önbellek Yönetimi')
+                    ->description('Sistem önbelleklerini tek tıkla temizleyin veya optimize edin')
                     ->schema([
-                        \Filament\Forms\Components\Actions::make([
-                            \Filament\Forms\Components\Actions\Action::make('clear_app_cache')
-                                ->label('Clear Application Cache')
+                        Actions::make([
+                            FormAction::make('clear_app_cache')
+                                ->label('Uygulama Önbelleğini Temizle')
                                 ->icon('heroicon-o-trash')
                                 ->color('danger')
                                 ->requiresConfirmation()
                                 ->action(function () {
-                                    \Illuminate\Support\Facades\Artisan::call('cache:clear');
+                                    Artisan::call('cache:clear');
                                     Notification::make()
-                                        ->title('Application cache cleared')
+                                        ->title('Uygulama önbelleği temizlendi')
                                         ->success()
                                         ->send();
                                 }),
-                            \Filament\Forms\Components\Actions\Action::make('clear_view_cache')
-                                ->label('Clear View Cache')
+                            FormAction::make('clear_view_cache')
+                                ->label('Görünüm (View) Önbelleğini Temizle')
                                 ->icon('heroicon-o-eye-slash')
                                 ->color('warning')
                                 ->requiresConfirmation()
                                 ->action(function () {
-                                    \Illuminate\Support\Facades\Artisan::call('view:clear');
+                                    Artisan::call('view:clear');
                                     Notification::make()
-                                        ->title('View cache cleared')
+                                        ->title('Görünüm önbelleği temizlendi')
                                         ->success()
                                         ->send();
                                 }),
-                            \Filament\Forms\Components\Actions\Action::make('clear_config_cache')
-                                ->label('Clear Config Cache')
+                            FormAction::make('clear_config_cache')
+                                ->label('Yapılandırma Önbelleğini Temizle')
                                 ->icon('heroicon-o-cog-6-tooth')
                                 ->color('warning')
                                 ->requiresConfirmation()
                                 ->action(function () {
-                                    \Illuminate\Support\Facades\Artisan::call('config:clear');
+                                    Artisan::call('config:clear');
                                     Notification::make()
-                                        ->title('Config cache cleared')
+                                        ->title('Yapılandırma önbelleği temizlendi')
                                         ->success()
                                         ->send();
                                 }),
-                            \Filament\Forms\Components\Actions\Action::make('optimize')
-                                ->label('Optimize Application')
+                            FormAction::make('optimize')
+                                ->label('Uygulamayı Optimize Et')
                                 ->icon('heroicon-o-rocket-launch')
                                 ->color('success')
                                 ->requiresConfirmation()
-                                ->modalDescription('This will cache config, routes, and views for better performance.')
+                                ->modalDescription('Daha yüksek performans için yapılandırma, rota ve görünümleri önbelleğe alır.')
                                 ->action(function () {
-                                    \Illuminate\Support\Facades\Artisan::call('optimize');
+                                    Artisan::call('optimize');
                                     Notification::make()
-                                        ->title('Application optimized')
+                                        ->title('Uygulama optimize edildi')
                                         ->success()
                                         ->send();
                                 }),

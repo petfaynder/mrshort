@@ -13,7 +13,7 @@
 ])
 
 @php
-    $siteName = setting('site_name', 'MrShort');
+    $siteName = setting('site_name') ?: (config('app.name') && config('app.name') !== 'Laravel' ? config('app.name') : 'MRShort');
     $baseUrl = rtrim(config('app.url', url('/')), '/');
     $resolvedTitle = $title ?: setting('seo_meta_title', $siteName . ' - Monetize Your Links | Highest CPM Rates');
     $resolvedDesc = $description ?: setting('seo_description', 'Turn your links into revenue. Get the highest CPM rates in the industry, instant payouts, and powerful analytics.');
@@ -48,6 +48,11 @@
 @endif
 <link rel="canonical" href="{{ $resolvedCanonical }}"/>
 <meta name="robots" content="{{ $noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1' }}"/>
+
+{{-- Favicons --}}
+<link rel="icon" type="image/svg+xml" href="{{ setting('favicon_url') ?: asset('favicon.svg') }}"/>
+<link rel="alternate icon" href="{{ asset('favicon.ico') }}"/>
+<link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}"/>
 
 {{-- OpenGraph --}}
 <meta property="og:site_name" content="{{ $siteName }}"/>

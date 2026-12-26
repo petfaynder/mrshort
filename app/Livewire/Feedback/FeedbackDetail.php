@@ -2,8 +2,9 @@
 
 namespace App\Livewire\Feedback;
 
-use Livewire\Component;
 use App\Models\FeedbackPost;
+use Illuminate\Support\Facades\DB;
+use Livewire\Component;
 
 class FeedbackDetail extends Component
 {
@@ -12,13 +13,18 @@ class FeedbackDetail extends Component
     public $body = '';
 
     protected $rules = [
-        'body' => 'required|min:3|max:1000',
+        'body' => 'required|string|min:3|max:1000',
     ];
 
     public function mount($slug)
     {
         $this->slug = $slug;
-        $this->post = FeedbackPost::where('slug', $slug)
+        $this->loadPost();
+    }
+
+    protected function loadPost(): void
+    {
+        $this->post = FeedbackPost::where('slug', $this->slug)
             ->with(['user', 'comments.user', 'votes'])
             ->withCount(['votes', 'comments'])
             ->firstOrFail();
@@ -32,35 +38,50 @@ class FeedbackDetail extends Component
 
         $user = auth()->user();
 
-        if ($this->post->isVotedBy($user)) {
-            $this->post->votes()->where('user_id', $user->id)->delete();
-            $this->post->decrement('vote_count');
-        } else {
-            $this->post->votes()->create(['user_id' => $user->id]);
-            $this->post->increment('vote_count');
-        }
+        DB::transaction(function () use ($user) {
+            $lockedPost = FeedbackPost::whereKey($this->post->id)->lockForUpdate()->first();
+            if (!$lockedPost) {
+                return;
+            }
 
-        $this->post->refresh();
+            $existingVote = $lockedPost->votes()->where('user_id', $user->id)->first();
+            if ($existingVote) {
+                $existingVote->delete();
+                if ($lockedPost->vote_count > 0) {
+                    $lockedPost->decrement('vote_count');
+                }
+            } else {
+                $lockedPost->votes()->create(['user_id' => $user->id]);
+                $lockedPost->increment('vote_count');
+            }
+        });
+
+        $this->loadPost();
     }
 
     public function saveComment()
     {
-        $this->validate();
-
         if (!auth()->check()) {
             return redirect()->route('login');
         }
 
-        $this->post->comments()->create([
-            'user_id' => auth()->id(),
-            'body' => $this->body,
-            'is_official_response' => false, // Only admin can set true (logic later)
-        ]);
+        $this->validate();
 
-        $this->post->increment('comment_count');
+        DB::transaction(function () {
+            $lockedPost = FeedbackPost::whereKey($this->post->id)->lockForUpdate()->firstOrFail();
+
+            $lockedPost->comments()->create([
+                'user_id' => auth()->id(),
+                'body' => trim($this->body),
+                'is_official_response' => false,
+            ]);
+
+            $lockedPost->increment('comment_count');
+        });
+
         $this->body = '';
-        $this->post->refresh();
-        
+        $this->loadPost();
+
         session()->flash('message', 'Comment posted!');
     }
 

@@ -30,7 +30,8 @@
                     }
                 });
                 $wire.on('open-share-window', (data) => {
-                    window.open(data.url, '_blank', 'width=600,height=400');
+                    const targetUrl = Array.isArray(data) ? data[0]?.url : data?.url;
+                    if (targetUrl) window.open(targetUrl, '_blank', 'width=600,height=400');
                 });
             "
             class="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm"
@@ -115,8 +116,8 @@
             </div>
         </div>
     @endif
-</div>
 
-@push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
-@endpush
+    @push('scripts')
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    @endpush
+</div>

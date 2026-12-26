@@ -66,7 +66,7 @@
                         </div>
                         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 max-h-48 overflow-y-auto p-2 border border-[#E5E7EB] dark:border-[#374151] rounded-md">
                             @foreach($countries as $country)
-                                <label wire:key="country-{{ $country->id }}" x-show="'{{ strtolower($country->name) }}'.includes(countrySearch.toLowerCase())" class="flex items-center space-x-2 cursor-pointer p-1 hover:bg-[#F3F4F6] dark:hover:bg-[#111827] rounded">
+                                <label wire:key="country-{{ $country->id }}" x-show="$el.textContent.toLowerCase().includes(countrySearch.toLowerCase())" class="flex items-center space-x-2 cursor-pointer p-1 hover:bg-[#F3F4F6] dark:hover:bg-[#111827] rounded">
                                     <input type="checkbox" wire:model.live="selectedCountries" value="{{ $country->iso_code }}" class="rounded border-gray-300 text-[#3B82F6] focus:ring-[#3B82F6] bg-gray-100 dark:bg-gray-700">
                                     <span class="fi fi-{{ strtolower($country->iso_code) }} mr-1"></span>
                                     <span class="text-sm text-[#111827] dark:text-[#F9FAFB]">{{ $country->name }}</span>

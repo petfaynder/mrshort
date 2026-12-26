@@ -2,9 +2,10 @@
 
 namespace App\Livewire\Feedback;
 
-use Livewire\Component;
 use App\Models\FeedbackPost;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Livewire\Component;
 
 class FeedbackCreate extends Component
 {
@@ -12,8 +13,8 @@ class FeedbackCreate extends Component
     public $description = '';
 
     protected $rules = [
-        'title' => 'required|min:5|max:100',
-        'description' => 'required|min:10',
+        'title' => 'required|string|min:5|max:100',
+        'description' => 'required|string|min:10|max:5000',
     ];
 
     public function save()
@@ -24,28 +25,39 @@ class FeedbackCreate extends Component
 
         $this->validate();
 
-        $slug = Str::slug($this->title);
-        // Ensure unique slug
-        $originalSlug = $slug;
-        $count = 1;
-        while (FeedbackPost::where('slug', $slug)->exists()) {
-            $slug = $originalSlug . '-' . $count++;
+        $baseSlug = Str::slug($this->title);
+        if ($baseSlug === '') {
+            $baseSlug = 'idea-' . Str::lower(Str::random(6));
         }
 
-        $post = FeedbackPost::create([
-            'user_id' => auth()->id(),
-            'title' => $this->title,
-            'slug' => $slug,
-            'description' => $this->description,
-            'status' => 'review',
-        ]);
+        $reservedSlugs = ['roadmap', 'create', 'new', 'edit', 'delete', 'admin', 'index'];
+        if (in_array(strtolower($baseSlug), $reservedSlugs, true)) {
+            $baseSlug .= '-request';
+        }
 
-        // Auto-vote for own post
-        $post->votes()->create(['user_id' => auth()->id()]);
-        $post->increment('vote_count');
+        $post = DB::transaction(function () use ($baseSlug) {
+            $slug = $baseSlug;
+            $count = 1;
+            while (FeedbackPost::where('slug', $slug)->exists()) {
+                $slug = $baseSlug . '-' . $count++;
+            }
+
+            $created = FeedbackPost::create([
+                'user_id' => auth()->id(),
+                'title' => trim($this->title),
+                'slug' => $slug,
+                'description' => trim($this->description),
+                'status' => 'review',
+                'vote_count' => 1,
+            ]);
+
+            $created->votes()->create(['user_id' => auth()->id()]);
+
+            return $created;
+        });
 
         session()->flash('message', 'Feedback submitted successfully!');
-        
+
         return redirect()->route('feedback.show', $post->slug);
     }
 

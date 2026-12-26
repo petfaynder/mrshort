@@ -302,14 +302,14 @@ class CpmRateSeeder extends Seeder
                     ]
                 );
                 $updated++;
-                $this->command->info("✓ {$country->name} ({$isoCode}): Publisher \${$rateData['publisher']}, Advertiser \${$rateData['advertiser']}");
+                $this->command?->info("✓ {$country->name} ({$isoCode}): Publisher \${$rateData['publisher']}, Advertiser \${$rateData['advertiser']}");
             } else {
                 $notFound++;
-                $this->command->warn("✗ Country with ISO code '{$isoCode}' not found in database");
+                $this->command?->warn("✗ Country with ISO code '{$isoCode}' not found in database");
             }
         }
 
-        $this->command->info("\n✅ Done! {$updated} countries updated, {$notFound} not found.");
-        $this->command->info("📊 Rate structure: US \$10.00 | UK/DE \$7.50-9.00 | TR \$3.00 | IN \$2.20 | Default \$1.50");
+        $this->command?->info("\n✅ Done! {$updated} countries updated, {$notFound} not found.");
+        $this->command?->info("📊 Rate structure: US \$10.00 | UK/DE \$7.50-9.00 | TR \$3.00 | IN \$2.20 | Default \$1.50");
     }
 }

@@ -33,7 +33,7 @@ class SiteSetting extends Model
         $cacheKey = "site_setting_{$key}";
 
         try {
-            return Cache::remember($cacheKey, 3600, function () use ($key, $default) {
+            return Cache::remember($cacheKey, self::getCacheTtl('settings'), function () use ($key, $default) {
                 $setting = self::where('key', $key)->first();
 
                 if (!$setting) {
@@ -126,12 +126,15 @@ class SiteSetting extends Model
             }
         }
         
-        // Cast based on type
+        // Cast based on type (preserve decimal precision for 'number' values like 1.50 or 0.001)
         return match ($setting->type) {
             'boolean' => filter_var($value, FILTER_VALIDATE_BOOLEAN),
-            'number', 'integer' => (int) $value,
+            'integer' => (int) $value,
+            'number' => (is_numeric($value) && (str_contains((string) $value, '.') || (float) $value != (int) $value))
+                ? (float) $value
+                : (int) $value,
             'float', 'decimal' => (float) $value,
-            'json', 'array' => json_decode($value, true) ?? [],
+            'json', 'array' => is_array($value) ? $value : (json_decode((string) $value, true) ?? []),
             default => $value,
         };
     }
@@ -141,18 +144,25 @@ class SiteSetting extends Model
      */
     public static function clearCache(): void
     {
-        $settings = self::all();
-        
-        foreach ($settings as $setting) {
-            Cache::forget("site_setting_{$setting->key}");
-        }
-        
-        Cache::forget('site_settings_all');
-        
-        // Clear group caches
-        $groups = self::distinct('group')->pluck('group');
-        foreach ($groups as $group) {
-            Cache::forget("site_settings_group_{$group}");
+        try {
+            $settings = self::all();
+
+            foreach ($settings as $setting) {
+                Cache::forget("site_setting_{$setting->key}");
+            }
+
+            Cache::forget('site_settings_all');
+            Cache::forget('site_setting_ttl_default');
+            Cache::forget('site_setting_ttl_leaderboard');
+            Cache::forget('site_setting_ttl_settings');
+
+            // Clear group caches
+            $groups = self::distinct('group')->pluck('group');
+            foreach ($groups as $group) {
+                Cache::forget("site_settings_group_{$group}");
+            }
+        } catch (\Throwable $e) {
+            // Ignore when unmigrated
         }
     }
 
@@ -179,16 +189,21 @@ class SiteSetting extends Model
             'settings' => 3600,
             default => 3600,
         };
-        
-        // Direct DB query to avoid infinite recursion
-        $key = "cache_ttl_{$type}";
-        $setting = self::where('key', $key)->first();
-        
-        if (!$setting || !$setting->value) {
+
+        try {
+            return (int) Cache::remember("site_setting_ttl_{$type}", 3600, function () use ($type, $default) {
+                $key = "cache_ttl_{$type}";
+                $setting = self::where('key', $key)->first();
+
+                if (!$setting || !$setting->value) {
+                    return $default;
+                }
+
+                return max(60, (int) $setting->value);
+            });
+        } catch (\Throwable $e) {
             return $default;
         }
-        
-        return (int) $setting->value;
     }
 
     /**

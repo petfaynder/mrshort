@@ -1,6 +1,6 @@
 <div x-data="{ localShow: @entangle('showModal'), agreed: @entangle('agreedToTerms'), processing: false }">
     <template x-if="localShow">
-        <div class="fixed inset-0 z-50 flex items-center justify-center p-4" 
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-4"
              style="background-color: rgba(0, 0, 0, 0.75);"
              x-transition:enter="transition ease-out duration-200"
              x-transition:enter-start="opacity-0"
@@ -32,9 +32,9 @@
 
                 <!-- Body -->
                 <div class="p-6 space-y-4">
-                    @if(session()->has('telegram_modal_error'))
-                        <div class="bg-red-100 border border-red-300 text-red-700 px-4 py-3 rounded-lg text-sm">
-                            {{ session('telegram_modal_error') }}
+                    @if($errorMessage || session()->has('telegram_modal_error'))
+                        <div class="bg-red-50 dark:bg-red-900/30 border border-red-300 dark:border-red-700 text-red-700 dark:text-red-300 px-4 py-3 rounded-lg text-sm">
+                            {{ $errorMessage ?: session('telegram_modal_error') }}
                         </div>
                     @endif
 
@@ -72,7 +72,7 @@
 
                     <!-- Terms checkbox -->
                     <label class="flex items-start gap-3 cursor-pointer group">
-                        <input type="checkbox" 
+                        <input type="checkbox"
                                x-model="agreed"
                                class="mt-1 w-5 h-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500">
                         <span class="text-sm text-gray-600 dark:text-gray-300 group-hover:text-gray-800 dark:group-hover:text-gray-100">
@@ -83,7 +83,7 @@
 
                 <!-- Footer -->
                 <div class="bg-gray-50 dark:bg-gray-700/30 px-6 py-4 flex gap-3">
-                    <button @click="processing = true; $wire.skipTelegramBonus().then(() => { localShow = false; processing = false; })"
+                    <button @click="processing = true; $wire.skipTelegramBonus().finally(() => { processing = false; })"
                             :disabled="processing"
                             class="flex-1 px-4 py-2.5 text-gray-600 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors font-medium text-sm disabled:opacity-50">
                         <span x-show="!processing">Maybe Later</span>
@@ -95,7 +95,7 @@
                             Processing...
                         </span>
                     </button>
-                    <button @click="if(agreed) { processing = true; $wire.enableTelegramBonus().then(() => { localShow = false; processing = false; }); }"
+                    <button @click="processing = true; $wire.enableTelegramBonus().finally(() => { processing = false; })"
                             :disabled="!agreed || processing"
                             :class="agreed ? 'bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700' : 'bg-gray-400 cursor-not-allowed'"
                             class="flex-1 px-4 py-2.5 text-white rounded-xl transition-colors font-medium text-sm disabled:opacity-50">

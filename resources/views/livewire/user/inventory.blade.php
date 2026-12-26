@@ -1,17 +1,31 @@
 <div>
     <div class="space-y-8">
         <h2 class="text-2xl font-semibold text-slate-800 dark:text-white">Inventory</h2>
+
+        @if(session()->has('success'))
+            <div class="p-4 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-300 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-sm font-medium flex items-center gap-2">
+                <span class="material-symbols-outlined text-lg">check_circle</span>
+                <span>{{ session('success') }}</span>
+            </div>
+        @endif
+
+        @if(session()->has('error'))
+            <div class="p-4 rounded-lg bg-red-50 dark:bg-red-500/15 border border-red-300 dark:border-red-500/30 text-red-800 dark:text-red-300 text-sm font-medium flex items-center gap-2">
+                <span class="material-symbols-outlined text-lg">error</span>
+                <span>{{ session('error') }}</span>
+            </div>
+        @endif
         
         {{-- Convert Points --}}
         <div class="bg-white dark:bg-slate-800 rounded-lg shadow-sm">
             <div class="p-6 bg-blue-50 dark:bg-slate-700/50 rounded-t-lg">
                 <h3 class="text-lg font-semibold text-slate-800 dark:text-white">Convert Points to Real Money</h3>
                 <p class="text-sm text-slate-500 dark:text-slate-400 mt-2">Current Points: <span class="font-medium text-slate-700 dark:text-slate-300">{{ number_format(Auth::user()->gamification_points) }}</span></p>
-                <p class="text-sm text-slate-500 dark:text-slate-400">Conversion Rate: <span class="font-medium text-slate-700 dark:text-slate-300">1 Point = {{ number_format($conversionRate, 4) }} Unit of Money</span></p>
+                <p class="text-sm text-slate-500 dark:text-slate-400">Conversion Rate: <span class="font-medium text-slate-700 dark:text-slate-300">1 Point = ${{ number_format($conversionRate, 4) }} USD ($)</span></p>
             </div>
             <div class="p-6">
                 <div class="flex items-center gap-4">
-                    <input wire:model.live="pointsToConvert" class="flex-grow w-full px-4 py-2 bg-slate-100 dark:bg-slate-700 border-slate-200 dark:border-slate-600 rounded focus:ring-primary focus:border-primary text-slate-800 dark:text-slate-200" placeholder="0" type="number" min="1" max="{{ Auth::user()->gamification_points }}">
+                    <input wire:model.live="pointsToConvert" class="flex-grow w-full px-4 py-2 bg-slate-100 dark:bg-slate-700 border-slate-200 dark:border-slate-600 rounded focus:ring-primary focus:border-primary text-slate-800 dark:text-slate-200" placeholder="Min. 100" type="number" min="100" max="{{ Auth::user()->gamification_points }}">
                     <button wire:click="convertPoints" wire:loading.attr="disabled" class="px-6 py-2 font-semibold text-white bg-green-500 rounded hover:bg-green-600 transition-colors flex-shrink-0 disabled:opacity-75 disabled:cursor-not-allowed flex items-center gap-2">
                         <span wire:loading.remove wire:target="convertPoints">Convert</span>
                         <span wire:loading wire:target="convertPoints" class="material-symbols-outlined text-sm animate-spin">progress_activity</span>
@@ -19,7 +33,7 @@
                     </button>
                 </div>
                 @error('pointsToConvert') <p class="text-sm text-red-500 mt-2">{{ $message }}</p> @enderror
-                <p class="text-sm text-slate-500 dark:text-slate-400 mt-3">Estimated Amount to be Earned: <span class="font-medium text-slate-700 dark:text-slate-300">{{ number_format(($pointsToConvert > 0 ? $pointsToConvert : 0) * $conversionRate, 2) }} Unit of Money</span></p>
+                <p class="text-sm text-slate-500 dark:text-slate-400 mt-3">Estimated Amount to be Earned: <span class="font-medium text-slate-700 dark:text-slate-300">${{ number_format(($pointsToConvert > 0 ? $pointsToConvert : 0) * $conversionRate, 2) }} USD ($)</span></p>
             </div>
         </div>
 
@@ -158,7 +172,7 @@
                 </div>
                 <h3 class="text-lg font-medium text-white">Confirm Conversion</h3>
                 <div class="mt-4 text-sm text-slate-400">
-                    <p>Are you sure you want to convert <br/> <span class="font-bold text-lg text-primary">{{ number_format($pointsToConvert) }}</span> points to <span class="font-bold text-lg text-green-400">{{ number_format($pointsToConvert * $conversionRate, 2) }}</span> Unit of Money?</p>
+                    <p>Are you sure you want to convert <br/> <span class="font-bold text-lg text-primary">{{ number_format($pointsToConvert) }}</span> points to <span class="font-bold text-lg text-green-400">${{ number_format($pointsToConvert * $conversionRate, 2) }}</span> USD ($)?</p>
                 </div>
             </div>
             <div class="px-6 py-4 bg-slate-800/50 rounded-b-lg flex justify-center gap-4">

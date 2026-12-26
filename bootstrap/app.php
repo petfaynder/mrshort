@@ -13,6 +13,10 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->trustProxies(at: \App\Http\Middleware\TrustProxies::class);
+        $middleware->encryptCookies(except: [
+            'cookie_consent',
+            'mrshort_ref',
+        ]);
         $middleware->validateCsrfTokens(except: [
             '/payment/cryptomus/callback',
             '/payment/gumroad/callback',
@@ -30,9 +34,14 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
         
         $middleware->web(append: [
+            \App\Http\Middleware\CaptureReferralCode::class,
             \App\Http\Middleware\CheckDeactivatedAccount::class,
             \App\Http\Middleware\SecurityHeaders::class,
             \App\Http\Middleware\SeoRedirectAndNoIndex::class,
+        ]);
+
+        $middleware->api(append: [
+            \App\Http\Middleware\CheckDeactivatedAccount::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

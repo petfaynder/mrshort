@@ -1,9 +1,12 @@
+@php
+    $siteName = setting('site_name') ?: (config('app.name') && config('app.name') !== 'Laravel' ? config('app.name') : 'MRShort');
+@endphp
 <!DOCTYPE html>
 <html>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Admin Notification</title>
+    <title>Admin Notification - {{ $siteName }}</title>
     <style>
         body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; }
         .header { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); padding: 30px; text-align: center; border-radius: 8px 8px 0 0; }
@@ -13,7 +16,7 @@
         .info-row { padding: 8px 0; border-bottom: 1px solid #f0f0f0; }
         .info-row:last-child { border-bottom: none; }
         .label { color: #666; font-size: 12px; text-transform: uppercase; }
-        .value { font-weight: bold; margin-top: 4px; }
+        .value { font-weight: bold; margin-top: 4px; white-space: pre-wrap; }
         .button { display: inline-block; background: #667eea; color: #fff; padding: 12px 30px; text-decoration: none; border-radius: 5px; margin-top: 20px; }
         .footer { text-align: center; margin-top: 20px; color: #666; font-size: 12px; }
     </style>
@@ -25,6 +28,8 @@
                 👤 New User Registration
             @elseif($type === 'new_withdrawal')
                 💳 New Withdrawal Request
+            @elseif($type === 'contact_message')
+                ✉️ New Contact Inquiry
             @else
                 🔔 Admin Notification
             @endif
@@ -32,8 +37,8 @@
     </div>
     <div class="content">
         @if($type === 'new_user')
-            <p>A new user has registered on {{ config('app.name') }}.</p>
-            
+            <p>A new user has registered on {{ $siteName }}.</p>
+
             <div class="info-box">
                 <div class="info-row">
                     <div class="label">Name</div>
@@ -48,12 +53,12 @@
                     <div class="value">{{ $data['registered_at'] ?? now()->format('M d, Y H:i') }}</div>
                 </div>
             </div>
-            
+
             <a href="{{ url('/admin/users') }}" class="button">View Users</a>
-            
+
         @elseif($type === 'new_withdrawal')
             <p>A new withdrawal request has been submitted.</p>
-            
+
             <div class="info-box">
                 <div class="info-row">
                     <div class="label">User</div>
@@ -72,14 +77,36 @@
                     <div class="value">{{ $data['requested_at'] ?? now()->format('M d, Y H:i') }}</div>
                 </div>
             </div>
-            
+
             <a href="{{ url('/admin/withdraw-requests') }}" class="button">Review Requests</a>
+
+        @elseif($type === 'contact_message')
+            <p>A visitor sent a message via the {{ $siteName }} contact form.</p>
+
+            <div class="info-box">
+                <div class="info-row">
+                    <div class="label">Name</div>
+                    <div class="value">{{ $data['name'] ?? 'N/A' }}</div>
+                </div>
+                <div class="info-row">
+                    <div class="label">Email</div>
+                    <div class="value">{{ $data['email'] ?? 'N/A' }}</div>
+                </div>
+                <div class="info-row">
+                    <div class="label">Subject</div>
+                    <div class="value">{{ ucfirst($data['subject'] ?? 'General') }}</div>
+                </div>
+                <div class="info-row">
+                    <div class="label">Message</div>
+                    <div class="value">{{ $data['message'] ?? '' }}</div>
+                </div>
+            </div>
         @endif
-        
-        <p style="margin-top: 30px; color: #666; font-size: 12px;">This is an automated admin notification from {{ config('app.name') }}.</p>
+
+        <p style="margin-top: 30px; color: #666; font-size: 12px;">This is an automated admin notification from {{ $siteName }}.</p>
     </div>
     <div class="footer">
-        <p>&copy; {{ date('Y') }} {{ config('app.name') }}. All rights reserved.</p>
+        <p>&copy; {{ date('Y') }} {{ $siteName }}. All rights reserved.</p>
     </div>
 </body>
 </html>

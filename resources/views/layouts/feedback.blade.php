@@ -1,30 +1,35 @@
+@php
+    $siteName = setting('site_name') ?: (config('app.name') && config('app.name') !== 'Laravel' ? config('app.name') : 'MRShort');
+@endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="{{ auth()->user()->theme_preference ?? 'dark' }}">
 <head>
     <meta charset="utf-8">
     <script>
-        // Theme handling same as dashboard
         if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-            document.documentElement.classList.add('dark')
+            document.documentElement.classList.add('dark');
         } else {
-            document.documentElement.classList.remove('dark')
+            document.documentElement.classList.remove('dark');
         }
         @if(auth()->check() && auth()->user()->theme_preference)
             if ("{{ auth()->user()->theme_preference }}" === 'dark') {
-                 document.documentElement.classList.add('dark');
-                 localStorage.theme = 'dark';
+                document.documentElement.classList.add('dark');
+                localStorage.theme = 'dark';
             } else {
-                 document.documentElement.classList.remove('dark');
-                 localStorage.theme = 'light';
+                document.documentElement.classList.remove('dark');
+                localStorage.theme = 'light';
             }
         @endif
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>MRShort - Feedback</title>
+    <title>{{ $siteName }} - Feedback &amp; Roadmap</title>
+    <link rel="icon" type="image/svg+xml" href="{{ setting('favicon_url') ?: asset('favicon.svg') }}">
+    <link rel="alternate icon" href="{{ asset('favicon.ico') }}">
+    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
 
-    <!-- Fonts & Icons - Same as Dashboard -->
+    <!-- Fonts & Icons -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet"/>
 
@@ -34,7 +39,6 @@
 
     <style>
         [x-cloak] { display: none !important; }
-        /* Button hover spin effect */
         .btn-spin:hover .material-symbols-outlined,
         .btn-spin:hover .btn-icon {
             animation: spin-once 0.5s ease-in-out;
@@ -43,71 +47,67 @@
             0% { transform: rotate(0deg); }
             100% { transform: rotate(360deg); }
         }
-        /* Vote button pulse */
-        .vote-btn:hover {
-            transform: scale(1.05);
-        }
-        .vote-btn:active {
-            transform: scale(0.95);
-        }
-        .vote-btn {
-            transition: all 0.2s ease;
-        }
+        .vote-btn:hover { transform: scale(1.05); }
+        .vote-btn:active { transform: scale(0.95); }
+        .vote-btn { transition: all 0.2s ease; }
     </style>
 </head>
-<body class="font-display bg-background-light dark:bg-background-dark text-text-light dark:text-text-dark overflow-hidden">
-    <div class="h-screen flex flex-col">
-        <!-- Navigation -->
-        <nav class="bg-card-light dark:bg-card-dark border-b border-border-light dark:border-border-dark shrink-0">
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div class="flex justify-between h-14">
-                    <div class="flex">
-                        <!-- Logo -->
-                        <div class="shrink-0 flex items-center">
-                            <a href="{{ route('feedback.index') }}" class="flex items-center gap-2 group">
-                                <span class="material-symbols-outlined text-primary text-2xl group-hover:animate-spin" style="animation-duration: 0.5s;">link</span>
-                                <span class="font-bold text-lg text-heading-light dark:text-heading-dark">MRShort <span class="text-primary font-normal">Feedback</span></span>
-                            </a>
-                        </div>
-                    </div>
+<body class="font-display bg-background-light dark:bg-background-dark text-text-light dark:text-text-dark min-h-screen flex flex-col">
+    <!-- Navigation -->
+    <nav class="sticky top-0 z-30 bg-card-light/95 dark:bg-card-dark/95 backdrop-blur-md border-b border-border-light dark:border-border-dark shrink-0">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16 gap-3">
+                <div class="flex items-center gap-4">
+                    <a href="{{ route('feedback.index') }}" class="flex items-center gap-2.5 group">
+                        <x-application-logo class="w-7 h-7" />
+                        <span class="font-bold text-lg text-heading-light dark:text-heading-dark">{{ $siteName }} <span class="text-primary font-normal">Feedback</span></span>
+                    </a>
+                </div>
 
-                    <div class="flex items-center gap-3">
-                        <a href="https://help.mrshort.io" target="_blank" class="btn-spin text-sm text-text-light hover:text-heading-light dark:text-text-dark dark:hover:text-heading-dark flex items-center gap-1">
-                            <span class="material-symbols-outlined text-base">menu_book</span>
-                            Help
-                        </a>
+                <div class="flex items-center gap-3 sm:gap-4">
+                    <a href="{{ url('/') }}" class="text-sm font-medium text-text-light hover:text-heading-light dark:text-text-dark dark:hover:text-heading-dark flex items-center gap-1 transition-colors">
+                        <span>← Back to {{ $siteName }}</span>
+                    </a>
+                    <a href="{{ route('feedback.roadmap') }}" class="hidden sm:flex items-center gap-1 text-sm text-text-light hover:text-heading-light dark:text-text-dark dark:hover:text-heading-dark transition-colors">
+                        <span class="material-symbols-outlined text-base">map</span>
+                        <span>Roadmap</span>
+                    </a>
+
+                    @auth
                         <a href="{{ route('dashboard') }}" class="btn-spin text-sm text-text-light hover:text-heading-light dark:text-text-dark dark:hover:text-heading-dark flex items-center gap-1">
                             <span class="material-symbols-outlined text-base">dashboard</span>
-                            Dashboard
+                            <span class="hidden sm:inline">Dashboard</span>
                         </a>
-                        
-                        @auth
-                            <div class="flex items-center gap-2 ml-2">
-                                <img alt="User avatar" class="w-8 h-8 rounded-full" src="https://ui-avatars.com/api/?name={{ urlencode(auth()->user()->name) }}&size=32&background=0D8ABC&color=fff"/>
-                                <span class="text-sm font-medium text-heading-light dark:text-heading-dark">{{ auth()->user()->name }}</span>
-                            </div>
-                        @else
-                            <a href="{{ route('login') }}" class="text-sm font-medium text-primary hover:text-blue-700">Log in</a>
-                            <a href="{{ route('register') }}" class="ml-2 text-sm font-medium text-text-light hover:text-heading-light dark:text-text-dark">Register</a>
-                        @endauth
-                    </div>
+                        <div class="flex items-center gap-2 ml-1">
+                            <img alt="User avatar" class="w-8 h-8 rounded-full" src="https://ui-avatars.com/api/?name={{ urlencode(auth()->user()->name) }}&size=32&background=0D8ABC&color=fff"/>
+                            <span class="hidden md:inline text-sm font-medium text-heading-light dark:text-heading-dark">{{ auth()->user()->name }}</span>
+                        </div>
+                    @else
+                        <a href="{{ route('login') }}" class="text-sm font-semibold text-primary hover:underline">Log in</a>
+                        <a href="{{ route('register') }}" class="hidden sm:inline-flex items-center px-3.5 py-1.5 rounded-lg bg-primary text-white text-sm font-semibold hover:opacity-90 transition-opacity">Sign Up</a>
+                    @endauth
                 </div>
             </div>
-        </nav>
+        </div>
+    </nav>
 
-        <!-- Page Content - Scrollable -->
-        <main class="flex-1 overflow-auto">
-            {{ $slot }}
-        </main>
+    <!-- Page Content -->
+    <main class="flex-1">
+        {{ $slot }}
+    </main>
 
-        <!-- Footer -->
-        <footer class="bg-card-light dark:bg-card-dark border-t border-border-light dark:border-border-dark py-4 shrink-0">
-            <div class="max-w-7xl mx-auto px-4 text-center text-sm text-text-light dark:text-text-dark">
-                &copy; {{ date('Y') }} MRShort. All rights reserved.
+    <!-- Footer -->
+    <footer class="bg-card-light dark:bg-card-dark border-t border-border-light dark:border-border-dark py-5 shrink-0 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-sm text-text-light dark:text-text-dark">
+            <span>&copy; {{ date('Y') }} {{ $siteName }}. All rights reserved.</span>
+            <div class="flex items-center gap-4 text-xs">
+                <a href="{{ url('/') }}" class="hover:underline">Home</a>
+                <a href="{{ route('feedback.roadmap') }}" class="hover:underline">Roadmap</a>
+                <a href="{{ url('/contact') }}" class="hover:underline">Contact</a>
             </div>
-        </footer>
-    </div>
-    
+        </div>
+    </footer>
+
     @livewireScripts
 </body>
 </html>

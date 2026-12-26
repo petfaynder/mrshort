@@ -23,10 +23,8 @@ class SiteSettingsServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Only run if table exists (prevents errors during migrations)
-        if (!$this->app->runningInConsole() || $this->app->runningUnitTests()) {
-            $this->overrideConfigs();
-        }
+        // Apply DB overrides in BOTH HTTP and CLI (queue:work / schedule:work), safely guarded by try/catch
+        $this->overrideConfigs();
     }
 
     /**
@@ -46,23 +44,29 @@ class SiteSettingsServiceProvider extends ServiceProvider
             $timezone = SiteSetting::get('timezone');
             if ($timezone && $timezone !== '') {
                 config(['app.timezone' => $timezone]);
-                date_default_timezone_set($timezone);
+                @date_default_timezone_set($timezone);
             }
 
             $this->overrideIfSet('default_language', 'app.locale');
 
-            // Mail settings
+            // Mail settings (automatically switch default mailer to smtp if mail_host is configured in DB)
+            $this->overrideIfSet('mail_mailer', 'mail.default');
+            $mailHost = SiteSetting::get('mail_host');
+            if (!empty($mailHost)) {
+                config(['mail.mailers.smtp.host' => $mailHost]);
+                if (!SiteSetting::get('mail_mailer') && config('mail.default') === 'log') {
+                    config(['mail.default' => 'smtp']);
+                }
+            }
             $this->overrideIfSet('mail_from_address', 'mail.from.address');
             $this->overrideIfSet('mail_from_name', 'mail.from.name');
-            $this->overrideIfSet('mail_host', 'mail.mailers.smtp.host');
             $this->overrideIfSet('mail_port', 'mail.mailers.smtp.port');
             $this->overrideIfSet('mail_username', 'mail.mailers.smtp.username');
             $this->overrideIfSet('mail_password', 'mail.mailers.smtp.password');
             $this->overrideIfSet('mail_encryption', 'mail.mailers.smtp.encryption');
 
-        } catch (\Exception $e) {
-            // Silently fail if database is not available
-            // This can happen during initial setup or migrations
+        } catch (\Throwable $e) {
+            // Silently fail if database is not available during initial setup or migrations
         }
     }
 

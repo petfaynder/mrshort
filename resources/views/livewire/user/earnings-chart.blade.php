@@ -26,101 +26,130 @@
             @endif
         </div>
     </div>
-</div>
 
-@push('scripts')
-<script>
-    function chartComponentData() {
-        return {
-            chart: null,
-            init() {
-                const initialData = @json($statsData);
-                this.renderChart(initialData);
+    @push('scripts')
+    <script>
+        function chartComponentData() {
+            return {
+                chart: null,
+                currentData: @json($statsData),
+                formatDateLabel(dateStr) {
+                    return new Date(dateStr + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                },
+                buildSeries(data) {
+                    return [
+                        { name: 'Views', data: data.map(item => Number(item.views || 0)) },
+                        { name: 'Earnings ($)', data: data.map(item => Number(Number(item.publisher_earnings || 0).toFixed(4))) },
+                        { name: 'CPM ($)', data: data.map(item => Number(Number(item.cpm || 0).toFixed(2))) }
+                    ];
+                },
+                init() {
+                    this.renderChart(this.currentData);
 
-                Livewire.on('chartDataUpdated', event => {
-                    this.updateChart(event.data);
-                });
-            },
-            updateChart(data) {
-                if (!this.chart) return;
-                
-                this.chart.updateOptions({
-                    series: [
-                        { name: 'Views', data: data.map(item => item.views) },
-                        { name: 'Earnings ($)', data: data.map(item => parseFloat(item.publisher_earnings).toFixed(4)) },
-                        { name: 'CPM ($)', data: data.map(item => parseFloat(item.cpm).toFixed(2)) }
-                    ],
-                    xaxis: {
-                        categories: data.map(item => new Date(item.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))
-                    }
-                });
-            },
-            renderChart(chartData) {
-                const chartElement = document.querySelector("#chart");
-                if (!chartElement) return;
-
-                const isDarkMode = document.documentElement.classList.contains('dark');
-                const options = {
-                    chart: {
-                        type: 'area',
-                        height: '100%',
-                        toolbar: { show: false },
-                        zoom: { enabled: false }
-                    },
-                    series: [
-                        { name: 'Views', data: chartData.map(item => item.views) },
-                        { name: 'Earnings ($)', data: chartData.map(item => parseFloat(item.publisher_earnings).toFixed(4)) },
-                        { name: 'CPM ($)', data: chartData.map(item => parseFloat(item.cpm).toFixed(2)) }
-                    ],
-                    xaxis: {
-                        categories: chartData.map(item => new Date(item.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })),
-                        labels: { style: { colors: isDarkMode ? '#94a3b8' : '#64748b' } },
-                        axisBorder: { show: false },
-                        axisTicks: { show: false }
-                    },
-                    yaxis: [
-                        {
-                            seriesName: 'Views',
-                            title: { text: 'Views', style: { color: isDarkMode ? '#94a3b8' : '#64748b' } },
-                            labels: { style: { colors: isDarkMode ? '#94a3b8' : '#64748b' } }
-                        },
-                        {
-                            seriesName: 'Earnings',
-                            opposite: true,
-                            title: { text: 'Earnings ($)', style: { color: isDarkMode ? '#94a3b8' : '#64748b' } },
-                            labels: { style: { colors: isDarkMode ? '#94a3b8' : '#64748b' } }
-                        },
-                        {
-                            seriesName: 'CPM',
-                            show: false,
-                            opposite: true,
-                            title: { text: 'CPM ($)', style: { color: isDarkMode ? '#94a3b8' : '#64748b' } },
+                    Livewire.on('chartDataUpdated', event => {
+                        const rows = Array.isArray(event) ? (event[0]?.data ?? event[0]) : (event?.data ?? event);
+                        if (Array.isArray(rows)) {
+                            this.currentData = rows;
+                            this.updateChart(rows);
                         }
-                    ],
-                    colors: ['#3b82f6', '#10b981', '#f59e0b'],
-                    dataLabels: { enabled: false },
-                    stroke: { curve: 'smooth', width: 2 },
-                    grid: { borderColor: isDarkMode ? '#334155' : '#e2e8f0', strokeDashArray: 5 },
-                    fill: {
-                        type: "gradient",
-                        gradient: { shadeIntensity: 1, opacityFrom: 0.4, opacityTo: 0.1, stops: [0, 90, 100] }
-                    },
-                    tooltip: {
-                        theme: isDarkMode ? 'dark' : 'light',
-                        shared: true,
-                        intersect: false,
-                    },
-                    legend: {
-                        position: 'bottom',
-                        horizontalAlign: 'center',
-                        labels: { colors: isDarkMode ? '#ffffff' : '#0f172a' }
-                    }
-                };
+                    });
 
-                this.chart = new ApexCharts(chartElement, options);
-                this.chart.render();
-            }
+                    window.addEventListener('theme-changed', () => {
+                        if (this.chart) {
+                            this.chart.destroy();
+                            this.chart = null;
+                        }
+                        this.renderChart(this.currentData);
+                    });
+                },
+                updateChart(data) {
+                    if (!this.chart) {
+                        this.renderChart(data);
+                        return;
+                    }
+
+                    this.chart.updateOptions({
+                        series: this.buildSeries(data),
+                        xaxis: {
+                            categories: data.map(item => this.formatDateLabel(item.date))
+                        }
+                    });
+                },
+                renderChart(chartData) {
+                    const chartElement = document.querySelector('#chart');
+                    if (!chartElement || typeof ApexCharts === 'undefined') return;
+
+                    const isDarkMode = document.documentElement.classList.contains('dark');
+                    const axisTextColor = isDarkMode ? '#94a3b8' : '#64748b';
+
+                    const options = {
+                        chart: {
+                            type: 'area',
+                            height: '100%',
+                            toolbar: { show: false },
+                            zoom: { enabled: false },
+                            background: 'transparent'
+                        },
+                        series: this.buildSeries(chartData),
+                        xaxis: {
+                            categories: chartData.map(item => this.formatDateLabel(item.date)),
+                            labels: { style: { colors: axisTextColor } },
+                            axisBorder: { show: false },
+                            axisTicks: { show: false }
+                        },
+                        yaxis: [
+                            {
+                                seriesName: 'Views',
+                                title: { text: 'Views', style: { color: axisTextColor } },
+                                labels: {
+                                    style: { colors: axisTextColor },
+                                    formatter: val => Math.round(Number(val || 0))
+                                }
+                            },
+                            {
+                                seriesName: 'Earnings ($)',
+                                opposite: true,
+                                title: { text: 'Earnings ($)', style: { color: axisTextColor } },
+                                labels: {
+                                    style: { colors: axisTextColor },
+                                    formatter: val => '$' + Number(val || 0).toFixed(4)
+                                }
+                            },
+                            {
+                                seriesName: 'CPM ($)',
+                                show: false,
+                                opposite: true,
+                                title: { text: 'CPM ($)', style: { color: axisTextColor } },
+                                labels: {
+                                    formatter: val => '$' + Number(val || 0).toFixed(2)
+                                }
+                            }
+                        ],
+                        colors: ['#3b82f6', '#10b981', '#f59e0b'],
+                        dataLabels: { enabled: false },
+                        stroke: { curve: 'smooth', width: 2 },
+                        grid: { borderColor: isDarkMode ? '#334155' : '#e2e8f0', strokeDashArray: 5 },
+                        fill: {
+                            type: 'gradient',
+                            gradient: { shadeIntensity: 1, opacityFrom: 0.4, opacityTo: 0.1, stops: [0, 90, 100] }
+                        },
+                        tooltip: {
+                            theme: isDarkMode ? 'dark' : 'light',
+                            shared: true,
+                            intersect: false
+                        },
+                        legend: {
+                            position: 'bottom',
+                            horizontalAlign: 'center',
+                            labels: { colors: isDarkMode ? '#ffffff' : '#0f172a' }
+                        }
+                    };
+
+                    this.chart = new ApexCharts(chartElement, options);
+                    this.chart.render();
+                }
+            };
         }
-    }
-</script>
-@endpush
+    </script>
+    @endpush
+</div>

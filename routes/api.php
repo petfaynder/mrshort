@@ -1,12 +1,17 @@
 <?php
 
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\LinkController;
+use App\Http\Controllers\UserController;
 use App\Http\Controllers\Api\WordPressController;
 
+// AdLinkFly & Telegram-Bot Compatible Quick Shortener API: GET /api?api=TOKEN&url=...&alias=...&format=text
+Route::get('/', [LinkController::class, 'quickApi'])
+    ->middleware('throttle:60,1')
+    ->name('api.quick');
+
 Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function () {
-    Route::get('/user', fn (Request $request) => $request->user());
+    Route::get('/user', [UserController::class, 'apiUser'])->name('api.user');
     Route::post('/shorten', [LinkController::class, 'apiStore'])->name('api.shorten');
     Route::get('/links', [LinkController::class, 'apiList'])->name('api.links');
     Route::get('/stats/{code}', [LinkController::class, 'apiStats'])->name('api.stats');

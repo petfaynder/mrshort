@@ -2,11 +2,13 @@
 
 namespace App\Http\Middleware;
 
-use App\Models\Seo404Log;
 use App\Models\SeoRedirect;
 use Closure;
+use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -37,7 +39,7 @@ class SeoRedirectAndNoIndex
                     $rule = $redirects[$path];
                     try {
                         SeoRedirect::where('id', $rule['id'])->update([
-                            'hits' => \Illuminate\Support\Facades\DB::raw('hits + 1'),
+                            'hits' => DB::raw('hits + 1'),
                             'last_hit_at' => now(),
                         ]);
                     } catch (\Throwable) {
@@ -115,22 +117,40 @@ class SeoRedirectAndNoIndex
                 return;
             }
 
-            $existing = Seo404Log::where('path', $path)->first();
-            if ($existing) {
-                $existing->increment('hits');
-                $existing->update([
-                    'last_seen_at' => now(),
-                    'referrer' => $request->header('referer') ? substr((string) $request->header('referer'), 0, 500) : $existing->referrer,
-                ]);
-            } else {
-                Seo404Log::create([
-                    'path' => $path,
-                    'referrer' => $request->header('referer') ? substr((string) $request->header('referer'), 0, 500) : null,
-                    'user_agent' => $request->userAgent() ? substr((string) $request->userAgent(), 0, 255) : null,
-                    'hits' => 1,
-                    'last_seen_at' => now(),
-                    'is_resolved' => false,
-                ]);
+            $now = now();
+            $referrer = $request->header('referer') ? substr((string) $request->header('referer'), 0, 500) : null;
+            $userAgent = $request->userAgent() ? substr((string) $request->userAgent(), 0, 255) : null;
+
+            $updatePayload = [
+                'hits' => DB::raw('hits + 1'),
+                'last_seen_at' => $now,
+                'updated_at' => $now,
+            ];
+            if ($referrer !== null) {
+                $updatePayload['referrer'] = $referrer;
+            }
+
+            $updated = DB::table('seo_404_logs')
+                ->where('path', $path)
+                ->update($updatePayload);
+
+            if ($updated === 0) {
+                try {
+                    DB::table('seo_404_logs')->insert([
+                        'path' => $path,
+                        'referrer' => $referrer,
+                        'user_agent' => $userAgent,
+                        'hits' => 1,
+                        'last_seen_at' => $now,
+                        'is_resolved' => false,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]);
+                } catch (UniqueConstraintViolationException|QueryException) {
+                    DB::table('seo_404_logs')
+                        ->where('path', $path)
+                        ->update($updatePayload);
+                }
             }
         } catch (\Throwable) {
             // Never interrupt 404 rendering

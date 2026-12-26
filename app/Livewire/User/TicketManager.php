@@ -2,50 +2,52 @@
 
 namespace App\Livewire\User;
 
-use Livewire\Component;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
-use App\Models\Ticket;
-use App\Models\TicketReply;
+use Livewire\Component;
 
 class TicketManager extends Component
 {
-    protected $layout = 'components.user-dashboard-layout'; // Layout'u belirt
+    protected $layout = 'components.user-dashboard-layout';
 
     public $tickets;
     public $selectedTicket = null;
-    public $userReply;
+    public $userReply = '';
     public $search = '';
     public $statusFilter = 'all';
-    public $newTicketSubject;
-    public $newTicketMessage;
-    public $newTicketCategory;
-    public $newTicketPriority;
+    public $priorityFilter = 'all';
+    public $newTicketSubject = '';
+    public $newTicketMessage = '';
+    public $newTicketCategory = '';
+    public $newTicketPriority = '';
 
     protected $rules = [
-        'newTicketSubject' => 'required|string|max:255',
-        'newTicketMessage' => 'required|string|max:1000',
+        'newTicketSubject'  => 'required|string|max:255',
+        'newTicketMessage'  => 'required|string|max:2000',
         'newTicketCategory' => 'required|string|max:255',
         'newTicketPriority' => 'required|string|max:255',
     ];
 
     public function mount()
     {
-        $this->loadTickets();
         if (request()->filled('open_ticket')) {
             $this->selectTicket((int) request()->query('open_ticket'));
         }
     }
 
-    public function loadTickets()
+    public function resetFilters(): void
     {
-        $this->tickets = Auth::user()->tickets()->latest()->get();
+        $this->search = '';
+        $this->statusFilter = 'all';
+        $this->priorityFilter = 'all';
     }
 
     public function selectTicket($ticketId)
     {
-        $this->selectedTicket = Auth::user()->tickets()->with('replies')->find($ticketId);
-        $this->dispatch('open-ticket-modal');
+        $this->selectedTicket = Auth::user()->tickets()->with(['user', 'replies.user'])->find($ticketId);
+        if ($this->selectedTicket) {
+            $this->dispatch('open-ticket-modal');
+        }
     }
 
     public function deselectTicket()
@@ -60,12 +62,14 @@ class TicketManager extends Component
         }
 
         if ($this->selectedTicket->status === 'closed') {
-            session()->flash('error', 'This ticket is closed and cannot receive new replies.');
+            $msg = 'This ticket is closed. Reopen it first to send a new reply.';
+            session()->flash('error', $msg);
+            $this->dispatch('notify', message: $msg, type: 'error');
             return;
         }
 
         $this->validate([
-            'userReply' => 'required|string|max:1000',
+            'userReply' => 'required|string|max:2000',
         ]);
 
         $this->selectedTicket->replies()->create([
@@ -81,53 +85,68 @@ class TicketManager extends Component
         cache()->forget('admin_exec_stats_v2');
 
         $this->userReply = '';
-        $this->selectedTicket->refresh();
-        session()->flash('message', 'Your reply has been successfully sent.');
+        $this->selectedTicket->load(['user', 'replies.user']);
+
+        $msg = 'Your reply has been sent.';
+        session()->flash('message', $msg);
+        $this->dispatch('notify', message: $msg, type: 'success');
     }
 
     public function createTicket()
     {
         $this->validate();
 
-        Log::info('Attempting to create ticket:', [
-            'user_id' => Auth::id(),
-            'subject' => $this->newTicketSubject,
-            'message' => $this->newTicketMessage,
-            'category' => $this->newTicketCategory,
-            'priority' => $this->newTicketPriority,
-        ]);
-
         try {
             Auth::user()->tickets()->create([
-                'subject' => $this->newTicketSubject,
-                'message' => $this->newTicketMessage,
+                'subject'  => $this->newTicketSubject,
+                'message'  => $this->newTicketMessage,
                 'category' => $this->newTicketCategory,
                 'priority' => $this->newTicketPriority,
-                'status' => 'open',
+                'status'   => 'open',
             ]);
             cache()->forget('admin_nav_open_tickets');
             cache()->forget('admin_exec_stats_v2');
-            Log::info('Ticket successfully created.');
-            session()->flash('message', 'Support ticket created successfully.');
+
+            $msg = 'Support ticket created successfully.';
+            session()->flash('message', $msg);
+            $this->dispatch('notify', message: $msg, type: 'success');
         } catch (\Exception $e) {
             Log::error('Error creating ticket: ' . $e->getMessage());
-            session()->flash('error', 'An error occurred while creating your support ticket. Please try again.');
+            $msg = 'An error occurred while creating your support ticket. Please try again.';
+            session()->flash('error', $msg);
+            $this->dispatch('notify', message: $msg, type: 'error');
             return;
         }
 
         $this->reset(['newTicketSubject', 'newTicketMessage', 'newTicketCategory', 'newTicketPriority']);
-        $this->loadTickets();
         $this->dispatch('ticket-created');
     }
 
     public function closeTicket()
     {
-        if ($this->selectedTicket) {
-            $this->selectedTicket->status = 'closed';
-            $this->selectedTicket->save();
-            $this->selectedTicket = null;
-            $this->loadTickets();
-            session()->flash('message', 'Support ticket closed.');
+        if ($this->selectedTicket && $this->selectedTicket->user_id === Auth::id()) {
+            $this->selectedTicket->update(['status' => 'closed']);
+            $this->selectedTicket->refresh();
+            cache()->forget('admin_nav_open_tickets');
+            cache()->forget('admin_exec_stats_v2');
+
+            $msg = 'Support ticket closed.';
+            session()->flash('message', $msg);
+            $this->dispatch('notify', message: $msg, type: 'info');
+        }
+    }
+
+    public function reopenTicket()
+    {
+        if ($this->selectedTicket && $this->selectedTicket->user_id === Auth::id()) {
+            $this->selectedTicket->update(['status' => 'open']);
+            $this->selectedTicket->refresh();
+            cache()->forget('admin_nav_open_tickets');
+            cache()->forget('admin_exec_stats_v2');
+
+            $msg = 'Support ticket reopened.';
+            session()->flash('message', $msg);
+            $this->dispatch('notify', message: $msg, type: 'success');
         }
     }
 
@@ -138,12 +157,16 @@ class TicketManager extends Component
         if ($this->search) {
             $query->where(function ($q) {
                 $q->where('subject', 'like', '%' . $this->search . '%')
-                  ->orWhere('message', 'like', '%' . $this->search . '%');
+                    ->orWhere('message', 'like', '%' . $this->search . '%');
             });
         }
 
         if ($this->statusFilter !== 'all') {
             $query->where('status', $this->statusFilter);
+        }
+
+        if ($this->priorityFilter !== 'all') {
+            $query->where('priority', $this->priorityFilter);
         }
 
         $this->tickets = $query->latest()->get();

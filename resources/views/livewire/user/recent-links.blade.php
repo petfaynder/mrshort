@@ -1,9 +1,15 @@
 <div class="bg-card-light dark:bg-card-dark p-4 sm:p-6 rounded-xl shadow-md mb-6">
-    <h3 class="text-lg sm:text-xl font-semibold text-heading-light dark:text-heading-dark mb-4">Link Manager</h3>
+    <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg sm:text-xl font-semibold text-heading-light dark:text-heading-dark">Recent Links</h3>
+        <a href="{{ route('user.links.index') }}" class="text-xs font-semibold text-primary hover:underline flex items-center gap-1">
+            <span>View All</span>
+            <span class="material-symbols-outlined text-sm">arrow_forward</span>
+        </a>
+    </div>
 
     {{-- Desktop Table (hidden on mobile) --}}
     <div class="hidden md:block overflow-x-auto -mx-1">
-        <table class="w-full text-left min-w-[600px]">
+        <table class="w-full text-left min-w-[640px]">
             <thead class="border-b border-border-light dark:border-border-dark">
                 <tr>
                     <th class="p-3 text-xs font-semibold uppercase text-text-light dark:text-text-dark">Short Link</th>
@@ -16,14 +22,30 @@
             </thead>
             <tbody>
                 @forelse ($links as $link)
-                    <tr class="border-b border-border-light dark:border-border-dark hover:bg-gray-50 dark:hover:bg-gray-800/50">
+                    @php
+                        $shortUrl = $link->shortLink();
+                        $statsUrl = \Illuminate\Support\Facades\Route::has('links.stats')
+                            ? route('links.stats', $link->code)
+                            : url('/stats/' . $link->code);
+                    @endphp
+                    <tr class="border-b border-border-light dark:border-border-dark hover:bg-gray-50 dark:hover:bg-gray-800/50" x-data="{ copied: false }">
                         <td class="p-3 text-primary font-semibold text-sm">
-                            <a href="{{ url($link->code) }}" target="_blank" class="hover:underline">{{ request()->getHost() }}/{{ $link->code }}</a>
+                            <div class="flex items-center gap-2">
+                                <a href="{{ $shortUrl }}" target="_blank" rel="noopener noreferrer" class="hover:underline">{{ $shortUrl }}</a>
+                                <button type="button"
+                                        @click="window.copyTextToClipboard(@js($shortUrl), 'Copied to clipboard!'); copied = true; setTimeout(() => copied = false, 2000)"
+                                        class="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-xs font-medium transition-colors"
+                                        :class="copied ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50' : 'text-gray-400 hover:text-primary'"
+                                        title="Copy short link">
+                                    <span class="material-symbols-outlined text-base" x-text="copied ? 'check' : 'content_copy'">content_copy</span>
+                                    <span x-show="copied" x-cloak class="text-[11px] font-semibold">Copied!</span>
+                                </button>
+                            </div>
                         </td>
                         <td class="p-3 text-heading-light dark:text-heading-dark truncate max-w-xs text-sm" title="{{ $link->original_url }}">
-                            {{ Str::limit($link->original_url, 40) }}
+                            {{ \Illuminate\Support\Str::limit($link->original_url, 40) }}
                         </td>
-                        <td class="p-3 text-heading-light dark:text-heading-dark text-sm">{{ $link->clicks }}</td>
+                        <td class="p-3 text-heading-light dark:text-heading-dark text-sm font-medium">{{ number_format($link->clicks) }}</td>
                         <td class="p-3">
                             <span class="px-2 py-1 text-xs font-semibold {{ $link->is_hidden ? 'text-red-800 bg-red-100 dark:bg-red-900/50 dark:text-red-300' : 'text-green-800 bg-green-100 dark:bg-green-900/50 dark:text-green-300' }} rounded-full">
                                 {{ $link->is_hidden ? 'Hidden' : 'Active' }}
@@ -35,7 +57,7 @@
                                 <a href="{{ route('user.links.index') }}" class="p-2 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700" title="Manage">
                                     <span class="material-symbols-outlined text-sm">edit</span>
                                 </a>
-                                <a href="{{ route('stats', $link->code) }}" class="p-2 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700" title="Stats">
+                                <a href="{{ $statsUrl }}" class="p-2 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700" title="Analytics">
                                     <span class="material-symbols-outlined text-sm">bar_chart</span>
                                 </a>
                                 <button
@@ -74,35 +96,48 @@
         </table>
     </div>
 
-    {{-- Mobile Card Layout (shown only on mobile) --}}
+    {{-- Mobile Card Layout --}}
     <div class="md:hidden space-y-3">
         @forelse ($links as $link)
-            <div class="p-3 bg-background-light dark:bg-background-dark rounded-lg border border-border-light dark:border-border-dark">
+            @php
+                $shortUrl = $link->shortLink();
+                $statsUrl = \Illuminate\Support\Facades\Route::has('links.stats')
+                    ? route('links.stats', $link->code)
+                    : url('/stats/' . $link->code);
+            @endphp
+            <div class="p-3 bg-background-light dark:bg-background-dark rounded-lg border border-border-light dark:border-border-dark" x-data="{ copied: false }">
                 <div class="flex items-start justify-between gap-2 mb-2">
-                    <a href="{{ url($link->code) }}" target="_blank"
+                    <a href="{{ $shortUrl }}" target="_blank" rel="noopener noreferrer"
                        class="text-primary font-semibold text-sm hover:underline truncate min-w-0">
-                        {{ request()->getHost() }}/{{ $link->code }}
+                        {{ $shortUrl }}
                     </a>
                     <span class="flex-shrink-0 px-2 py-0.5 text-xs font-semibold {{ $link->is_hidden ? 'text-red-800 bg-red-100 dark:bg-red-900/50 dark:text-red-300' : 'text-green-800 bg-green-100 dark:bg-green-900/50 dark:text-green-300' }} rounded-full">
                         {{ $link->is_hidden ? 'Hidden' : 'Active' }}
                     </span>
                 </div>
                 <p class="text-xs text-text-light dark:text-text-dark truncate mb-2" title="{{ $link->original_url }}">
-                    {{ Str::limit($link->original_url, 50) }}
+                    {{ \Illuminate\Support\Str::limit($link->original_url, 50) }}
                 </p>
                 <div class="flex items-center justify-between">
                     <div class="flex items-center gap-3 text-xs text-text-light dark:text-text-dark">
                         <span class="flex items-center gap-1">
                             <span class="material-symbols-outlined text-sm">touch_app</span>
-                            {{ $link->clicks }} clicks
+                            {{ number_format($link->clicks) }} clicks
                         </span>
                         <span>{{ $link->created_at->format('M d, Y') }}</span>
                     </div>
                     <div class="flex items-center gap-1">
+                        <button type="button"
+                                @click="window.copyTextToClipboard(@js($shortUrl), 'Copied to clipboard!'); copied = true; setTimeout(() => copied = false, 2000)"
+                                class="p-1.5 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700"
+                                :class="copied ? 'text-emerald-600 dark:text-emerald-400' : ''"
+                                title="Copy">
+                            <span class="material-symbols-outlined text-sm" x-text="copied ? 'check' : 'content_copy'">content_copy</span>
+                        </button>
                         <a href="{{ route('user.links.index') }}" class="p-1.5 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700" title="Manage">
                             <span class="material-symbols-outlined text-sm">edit</span>
                         </a>
-                        <a href="{{ route('stats', $link->code) }}" class="p-1.5 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700" title="Stats">
+                        <a href="{{ $statsUrl }}" class="p-1.5 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700" title="Analytics">
                             <span class="material-symbols-outlined text-sm">bar_chart</span>
                         </a>
                         <button

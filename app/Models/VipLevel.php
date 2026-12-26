@@ -44,17 +44,14 @@ class VipLevel extends Model
     }
 
     /**
-     * Get VIP level by earnings
+     * Get VIP level by earnings (no decimal dead-zone between tiers)
      */
     public static function getByEarnings(float $earnings): ?self
     {
         return self::where('is_active', true)
-            ->where('min_earnings', '<=', $earnings)
-            ->where(function ($query) use ($earnings) {
-                $query->whereNull('max_earnings')
-                    ->orWhere('max_earnings', '>=', $earnings);
-            })
-            ->orderBy('order', 'desc')
+            ->where('min_earnings', '<=', max(0, $earnings))
+            ->orderByDesc('min_earnings')
+            ->orderByDesc('order')
             ->first();
     }
 
@@ -88,26 +85,73 @@ class VipLevel extends Model
     }
 
     /**
-     * Get benefits list
+     * Get deduplicated English benefits list
      */
     public function getBenefitsListAttribute(): array
     {
         $list = [];
-        
+        $seenNormalized = [];
+
+        $addBenefit = function (string $item) use (&$list, &$seenNormalized): void {
+            $trimmed = trim($item);
+            if ($trimmed === '') {
+                return;
+            }
+            $norm = mb_strtolower(preg_replace('/\s+/', ' ', $trimmed));
+            if (!isset($seenNormalized[$norm])) {
+                $seenNormalized[$norm] = true;
+                $list[] = $trimmed;
+            }
+        };
+
         if ($this->cpm_bonus_percent > 0) {
-            $list[] = '+' . $this->cpm_bonus_percent . '% CPM Bonus';
+            $addBenefit('+' . $this->cpm_bonus_percent . '% CPM Bonus');
         }
-        
+
         if ($this->spin_extra > 0) {
-            $list[] = '+' . $this->spin_extra . ' Günlük Spin';
+            $spinWord = $this->spin_extra === 1 ? 'Spin' : 'Spins';
+            $addBenefit('+' . $this->spin_extra . ' Extra Daily ' . $spinWord);
         }
-        
-        if ($this->benefits) {
+
+        $translations = [
+            'standart özellikler' => 'Standard features',
+            'hızlı para çekme' => 'Fast withdrawals',
+            'öncelikli destek' => 'Priority support',
+            'özel diamond rozeti' => 'Exclusive Diamond badge',
+            'vip sohbet erişimi' => 'VIP chat access',
+        ];
+
+        if (is_array($this->benefits)) {
             foreach ($this->benefits as $benefit) {
-                $list[] = $benefit;
+                $text = trim((string) $benefit);
+                if ($text === '') {
+                    continue;
+                }
+
+                // Translate legacy Turkish spin benefits & skip redundant CPM/spin entries
+                if (preg_match('/^\+(\d+)\s*(Günlük Spin|Extra Daily Spin\(s\)|Extra Daily Spins?|Daily Spins?)$/iu', $text, $m)) {
+                    $num = (int) $m[1];
+                    if ($this->spin_extra > 0 && $num === (int) $this->spin_extra) {
+                        continue;
+                    }
+                    $text = '+' . $num . ' Extra Daily ' . ($num === 1 ? 'Spin' : 'Spins');
+                } elseif (preg_match('/^\+(\d+)%\s*CPM\s*Bonus$/iu', $text, $m)) {
+                    $num = (int) $m[1];
+                    if ($this->cpm_bonus_percent > 0 && $num === (int) $this->cpm_bonus_percent) {
+                        continue;
+                    }
+                    $text = '+' . $num . '% CPM Bonus';
+                } else {
+                    $lower = mb_strtolower($text);
+                    if (isset($translations[$lower])) {
+                        $text = $translations[$lower];
+                    }
+                }
+
+                $addBenefit($text);
             }
         }
-        
+
         return $list;
     }
 }

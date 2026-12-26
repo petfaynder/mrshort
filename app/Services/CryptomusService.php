@@ -24,60 +24,52 @@ class CryptomusService
         }
 
         $data = [
-            'amount' => (string) $amount,
+            'amount' => number_format((float) $amount, 2, '.', ''),
             'currency' => $currency,
             'order_id' => (string) $orderId,
             'url_callback' => route('payment.cryptomus.callback'),
-            'url_return' => route('user.ads.index'), // Return to ads page
-            'url_success' => route('user.ads.index'), // Could be a specific success page
+            'url_return' => route('user.ads.index'),
+            'url_success' => route('user.ads.index'),
             'is_payment_multiple' => false,
-            'lifetime' => 3600, // 1 hour
+            'lifetime' => 3600,
         ];
 
-        $payload = json_encode($data);
+        $payload = json_encode($data, JSON_UNESCAPED_SLASHES);
         $sign = md5(base64_encode($payload) . $this->paymentKey);
 
-        try {
-            $response = Http::withHeaders([
-                'merchant' => $this->merchantId,
-                'sign' => $sign,
-                'Content-Type' => 'application/json'
-            ])->post($this->baseUrl . '/payment', $data);
+        $response = Http::timeout(15)->withHeaders([
+            'merchant' => $this->merchantId,
+            'sign' => $sign,
+            'Content-Type' => 'application/json',
+        ])->withBody($payload, 'application/json')->post($this->baseUrl . '/payment');
 
-            if ($response->successful()) {
-                $result = $response->json();
-                if (isset($result['result']['url'])) {
-                    return $result['result']['url'];
-                }
+        if ($response->successful()) {
+            $result = $response->json();
+            if (isset($result['result']['url'])) {
+                return $result['result']['url'];
             }
-
-            Log::error('Cryptomus Payment Error: ' . $response->body());
-            throw new \Exception('Failed to create payment via Cryptomus.');
-        } catch (\Exception $e) {
-            Log::error('Cryptomus Service Error: ' . $e->getMessage());
-            throw $e;
         }
+
+        Log::error('Cryptomus Payment Error: ' . $response->body());
+        throw new \Exception('Failed to create payment via Cryptomus.');
     }
 
-    public function validateSignature($data)
+    /**
+     * Timing-safe Cryptomus signature verification using raw decoded JSON payload
+     * (before ConvertEmptyStringsToNull mutates "" into null).
+     */
+    public function validateSignature(array $data): bool
     {
-        if (!isset($data['sign'])) {
+        if (empty($this->paymentKey) || !isset($data['sign']) || !is_string($data['sign'])) {
             return false;
         }
 
         $sign = $data['sign'];
         unset($data['sign']);
-        
-        $hash = md5(base64_encode(json_encode($data, JSON_UNESCAPED_UNICODE)) . $this->paymentKey);
 
-        // Note: Cryptomus signature validation might vary slightly based on documentation version.
-        // Usually it's md5(base64_encode(json_encode($data)) . $apikey).
-        // Let's assume standard verification for now. 
-        // If the sign matches, it's valid.
-        
-        // For simplicity in this implementation, and since we might not have a live key to test,
-        // we will implement the logic as per their docs.
-        
-        return $sign === $hash;
+        $hashUnescaped = md5(base64_encode(json_encode($data, JSON_UNESCAPED_UNICODE)) . $this->paymentKey);
+        $hashStandard = md5(base64_encode(json_encode($data)) . $this->paymentKey);
+
+        return hash_equals($hashUnescaped, $sign) || hash_equals($hashStandard, $sign);
     }
 }

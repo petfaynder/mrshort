@@ -14,14 +14,18 @@ class CompetitionSeeder extends Seeder
         // Add gamification settings
         GamificationSetting::updateOrCreate(
             ['setting_key' => 'competitions_enabled'],
-            ['setting_value' => '1', 'description' => 'Haftalık yarışmalar aktif mi?']
+            ['setting_value' => '1', 'description' => 'Are weekly competitions enabled?']
         );
 
-        // Create a sample weekly competition - starts now, ends in 7 days
+        // Migrate any legacy Turkish competition titles in-place before seeding
+        Competition::where('title', 'Haftalık Tıklama Yarışması')->update(['title' => 'Weekly Clicks Competition']);
+        Competition::where('title', 'Link Ustası')->update(['title' => 'Link Master Competition']);
+
+        // Weekly Clicks Competition
         Competition::updateOrCreate(
-            ['title' => 'Haftalık Tıklama Yarışması'],
+            ['title' => 'Weekly Clicks Competition'],
             [
-                'description' => 'Bu hafta en çok tıklama alan kazanır!',
+                'description' => 'Get the most clicks this week to win!',
                 'type' => 'clicks',
                 'start_date' => Carbon::now()->startOfWeek(),
                 'end_date' => Carbon::now()->endOfWeek(),
@@ -37,11 +41,11 @@ class CompetitionSeeder extends Seeder
             ]
         );
 
-        // Create a links competition
+        // Weekly Links Competition
         Competition::updateOrCreate(
-            ['title' => 'Link Ustası'],
+            ['title' => 'Link Master Competition'],
             [
-                'description' => 'En çok link kısaltan yarışmacı!',
+                'description' => 'Shorten the most links this week to win!',
                 'type' => 'links',
                 'start_date' => Carbon::now()->startOfWeek(),
                 'end_date' => Carbon::now()->endOfWeek(),

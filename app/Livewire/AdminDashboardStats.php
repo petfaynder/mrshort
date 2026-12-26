@@ -169,20 +169,29 @@ class AdminDashboardStats extends Component
                 ];
             })->toArray();
 
-        // 2. Kullanıcı Büyüme Grafiği (Son 12 Hafta)
-        $userGrowth = User::selectRaw('YEARWEEK(created_at, 1) as week, COUNT(*) as count')
-            ->where('created_at', '>=', Carbon::now()->subWeeks(12))
-            ->groupBy('week')
-            ->orderBy('week', 'asc')
-            ->get();
+        // 2. Kullanıcı Büyüme Grafiği (Son 8 Hafta — MySQL, PostgreSQL ve SQLite uyumlu)
+        $growthStart = Carbon::now()->subWeeks(8)->startOfWeek();
+        $weeklyBuckets = [];
+        $weekCursor = $growthStart->copy();
+        $currentWeekStart = Carbon::now()->startOfWeek();
+        while ($weekCursor->lte($currentWeekStart)) {
+            $weeklyBuckets[$weekCursor->format('o-\WW')] = 0;
+            $weekCursor->addWeek();
+        }
+
+        User::where('created_at', '>=', $growthStart)
+            ->pluck('created_at')
+            ->each(function ($createdAt) use (&$weeklyBuckets) {
+                $bucketKey = Carbon::parse($createdAt)->startOfWeek()->format('o-\WW');
+                $weeklyBuckets[$bucketKey] = ($weeklyBuckets[$bucketKey] ?? 0) + 1;
+            });
 
         $this->userGrowthData = [
-            'labels' => $userGrowth->pluck('week')->map(function ($week) {
-                $year = substr($week, 0, 4);
-                $weekNum = substr($week, 4);
-                return 'W' . $weekNum;
-            })->toArray(),
-            'data' => $userGrowth->pluck('count')->toArray()
+            'labels' => array_map(
+                fn (string $bucketKey) => substr($bucketKey, (int) strpos($bucketKey, 'W')),
+                array_keys($weeklyBuckets)
+            ),
+            'data' => array_values($weeklyBuckets),
         ];
 
         // 3. Admin Kar vs Yayıncı Kazanç
@@ -212,7 +221,7 @@ class AdminDashboardStats extends Component
                     'type' => 'link_created',
                     'icon' => 'link',
                     'color' => 'emerald',
-                    'message' => 'New link: ' . $l->short_code,
+                    'message' => 'New link: ' . ($l->code ?? $l->short_code),
                     'time' => $l->created_at,
                 ])
             )

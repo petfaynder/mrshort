@@ -53,12 +53,12 @@
                 </div>
 
                 <!-- Actions -->
-                <div class="bg-gray-50 dark:bg-gray-700/50 px-6 py-4 flex gap-3 justify-center">
+                <div class="bg-gray-50 dark:bg-gray-700/50 px-6 py-4 flex flex-wrap gap-3 justify-center items-center">
                     @if($isImpersonating)
                     <button 
                         wire:click="dismiss" 
                         type="button" 
-                        class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-600 border border-gray-300 dark:border-gray-500 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-500 transition-colors"
+                        class="px-4 py-2.5 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-600 border border-gray-300 dark:border-gray-500 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-500 transition-colors"
                     >
                         Dismiss (Admin)
                     </button>
@@ -66,11 +66,21 @@
                     <button 
                         wire:click="goToSupport" 
                         type="button" 
-                        class="px-6 py-3 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2"
+                        class="px-5 py-2.5 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2"
                     >
                         <span class="material-symbols-outlined text-lg">support_agent</span>
                         Contact Support to Appeal
                     </button>
+                    <form method="POST" action="{{ route('logout') }}" class="inline">
+                        @csrf
+                        <button
+                            type="submit"
+                            class="px-4 py-2.5 text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors flex items-center gap-1.5"
+                        >
+                            <span class="material-symbols-outlined text-lg">logout</span>
+                            Sign Out
+                        </button>
+                    </form>
                 </div>
             </div>
         </div>

@@ -9,17 +9,26 @@ use Illuminate\Support\Facades\Auth;
 
 class ShareLink extends Component
 {
-    public Link $link;
+    public ?Link $link = null;
     public bool $showModal = false;
     public ?string $shareResult = null;
+    public string $buttonLabel = 'Share';
 
-    public function mount(Link $link)
+    public function mount(?Link $link = null, string $buttonLabel = 'Share')
     {
-        $this->link = $link;
+        if ($link && $link->exists) {
+            $this->link = $link;
+        } elseif (Auth::check()) {
+            $this->link = Auth::user()->links()->latest()->first();
+        }
+        $this->buttonLabel = $buttonLabel;
     }
 
     public function openModal()
     {
+        if ((!$this->link || !$this->link->exists) && Auth::check()) {
+            $this->link = Auth::user()->links()->latest()->first();
+        }
         $this->showModal = true;
     }
 
@@ -29,6 +38,21 @@ class ShareLink extends Component
         $this->shareResult = null;
     }
 
+    public function getTargetShortUrl(): string
+    {
+        if ($this->link && $this->link->exists) {
+            return $this->link->shortLink();
+        }
+
+        $user = Auth::user();
+        if ($user) {
+            $refCode = $user->referral_code ?? $user->id;
+            return url('/register?ref=' . urlencode((string) $refCode));
+        }
+
+        return url('/');
+    }
+
     public function recordShare(string $platform)
     {
         try {
@@ -36,22 +60,22 @@ class ShareLink extends Component
             $result = $activityService->recordShare(Auth::user(), $platform, 'link_share');
 
             if ($result['success']) {
-                $this->shareResult = '+' . $result['points_earned'] . ' puan kazandınız!';
+                $this->shareResult = '+' . $result['points_earned'] . ' points earned!';
+                $this->dispatch('notify', message: $this->shareResult, type: 'success');
             } else {
-                $this->shareResult = $result['message'] ?? 'Paylaşım kaydedildi';
+                $this->shareResult = $result['message'] ?? 'Share recorded!';
+                $this->dispatch('notify', message: $this->shareResult, type: 'warning');
             }
-
-            // Also update daily challenge
-            $activityService->recordActivity(Auth::user(), 'share_links', 1, ['platform' => $platform]);
         } catch (\Exception $e) {
-            $this->shareResult = 'Paylaşım kaydedildi';
+            $this->shareResult = 'Share recorded!';
+            $this->dispatch('notify', message: $this->shareResult, type: 'info');
         }
     }
 
     public function getShareUrl(string $platform): string
     {
-        $shortUrl = $this->link->shortLink();
-        $text = 'Bunu bir inceleyin!';
+        $shortUrl = $this->getTargetShortUrl();
+        $text = 'Check this out!';
 
         return match ($platform) {
             'twitter' => 'https://twitter.com/intent/tweet?url=' . urlencode($shortUrl) . '&text=' . urlencode($text),

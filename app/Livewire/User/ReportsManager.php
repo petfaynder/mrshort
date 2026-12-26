@@ -9,18 +9,20 @@ use Carbon\Carbon;
 
 class ReportsManager extends Component
 {
-    protected $layout = 'components.user-dashboard-layout'; // Layout'u belirt
+    protected $layout = 'components.user-dashboard-layout';
 
     #[\Livewire\Attributes\Locked]
     public $targetUserId;
 
     public $startDate;
     public $endDate;
-    public $selectedPreset = 'last_30_days'; // Varsayılan olarak son 30 gün
+    public $selectedPreset = 'last_30_days';
     public $reportData = [];
     public $totalClicks = 0;
     public $totalEarnings = 0.0;
+    public float $avgCpm = 0.0;
     public $clicksByCountryChartData = ['labels' => [], 'data' => []];
+    public array $clicksByCountryList = [];
     public $heatmapData = [];
     public $clicksOverTime = [];
     public $clicksByDeviceType = [];
@@ -35,8 +37,7 @@ class ReportsManager extends Component
     public $sortBy = 'total_clicks';
     public $sortDirection = 'desc';
 
-
-    protected $listeners = ['generateReport' => 'generateReport']; // Livewire event listener
+    protected $listeners = ['generateReport' => 'generateReport'];
 
     public function mount($user = null)
     {
@@ -44,7 +45,6 @@ class ReportsManager extends Component
             abort(403);
         }
 
-        // If a user is passed (e.g. from admin panel), verify caller is admin or that exact user
         if ($user) {
             $requestedId = $user instanceof \App\Models\User ? (int) $user->id : (int) $user;
             if ($requestedId !== (int) Auth::id() && !Auth::user()->is_admin) {
@@ -91,10 +91,42 @@ class ReportsManager extends Component
                 $this->startDate = Carbon::now()->subDays(365)->format('Y-m-d');
                 break;
             case 'all_time':
-                $this->startDate = null; // Tüm zamanlar için başlangıç tarihi yok
+                $this->startDate = null;
                 break;
         }
         $this->endDate = Carbon::now()->format('Y-m-d');
+    }
+
+    private function resolveCountryName(?string $isoCode, ?string $relationName = null): string
+    {
+        if ($relationName && trim($relationName) !== '') {
+            return trim($relationName);
+        }
+        $iso = strtoupper(trim((string) $isoCode));
+        if ($iso === '' || strlen($iso) !== 2) {
+            return 'Unknown';
+        }
+        if (class_exists(\Locale::class)) {
+            $display = \Locale::getDisplayRegion('-' . $iso, 'en');
+            if ($display && strtoupper($display) !== $iso) {
+                return $display;
+            }
+        }
+
+        $fallbackMap = [
+            'US' => 'United States', 'GB' => 'United Kingdom', 'TR' => 'Turkey', 'DE' => 'Germany',
+            'IN' => 'India', 'BR' => 'Brazil', 'FR' => 'France', 'CA' => 'Canada', 'ID' => 'Indonesia',
+            'PH' => 'Philippines', 'VN' => 'Vietnam', 'MX' => 'Mexico', 'ES' => 'Spain', 'IT' => 'Italy',
+            'RU' => 'Russia', 'NL' => 'Netherlands', 'PL' => 'Poland', 'AU' => 'Australia', 'PK' => 'Pakistan',
+            'BD' => 'Bangladesh', 'EG' => 'Egypt', 'NG' => 'Nigeria', 'AR' => 'Argentina', 'CO' => 'Colombia',
+            'SA' => 'Saudi Arabia', 'AE' => 'United Arab Emirates', 'JP' => 'Japan', 'KR' => 'South Korea',
+            'MY' => 'Malaysia', 'TH' => 'Thailand', 'UA' => 'Ukraine', 'RO' => 'Romania', 'ZA' => 'South Africa',
+            'AZ' => 'Azerbaijan', 'SE' => 'Sweden', 'CH' => 'Switzerland', 'BE' => 'Belgium', 'AT' => 'Austria',
+            'PT' => 'Portugal', 'GR' => 'Greece', 'CZ' => 'Czechia', 'HU' => 'Hungary', 'CL' => 'Chile',
+            'PE' => 'Peru', 'MA' => 'Morocco', 'DZ' => 'Algeria', 'KE' => 'Kenya', 'SG' => 'Singapore',
+        ];
+
+        return $fallbackMap[$iso] ?? $iso;
     }
 
     public function generateReport()
@@ -108,19 +140,23 @@ class ReportsManager extends Component
             abort(403);
         }
 
-        // ── Build base query builder (NOT executed, cloned per dimension) ───────
         $baseQuery = LinkClick::whereHas('link', function ($q) use ($userId) {
-                                    $q->where('user_id', $userId);
-                                })
-                                ->where('is_skipped', false);
+                $q->where('user_id', $userId);
+            })
+            ->where('is_skipped', false);
 
-        if ($this->startDate) {
+        if ($this->startDate && $this->endDate) {
             $baseQuery->whereBetween('created_at', [$this->startDate . ' 00:00:00', $this->endDate . ' 23:59:59']);
         }
 
-        // ── Aggregate scalars — no rows loaded into PHP ────────────────────────
-        $this->totalClicks   = (clone $baseQuery)->count();
-        $this->totalEarnings = (float) ((clone $baseQuery)->selectRaw('COALESCE(SUM((cpm_rate / 1000) + COALESCE(bonus_amount, 0)), 0) as total')->value('total') ?? 0);
+        // ── Aggregate scalars ──────────────────────────────────────────────────
+        $this->totalClicks = (clone $baseQuery)->count();
+        $this->totalEarnings = (float) ((clone $baseQuery)
+            ->selectRaw('COALESCE(SUM((cpm_rate / 1000) + COALESCE(bonus_amount, 0)), 0) as total')
+            ->value('total') ?? 0);
+        $this->avgCpm = $this->totalClicks > 0
+            ? round(($this->totalEarnings / $this->totalClicks) * 1000, 4)
+            : 0.0;
 
         // ── Country distribution ───────────────────────────────────────────────
         $countryRows = (clone $baseQuery)
@@ -130,16 +166,29 @@ class ReportsManager extends Component
             ->with('countryRelation')
             ->get();
 
-        $validCountryRows = $countryRows->filter(fn($r) => $r->countryRelation !== null);
+        $validCountryRows = $countryRows->filter(fn ($r) => $r->countryRelation !== null);
 
         $this->clicksByCountryChartData = [
             'labels' => $validCountryRows->pluck('countryRelation.iso_code')->values()->toArray(),
-            'data'   => $validCountryRows->pluck('total')->values()->toArray(),
+            'data'   => $validCountryRows->pluck('total')->map(fn ($v) => (int) $v)->values()->toArray(),
         ];
+
+        $this->clicksByCountryList = $countryRows->map(function ($r) {
+            $iso = $r->countryRelation?->iso_code ? strtoupper($r->countryRelation->iso_code) : null;
+            return [
+                'iso_code' => $iso,
+                'name'     => $this->resolveCountryName($iso, $r->countryRelation?->name),
+                'total'    => (int) $r->total,
+            ];
+        })->values()->toArray();
 
         $this->heatmapData = $countryRows->map(function ($r) {
             if ($r->countryRelation && $r->countryRelation->latitude && $r->countryRelation->longitude) {
-                return ['lat' => $r->countryRelation->latitude, 'lng' => $r->countryRelation->longitude, 'count' => (int) $r->total];
+                return [
+                    'lat'   => $r->countryRelation->latitude,
+                    'lng'   => $r->countryRelation->longitude,
+                    'count' => (int) $r->total,
+                ];
             }
             return null;
         })->filter()->values()->toArray();
@@ -152,8 +201,9 @@ class ReportsManager extends Component
             ->groupBy('click_date')
             ->orderBy('click_date')
             ->get()
-            ->map(fn($r) => ['click_date' => $r->click_date, 'total' => (int) $r->total])
-            ->values();
+            ->map(fn ($r) => ['click_date' => $r->click_date, 'total' => (int) $r->total])
+            ->values()
+            ->toArray();
 
         // ── Device type ───────────────────────────────────────────────────────
         $this->clicksByDeviceType = (clone $baseQuery)
@@ -161,7 +211,7 @@ class ReportsManager extends Component
             ->groupBy('device_type')
             ->orderByDesc('total')
             ->get()
-            ->map(fn($r) => ['device_type' => $r->device_type, 'total' => (int) $r->total])
+            ->map(fn ($r) => ['device_type' => $r->device_type, 'total' => (int) $r->total])
             ->values()
             ->toArray();
 
@@ -171,7 +221,7 @@ class ReportsManager extends Component
             ->groupBy('os')
             ->orderByDesc('total')
             ->get()
-            ->map(fn($r) => ['os' => $r->os, 'total' => (int) $r->total])
+            ->map(fn ($r) => ['os' => $r->os, 'total' => (int) $r->total])
             ->values()
             ->toArray();
 
@@ -181,29 +231,41 @@ class ReportsManager extends Component
             ->groupBy('browser')
             ->orderByDesc('total')
             ->get()
-            ->map(fn($r) => ['browser' => $r->browser, 'total' => (int) $r->total])
+            ->map(fn ($r) => ['browser' => $r->browser, 'total' => (int) $r->total])
             ->values()
             ->toArray();
 
-        // ── Per-link stats (total + unique clicks + earnings) ─────────────────
+        // ── Per-link stats (total + unique clicks + CPM & bonus earnings) ─────
         $linkRows = (clone $baseQuery)
-            ->selectRaw('link_id, COUNT(*) as total_clicks, SUM(cpm_rate) as total_cpm, COUNT(DISTINCT ip_address) as unique_ips')
+            ->selectRaw('
+                link_id,
+                COUNT(*) as total_clicks,
+                SUM(COALESCE(cpm_rate, 0)) as total_cpm,
+                SUM(COALESCE(bonus_amount, 0)) as total_bonus,
+                COUNT(DISTINCT ip_address) as unique_ips
+            ')
             ->groupBy('link_id')
             ->with('link')
             ->get();
 
-        $sortField = $this->sortBy;
-        $sortDir   = $this->sortDirection;
+        $allowedSorts = ['short_link', 'unique_clicks', 'total_clicks', 'earnings'];
+        $sortField = in_array($this->sortBy, $allowedSorts, true) ? $this->sortBy : 'total_clicks';
+        $sortDir   = $this->sortDirection === 'asc' ? 'asc' : 'desc';
 
         $clicksByLinkData = $linkRows->map(function ($r) {
             $link = $r->link;
-            if (!$link) return null;
+            if (!$link) {
+                return null;
+            }
+            $linkEarnings = ((float) $r->total_cpm / 1000) + (float) $r->total_bonus;
             return [
-                'link_id'      => $link->id,
-                'original_url' => $link->original_url,
-                'short_link'   => $link->shortLink(),
-                'total_clicks' => (int) $r->total_clicks,
-                'earnings'     => round($r->total_cpm / 1000, 6),
+                'link_id'       => $link->id,
+                'code'          => $link->code,
+                'original_url'  => $link->original_url,
+                'short_link'    => $link->shortLink(),
+                'unique_clicks' => (int) $r->unique_ips,
+                'total_clicks'  => (int) $r->total_clicks,
+                'earnings'      => round($linkEarnings, 6),
             ];
         })->filter()->values();
 
@@ -212,8 +274,11 @@ class ReportsManager extends Component
             : $clicksByLinkData->sortByDesc($sortField)
         )->values()->all();
 
-        // Unique clicks per link — already computed via COUNT(DISTINCT) above
-        $this->uniqueClicksByLink = $linkRows->pluck('unique_ips', 'link_id');
+        // Store as plain array so Livewire 3 hydration never changes type between requests
+        $this->uniqueClicksByLink = $linkRows
+            ->pluck('unique_ips', 'link_id')
+            ->map(fn ($v) => (int) $v)
+            ->toArray();
 
         // ── Referrer ──────────────────────────────────────────────────────────
         $this->clicksByReferrer = (clone $baseQuery)
@@ -221,7 +286,7 @@ class ReportsManager extends Component
             ->groupBy('referrer')
             ->orderByDesc('total')
             ->get()
-            ->map(fn($r) => ['referrer' => $r->referrer, 'total' => (int) $r->total])
+            ->map(fn ($r) => ['referrer' => $r->referrer, 'total' => (int) $r->total])
             ->values()
             ->toArray();
 
@@ -231,7 +296,7 @@ class ReportsManager extends Component
             ->groupBy('is_bot')
             ->orderByDesc('total')
             ->get()
-            ->map(fn($r) => ['is_bot' => (bool) $r->is_bot, 'total' => (int) $r->total])
+            ->map(fn ($r) => ['is_bot' => (bool) $r->is_bot, 'total' => (int) $r->total])
             ->values()
             ->toArray();
 
@@ -241,15 +306,18 @@ class ReportsManager extends Component
             ->groupBy('recent_click_count')
             ->orderBy('recent_click_count')
             ->get()
-            ->map(fn($r) => ['recent_click_count' => $r->recent_click_count, 'total' => (int) $r->total])
+            ->map(fn ($r) => ['recent_click_count' => $r->recent_click_count, 'total' => (int) $r->total])
             ->values()
             ->toArray();
-
-
     }
 
     public function sortBy($field)
     {
+        $allowed = ['short_link', 'unique_clicks', 'total_clicks', 'earnings'];
+        if (!in_array($field, $allowed, true)) {
+            return;
+        }
+
         if ($this->sortBy === $field) {
             $this->sortDirection = $this->sortDirection === 'asc' ? 'desc' : 'asc';
         } else {
@@ -264,8 +332,9 @@ class ReportsManager extends Component
     {
         return view('livewire.user.reports-manager', [
             'clicksByCountryChartData' => $this->clicksByCountryChartData,
+            'clicksByCountryList' => $this->clicksByCountryList,
             'heatmapData' => $this->heatmapData,
-            'clicksOverTime' => collect($this->clicksOverTime), // Blade'de döngü için Collection'a çevir
+            'clicksOverTime' => collect($this->clicksOverTime),
             'clicksByDeviceType' => $this->clicksByDeviceType,
             'clicksByOs' => $this->clicksByOs,
             'clicksByBrowser' => $this->clicksByBrowser,
@@ -285,7 +354,7 @@ class ReportsManager extends Component
             'Content-Disposition' => 'attachment; filename="' . $fileName . '"',
         ];
 
-        $callback = function() use ($reportType) {
+        $callback = function () use ($reportType) {
             $file = fopen('php://output', 'w');
             fputcsv($file, $this->getCsvHeaders($reportType));
 
@@ -303,7 +372,7 @@ class ReportsManager extends Component
         switch ($reportType) {
             case 'countries':
             case 'countries_table':
-                return ['Country', 'Click Count'];
+                return ['Country', 'ISO Code', 'Click Count'];
             case 'time_trends':
                 return ['Date', 'Click Count'];
             case 'device_types':
@@ -313,7 +382,7 @@ class ReportsManager extends Component
             case 'browsers':
                 return ['Browser', 'Click Count'];
             case 'links':
-                return ['Original Link', 'Shortened Link', 'Unique Click', 'Total Click', 'Earnings ($)'];
+                return ['Original Link', 'Shortened Link', 'Unique Clicks', 'Total Clicks', 'Earnings ($)'];
             case 'referrers':
                 return ['Referrer Domain', 'Click Count'];
             case 'bot_status':
@@ -331,8 +400,22 @@ class ReportsManager extends Component
         switch ($reportType) {
             case 'countries':
             case 'countries_table':
-                foreach ($this->clicksByCountryChartData['labels'] as $index => $label) {
-                    $data[] = [$label, $this->clicksByCountryChartData['data'][$index]];
+                if (!empty($this->clicksByCountryList)) {
+                    foreach ($this->clicksByCountryList as $country) {
+                        $data[] = [
+                            $country['name'] ?? 'Unknown',
+                            $country['iso_code'] ?? '-',
+                            $country['total'] ?? 0,
+                        ];
+                    }
+                } else {
+                    foreach ($this->clicksByCountryChartData['labels'] as $index => $label) {
+                        $data[] = [
+                            $this->resolveCountryName($label),
+                            $label,
+                            $this->clicksByCountryChartData['data'][$index] ?? 0,
+                        ];
+                    }
                 }
                 break;
             case 'time_trends':
@@ -357,12 +440,17 @@ class ReportsManager extends Component
                 break;
             case 'links':
                 foreach ($this->clicksByLink as $item) {
+                    $uniqueClicks = (int) data_get(
+                        $this->uniqueClicksByLink,
+                        $item['link_id'],
+                        $item['unique_clicks'] ?? 0
+                    );
                     $data[] = [
                         $item['original_url'],
                         $item['short_link'],
-                        $this->uniqueClicksByLink->get($item['link_id'], 0),
+                        $uniqueClicks,
                         $item['total_clicks'],
-                        $item['earnings'],
+                        number_format((float) ($item['earnings'] ?? 0), 6, '.', ''),
                     ];
                 }
                 break;

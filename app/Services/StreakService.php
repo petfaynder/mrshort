@@ -96,24 +96,45 @@ class StreakService
     {
         // Add points
         if ($milestone->points_reward > 0) {
-            $user->gamification_points += $milestone->points_reward;
+            $user->increment('gamification_points', (int) $milestone->points_reward);
         }
 
-        // Add badge to inventory
-        if ($milestone->badge_reward_id) {
-            \App\Models\UserInventory::create([
-                'user_id' => $user->id,
-                'reward_id' => $milestone->badge_reward_id,
-                'is_active' => true,
-            ]);
+        // Add badge to inventory if valid
+        if ($milestone->badge_reward_id && \App\Models\GamificationReward::where('id', $milestone->badge_reward_id)->exists()) {
+            \App\Models\UserInventory::firstOrCreate(
+                ['user_id' => $user->id, 'reward_id' => $milestone->badge_reward_id],
+                ['is_active' => true]
+            );
         }
 
         // Apply bonus
         if ($milestone->bonus_type === 'streak_freeze') {
-            $user->streak_freeze_available += $milestone->bonus_value ?? 1;
+            $user->increment('streak_freeze_available', max(1, (int) ($milestone->bonus_value ?? 1)));
+        } elseif ($milestone->bonus_type === 'xp_boost') {
+            $boostPercent = max(5, (int) ($milestone->bonus_value ?? 10));
+            $xpReward = \App\Models\GamificationReward::firstOrCreate(
+                ['type' => 'xp_booster', 'value' => $boostPercent, 'name' => "Streak +{$boostPercent}% XP Booster (24h)"],
+                [
+                    'description' => "Increases earned XP by {$boostPercent}% for 24 hours.",
+                    'is_active' => true,
+                    'reward_config' => [
+                        'duration_hours' => 24,
+                        'boost_percentage' => $boostPercent,
+                        'icon' => 'local_fire_department',
+                        'bg_color' => 'bg-red-100 dark:bg-red-900/50',
+                        'icon_color' => 'text-red-500',
+                    ],
+                ]
+            );
+            \App\Models\UserInventory::create([
+                'user_id' => $user->id,
+                'reward_id' => $xpReward->id,
+                'is_active' => true,
+                'expires_at' => now()->addHours(24),
+            ]);
         }
 
-        $user->save();
+        $user->refresh();
     }
 
     /**

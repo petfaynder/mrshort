@@ -34,7 +34,7 @@ class CampaignPerformanceWidget extends ChartWidget
             ->selectRaw('
                 DATE(created_at) as d,
                 COUNT(*) as impressions,
-                SUM(CASE WHEN is_bot = 0 AND is_skipped = 0 AND cpm_rate > 0 THEN 1 ELSE 0 END) as paid_clicks
+                SUM(CASE WHEN is_bot = false AND is_skipped = false AND cpm_rate > 0 THEN 1 ELSE 0 END) as paid_clicks
             ')
             ->groupBy('d')
             ->orderBy('d')

@@ -1,41 +1,151 @@
+@php
+    $isImpersonating = session()->has('impersonating_from_admin_id');
+    $siteBrandName = setting('site_name', config('app.name', 'MRShort')) ?: 'MRShort';
+    if ($siteBrandName === 'Linkly') {
+        $siteBrandName = 'MRShort';
+    }
+    $currentPageTitle = match (true) {
+        request()->routeIs('user.links.*') => 'Manage Links',
+        request()->routeIs('user.hidden-links.*') => 'Hidden Links',
+        request()->routeIs('user.withdrawals') => 'Withdrawals & Payouts',
+        request()->routeIs('user.tools.full-page-script') => 'Full Page Script Generator',
+        request()->routeIs('user.tools.bookmarklet-script') => 'Quick Link & Bookmarklet',
+        request()->routeIs('user.tools*') => 'Developer Tools & Integrations',
+        request()->routeIs('user.ads.*') => 'Ad Campaigns',
+        request()->routeIs('user.referrals') => 'Referral Program',
+        request()->routeIs('user.reports') => 'Traffic & Earnings Reports',
+        request()->routeIs('user.settings') => 'Account Settings',
+        request()->routeIs('profile.edit') => 'Profile Settings',
+        request()->routeIs('user.contact') => 'Support Center',
+        request()->routeIs('feedback.*') => 'Feature Requests',
+        request()->routeIs('user.daily-spin') => 'Daily Spin Wheel',
+        request()->routeIs('user.mystery-boxes') => 'Mystery Boxes',
+        request()->routeIs('user.competition') => 'Weekly Competitions',
+        request()->routeIs('user.battle-pass') => 'Season Battle Pass',
+        request()->routeIs('user.teams') => 'Publisher Teams',
+        request()->routeIs('user.vip') => 'VIP Tier Status',
+        request()->routeIs('user.achievements') => 'Achievements',
+        request()->routeIs('user.leaderboard') => 'Leaderboard',
+        request()->routeIs('user.inventory') => 'Rewards Inventory',
+        request()->routeIs('links.stats') || request()->routeIs('stats') => 'Link Analytics',
+        default => 'Dashboard Overview',
+    };
+
+    $initialToasts = [];
+    foreach (['success' => 'success', 'error' => 'error', 'info' => 'info', 'status' => 'info'] as $flashKey => $toastType) {
+        if (session()->has($flashKey)) {
+            $rawMsg = (string) session($flashKey);
+            $friendlyMsg = match ($rawMsg) {
+                'profile-updated' => 'Profile information updated successfully.',
+                'password-updated' => 'Password updated successfully.',
+                'verification-link-sent' => 'A new verification link has been sent to your email address.',
+                default => $rawMsg,
+            };
+            if (trim($friendlyMsg) !== '') {
+                $initialToasts[] = [
+                    'type' => $rawMsg === 'profile-updated' || $rawMsg === 'password-updated' ? 'success' : $toastType,
+                    'message' => $friendlyMsg,
+                ];
+            }
+        }
+    }
+@endphp
 <!DOCTYPE html>
-<html class="{{ auth()->user()->theme_preference ?? 'dark' }}" lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html class="{{ (auth()->user()->theme_preference ?? 'dark') === 'dark' ? 'dark' : '' }}" lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
     <script>
-        // Check for saved theme in localStorage and apply it immediately to avoid flash of wrong theme
-        if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-            document.documentElement.classList.add('dark')
-        } else {
-            document.documentElement.classList.remove('dark')
-        }
+        (function () {
+            try {
+                var savedTheme = localStorage.getItem('theme');
+                var serverTheme = @json(auth()->check() ? auth()->user()->theme_preference : null);
+                var effectiveTheme = savedTheme
+                    || serverTheme
+                    || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 
-        // Also check database preference if available (passed from backend)
-        @if(auth()->check() && auth()->user()->theme_preference)
-            if ("{{ auth()->user()->theme_preference }}" === 'dark') {
-                 document.documentElement.classList.add('dark');
-                 localStorage.theme = 'dark';
+                if (effectiveTheme === 'dark') {
+                    document.documentElement.classList.add('dark');
+                } else {
+                    document.documentElement.classList.remove('dark');
+                }
+
+                if (!savedTheme && serverTheme) {
+                    localStorage.setItem('theme', serverTheme);
+                }
+            } catch (e) {}
+        })();
+
+        window.__toastQueue = window.__toastQueue || [];
+        window.showToast = function (message, type) {
+            if (!message) return;
+            var detail = { message: String(message), type: type || 'success' };
+            if (window.__toastManagerReady) {
+                window.dispatchEvent(new CustomEvent('notify', { detail: detail }));
             } else {
-                 document.documentElement.classList.remove('dark');
-                 localStorage.theme = 'light';
+                window.__toastQueue.push(detail);
             }
-        @endif
+        };
+
+        window.copyTextToClipboard = async function (text, toastMessage) {
+            var msg = toastMessage === undefined ? 'Copied to clipboard!' : toastMessage;
+            var copied = false;
+            if (navigator.clipboard && window.isSecureContext) {
+                try {
+                    await navigator.clipboard.writeText(text);
+                    copied = true;
+                } catch (err) {
+                    copied = false;
+                }
+            }
+            if (!copied) {
+                try {
+                    var ta = document.createElement('textarea');
+                    ta.value = text;
+                    ta.setAttribute('readonly', '');
+                    ta.style.position = 'fixed';
+                    ta.style.left = '-9999px';
+                    ta.style.top = '0';
+                    document.body.appendChild(ta);
+                    ta.focus();
+                    ta.select();
+                    copied = document.execCommand('copy');
+                    document.body.removeChild(ta);
+                } catch (err) {
+                    copied = false;
+                }
+            }
+            if (copied && msg) {
+                window.showToast(msg, 'success');
+            } else if (!copied) {
+                window.showToast('Unable to copy automatically. Please copy manually.', 'error');
+            }
+            return copied;
+        };
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
     {{-- SEO Meta Tags from Site Settings --}}
-    <title>{{ setting('site_name', config('app.name', 'Linkly')) }} - Dashboard</title>
+    <title>{{ $currentPageTitle }} - {{ $siteBrandName }}</title>
     <meta name="description" content="{{ setting('seo_description', '') }}">
-    
-    {{-- Favicon --}}
-    @if(setting('favicon_url'))
-    <link rel="icon" href="{{ setting('favicon_url') }}" type="image/x-icon">
-    @endif
+
+    {{-- Favicons --}}
+    <link rel="icon" type="image/svg+xml" href="{{ setting('favicon_url') ?: asset('favicon.svg') }}">
+    <link rel="alternate icon" href="{{ setting('favicon_url') ?: asset('favicon.ico') }}" type="image/x-icon">
+    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
 
     <!-- Fonts & Icons -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet"/>
+
+    {{-- Interactive Tutorial Flag (Gated strictly on main dashboard route before Vite bundle executes) --}}
+    @if(auth()->check() && request()->routeIs('dashboard') && auth()->user()->shouldShowTutorial())
+    <script>
+        window.showTutorial = true;
+        window.tutorialCompleteUrl = '{{ route("tutorial.complete") }}';
+        window.csrfToken = '{{ csrf_token() }}';
+    </script>
+    @endif
 
     <!-- Scripts -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -45,11 +155,10 @@
         [x-cloak] { display: none !important; }
 
         /* ─── SIDEBAR ─── */
-        /* Desktop: sticky in normal flow */
         #dashboard-aside {
             position: sticky;
-            top: 0;
-            height: 100vh;
+            top: {{ $isImpersonating ? '44px' : '0' }};
+            height: {{ $isImpersonating ? 'calc(100vh - 44px)' : '100vh' }};
             flex-shrink: 0;
             overflow-y: auto;
             transition: transform 0.3s cubic-bezier(.4,0,.2,1);
@@ -59,8 +168,10 @@
         @media (max-width: 1023px) {
             #dashboard-aside {
                 position: fixed;
-                inset: 0 auto 0 0;
-                height: 100dvh;
+                top: {{ $isImpersonating ? '44px' : '0' }};
+                bottom: 0;
+                left: 0;
+                height: {{ $isImpersonating ? 'calc(100dvh - 44px)' : '100dvh' }};
                 z-index: 50;
                 transform: translateX(-100%);
             }
@@ -94,8 +205,8 @@
 <body class="font-display bg-background-light dark:bg-background-dark text-text-light dark:text-text-dark">
 
 {{-- Impersonation Banner (Admin logged in as another user) --}}
-@if(session()->has('impersonating_from_admin_id'))
-<div class="bg-amber-500 text-white py-2 px-4 text-center fixed top-0 left-0 right-0 z-50 shadow-lg" style="z-index:9999">
+@if($isImpersonating)
+<div class="bg-amber-500 text-white py-2 px-4 text-center fixed top-0 left-0 right-0 z-50 shadow-lg h-[44px] flex items-center justify-center" style="z-index:9999">
     <div class="flex items-center justify-center gap-2 flex-wrap text-sm">
         <span class="material-symbols-outlined text-base">visibility</span>
         <span class="font-medium">Logged in as: <strong>{{ Auth::user()->name }} ({{ Auth::user()->email }})</strong></span>
@@ -145,7 +256,7 @@
         <div class="flex items-center justify-between px-2 py-2 mb-6">
             <a href="{{ route('dashboard') }}" class="flex items-center gap-2 min-w-0" @click="sidebarOpen = false">
                 <span class="material-symbols-outlined text-primary text-3xl flex-shrink-0">link</span>
-                <h1 class="text-lg font-bold text-heading-light dark:text-heading-dark truncate">{{ setting('site_name', config('app.name', 'Linkly')) }}</h1>
+                <h1 class="text-lg font-bold text-heading-light dark:text-heading-dark truncate">{{ $siteBrandName }}</h1>
             </a>
             {{-- Close button - mobile only --}}
             <button
@@ -194,7 +305,7 @@
                 </li>
                 <li>
                     <a data-tutorial="nav-tools"
-                       class="flex items-center gap-3 px-3 py-2.5 rounded-lg {{ request()->routeIs('user.tools') ? 'bg-blue-100 dark:bg-blue-900/50 text-primary font-semibold' : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-text-light dark:text-text-dark' }}"
+                       class="flex items-center gap-3 px-3 py-2.5 rounded-lg {{ request()->routeIs('user.tools*') ? 'bg-blue-100 dark:bg-blue-900/50 text-primary font-semibold' : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-text-light dark:text-text-dark' }}"
                        href="{{ route('user.tools') }}" @click="sidebarOpen = false">
                         <span class="material-symbols-outlined">construction</span>
                         <span>Tools</span>
@@ -252,6 +363,7 @@
                 {{-- Help & Support Dropdown --}}
                 <li x-data="{ open: {{ request()->routeIs('user.contact') || request()->routeIs('feedback.*') ? 'true' : 'false' }} }">
                     <button @click="open = !open"
+                            data-tutorial-dropdown="help"
                             class="flex items-center justify-between w-full px-3 py-2.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-text-light dark:text-text-dark {{ request()->routeIs('user.contact') || request()->routeIs('feedback.*') ? 'bg-blue-50 dark:bg-blue-900/30' : '' }}">
                         <span class="flex items-center gap-3">
                             <span class="material-symbols-outlined">help</span>
@@ -291,7 +403,7 @@
         {{-- Bottom: Settings + Logout --}}
         <div class="border-t border-border-light dark:border-border-dark pt-3 mt-2 space-y-0.5">
             <a data-tutorial="nav-settings"
-               class="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-text-light dark:text-text-dark"
+               class="flex items-center gap-3 px-3 py-2.5 rounded-lg {{ request()->routeIs('user.settings') || request()->routeIs('profile.edit') ? 'bg-blue-100 dark:bg-blue-900/50 text-primary font-semibold' : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-text-light dark:text-text-dark' }}"
                href="{{ route('user.settings') }}" @click="sidebarOpen = false">
                 <span class="material-symbols-outlined">settings</span>
                 <span>Settings</span>
@@ -314,11 +426,10 @@
             {{ $header }}
         @else
         <header data-tutorial="header"
-                class="sticky top-0 z-20 bg-card-light dark:bg-card-dark border-b border-border-light dark:border-border-dark px-4 lg:px-6 py-3 flex items-center justify-between gap-3 shrink-0 shadow-sm">
+                class="sticky {{ $isImpersonating ? 'top-[44px]' : 'top-0' }} z-30 bg-card-light dark:bg-card-dark border-b border-border-light dark:border-border-dark px-4 lg:px-6 py-3 flex items-center justify-between gap-3 shrink-0 shadow-sm">
 
             {{-- Left: Hamburger + Page Title --}}
             <div class="flex items-center gap-3 min-w-0">
-                {{-- Hamburger - mobile only --}}
                 <button
                     @click="sidebarOpen = !sidebarOpen"
                     class="lg:hidden flex-shrink-0 p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-text-light dark:text-text-dark transition-colors"
@@ -327,38 +438,49 @@
                     <span class="material-symbols-outlined">menu</span>
                 </button>
 
-                {{-- Dynamic Page Title --}}
-                @php
-                    $currentPageTitle = match (true) {
-                        request()->routeIs('user.links.*') => 'Manage Links',
-                        request()->routeIs('user.hidden-links.*') => 'Hidden Links',
-                        request()->routeIs('user.withdrawals') => 'Withdrawals & Payouts',
-                        request()->routeIs('user.tools*') => 'Developer Tools',
-                        request()->routeIs('user.ads.*') => 'Ad Campaigns',
-                        request()->routeIs('user.referrals') => 'Referral Program',
-                        request()->routeIs('user.reports') => 'Traffic & Earnings Reports',
-                        request()->routeIs('user.settings') => 'Account Settings',
-                        request()->routeIs('user.contact') => 'Support Center',
-                        request()->routeIs('user.daily-spin') => 'Daily Spin Wheel',
-                        request()->routeIs('user.mystery-boxes') => 'Mystery Boxes',
-                        request()->routeIs('user.competition') => 'Weekly Competitions',
-                        request()->routeIs('user.battle-pass') => 'Season Battle Pass',
-                        request()->routeIs('user.teams') => 'Publisher Teams',
-                        request()->routeIs('user.vip') => 'VIP Tier Status',
-                        request()->routeIs('user.achievements') => 'Achievements',
-                        request()->routeIs('user.leaderboard') => 'Leaderboard',
-                        request()->routeIs('user.inventory') => 'Rewards Inventory',
-                        request()->routeIs('stats') => 'Link Analytics',
-                        default => 'Dashboard Overview',
-                    };
-                @endphp
                 <div class="min-w-0">
                     <h2 class="text-base lg:text-2xl font-bold text-heading-light dark:text-heading-dark leading-tight truncate">{{ $currentPageTitle }}</h2>
                 </div>
             </div>
 
-            {{-- Right: Notifications + User + Admin link --}}
+            {{-- Right: Points/Level Pills + Theme Toggle + Notifications + User + Admin link --}}
             <div class="flex items-center gap-2 lg:gap-3 flex-shrink-0">
+                @php
+                    $headerPoints = (int) (Auth::user()->gamification_points ?? 0);
+                    $headerLevel = (int) (Auth::user()->level ?? max(1, (int) floor($headerPoints / 1000) + 1));
+                @endphp
+
+                {{-- Points & Level Pills -> /user/inventory --}}
+                <a href="{{ route('user.inventory') }}"
+                   title="View Rewards Inventory"
+                   class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-amber-50 dark:bg-amber-900/25 border border-amber-200 dark:border-amber-700/50 text-amber-700 dark:text-amber-300 text-xs font-bold hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors">
+                    <span class="material-symbols-outlined !text-sm text-amber-500">stars</span>
+                    <span>{{ number_format($headerPoints) }} pts</span>
+                </a>
+                <a href="{{ route('user.inventory') }}"
+                   title="Publisher Level — View Inventory"
+                   class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-700/50 text-indigo-700 dark:text-indigo-300 text-xs font-bold hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors">
+                    <span class="material-symbols-outlined !text-sm text-indigo-500">military_tech</span>
+                    <span>Lv. {{ $headerLevel }}</span>
+                </a>
+
+                {{-- Topbar Dark/Light Theme Toggle --}}
+                <button type="button"
+                        x-data="{ dark: document.documentElement.classList.contains('dark') }"
+                        @theme-changed.window="dark = ($event.detail && $event.detail.theme) ? ($event.detail.theme === 'dark') : document.documentElement.classList.contains('dark')"
+                        @click="
+                            dark = !dark;
+                            document.documentElement.classList.toggle('dark', dark);
+                            localStorage.setItem('theme', dark ? 'dark' : 'light');
+                            window.dispatchEvent(new CustomEvent('theme-changed', { detail: { theme: dark ? 'dark' : 'light' } }));
+                        "
+                        class="p-2 rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-100 dark:text-gray-400 dark:hover:text-white dark:hover:bg-gray-800 transition-colors"
+                        :title="dark ? 'Switch to Light Mode' : 'Switch to Dark Mode'"
+                        aria-label="Toggle dark/light mode">
+                    <span x-show="dark" x-cloak class="material-symbols-outlined text-xl text-amber-400 block">light_mode</span>
+                    <span x-show="!dark" x-cloak class="material-symbols-outlined text-xl text-slate-600 block">dark_mode</span>
+                </button>
+
                 <livewire:user.notifications />
 
                 {{-- User Avatar + Info --}}
@@ -368,7 +490,7 @@
                          src="{{ Auth::user()->avatar ?: 'https://ui-avatars.com/api/?name=' . urlencode(Auth::user()->name) . '&size=40&background=0D8ABC&color=fff' }}"/>
                     <div class="hidden sm:block leading-tight">
                         <p class="font-semibold text-heading-light dark:text-heading-dark text-sm">{{ Auth::user()->name }}</p>
-                        <p class="text-xs text-text-light dark:text-text-dark">Balance: ${{ number_format(Auth::user()->earnings, 5) }}</p>
+                        <p class="text-xs text-emerald-600 dark:text-emerald-400 font-medium">Balance: ${{ number_format(Auth::user()->earnings, 5) }}</p>
                     </div>
                 </div>
 
@@ -391,19 +513,72 @@
     </div>
 </div>
 
-{{-- Body scroll lock is handled by x-effect on the root div --}}
+{{-- Global Toast Notification Manager --}}
+<div x-data="{
+        toasts: [],
+        nextId: 1,
+        init() {
+            window.__toastManagerReady = true;
+            const initial = @js($initialToasts);
+            if (Array.isArray(initial)) {
+                initial.forEach(t => this.add(t.message, t.type));
+            }
+            if (Array.isArray(window.__toastQueue) && window.__toastQueue.length) {
+                window.__toastQueue.splice(0).forEach(t => this.add(t.message, t.type));
+            }
+            window.addEventListener('notify', (e) => {
+                const raw = e.detail;
+                const payload = Array.isArray(raw) ? (raw[0] || {}) : (raw || {});
+                const msg = typeof payload === 'string'
+                    ? payload
+                    : (payload.message || raw?.message || raw?.[0]?.message || '');
+                const type = (typeof payload === 'object' && payload.type)
+                    ? payload.type
+                    : (raw?.type || raw?.[0]?.type || 'success');
+                if (msg) {
+                    this.add(msg, type);
+                }
+            });
+        },
+        add(message, type = 'success') {
+            const id = this.nextId++;
+            this.toasts.push({ id, message, type: type || 'success' });
+            setTimeout(() => this.remove(id), 4200);
+        },
+        remove(id) {
+            this.toasts = this.toasts.filter(t => t.id !== id);
+        }
+     }"
+     class="fixed bottom-5 right-5 z-[9998] flex flex-col gap-2.5 max-w-sm w-full px-4 sm:px-0 pointer-events-none"
+     aria-live="polite">
+    <template x-for="toast in toasts" :key="toast.id">
+        <div x-transition:enter="transition ease-out duration-250"
+             x-transition:enter-start="opacity-0 translate-y-3 scale-95"
+             x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+             x-transition:leave="transition ease-in duration-150"
+             x-transition:leave-start="opacity-100 scale-100"
+             x-transition:leave-end="opacity-0 scale-95"
+             :class="{
+                'bg-emerald-600 text-white border-emerald-500': toast.type === 'success',
+                'bg-red-600 text-white border-red-500': toast.type === 'error',
+                'bg-amber-500 text-white border-amber-400': toast.type === 'warning',
+                'bg-blue-600 text-white border-blue-500': toast.type !== 'success' && toast.type !== 'error' && toast.type !== 'warning'
+             }"
+             class="pointer-events-auto flex items-center justify-between gap-3 px-4 py-3 rounded-xl shadow-xl border text-sm font-medium">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <span class="material-symbols-outlined text-lg shrink-0"
+                      x-text="toast.type === 'success' ? 'check_circle' : (toast.type === 'error' ? 'error' : (toast.type === 'warning' ? 'warning' : 'info'))"></span>
+                <span class="break-words leading-snug" x-text="toast.message"></span>
+            </div>
+            <button type="button" @click="remove(toast.id)" class="shrink-0 opacity-80 hover:opacity-100 transition-opacity" aria-label="Dismiss notification">
+                <span class="material-symbols-outlined text-base">close</span>
+            </button>
+        </div>
+    </template>
+</div>
 
 @livewireScripts
 @stack('scripts')
-
-{{-- Interactive Tutorial Initialization --}}
-@if(auth()->check() && auth()->user()->shouldShowTutorial())
-<script>
-    window.showTutorial = true;
-    window.tutorialCompleteUrl = '{{ route("tutorial.complete") }}';
-    window.csrfToken = '{{ csrf_token() }}';
-</script>
-@endif
 
 {{-- Cookie Consent Banner --}}
 <livewire:cookie-consent />

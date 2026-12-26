@@ -237,8 +237,8 @@ return [
     [
         'icon'  => 'lock',
         'color' => 'rose',
-        'title' => 'Enable 2FA on Your Account',
-        'text'  => 'Securing your account with two-factor authentication protects your earnings from unauthorised access.',
+        'title' => 'Use a Strong Unique Password',
+        'text'  => 'Protect your publisher earnings by using a strong, unique password and keeping your payout details verified.',
     ],
     [
         'icon'  => 'shield',
@@ -302,7 +302,7 @@ return [
         'icon'  => 'card_giftcard',
         'color' => 'purple',
         'title' => 'Open Mystery Boxes',
-        'text'  => 'Mystery boxes contain coin bonuses and CPM boosts. Earn them through milestones and keep checking your inventory.',
+        'text'  => 'Mystery boxes contain bonus points and Streak Freezes. Earn them through milestones, the Battle Pass, or redeem points in the Mystery Boxes shop.',
     ],
     [
         'icon'  => 'military_tech',

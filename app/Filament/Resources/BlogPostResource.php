@@ -4,12 +4,12 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\BlogPostResource\Pages;
 use App\Models\BlogPost;
-use App\Models\BlogCategory;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 class BlogPostResource extends Resource
@@ -24,6 +24,12 @@ class BlogPostResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'title';
 
+    public static function bustSeoCaches(): void
+    {
+        Cache::forget('seo_sitemap_xml_v1');
+        Cache::forget('seo_llms_txt_v1');
+    }
+
     public static function getGloballySearchableAttributes(): array
     {
         return ['title', 'slug', 'excerpt'];
@@ -35,22 +41,30 @@ class BlogPostResource extends Resource
             ->schema([
                 Forms\Components\Group::make()
                     ->schema([
-                        Forms\Components\Section::make('Post Content')
+                        Forms\Components\Section::make('Yazı İçeriği')
                             ->schema([
                                 Forms\Components\TextInput::make('title')
+                                    ->label('Başlık')
                                     ->required()
                                     ->maxLength(255)
                                     ->live(onBlur: true)
-                                    ->afterStateUpdated(fn ($state, Forms\Set $set) => $set('slug', Str::slug($state))),
+                                    ->afterStateUpdated(function (string $operation, $state, Forms\Set $set): void {
+                                        if ($operation === 'create') {
+                                            $set('slug', Str::slug((string) $state));
+                                        }
+                                    }),
                                 Forms\Components\TextInput::make('slug')
+                                    ->label('Kısa Ad (URL Slug)')
                                     ->required()
                                     ->maxLength(255)
                                     ->unique(ignoreRecord: true),
                                 Forms\Components\Textarea::make('excerpt')
+                                    ->label('Özet')
                                     ->rows(3)
                                     ->maxLength(500)
-                                    ->helperText('Short summary shown in listings'),
+                                    ->helperText('Liste sayfalarında gösterilecek kısa özet'),
                                 Forms\Components\RichEditor::make('content')
+                                    ->label('İçerik')
                                     ->required()
                                     ->columnSpanFull()
                                     ->fileAttachmentsDisk('public')
@@ -59,49 +73,60 @@ class BlogPostResource extends Resource
                         Forms\Components\Section::make('SEO')
                             ->schema([
                                 Forms\Components\KeyValue::make('meta_tags')
-                                    ->keyLabel('Meta Name')
-                                    ->valueLabel('Content')
-                                    ->addActionLabel('Add Meta Tag')
+                                    ->label('Meta Etiketleri')
+                                    ->keyLabel('Meta Adı')
+                                    ->valueLabel('İçerik')
+                                    ->addActionLabel('Meta Etiketi Ekle')
                                     ->reorderable(),
                             ])->collapsible(),
                     ])->columnSpan(2),
                 Forms\Components\Group::make()
                     ->schema([
-                        Forms\Components\Section::make('Status')
+                        Forms\Components\Section::make('Yayın Durumu')
                             ->schema([
                                 Forms\Components\Toggle::make('is_published')
                                     ->label('Yayında')
-                                    ->live(),
+                                    ->live()
+                                    ->afterStateUpdated(function ($state, Forms\Get $get, Forms\Set $set): void {
+                                        if ($state && blank($get('published_at'))) {
+                                            $set('published_at', now());
+                                        }
+                                    }),
                                 Forms\Components\DateTimePicker::make('published_at')
-                                    ->label('Publish Date')
-                                    ->default(now())
-                                    ->visible(fn (Forms\Get $get) => $get('is_published')),
+                                    ->label('Yayın Tarihi')
+                                    ->default(fn () => now())
+                                    ->visible(fn (Forms\Get $get) => (bool) $get('is_published')),
                                 Forms\Components\Toggle::make('is_featured')
-                                    ->label('Featured'),
+                                    ->label('Öne Çıkan'),
                             ]),
-                        Forms\Components\Section::make('Associations')
+                        Forms\Components\Section::make('Kategori & Yazar')
                             ->schema([
                                 Forms\Components\Select::make('category_id')
-                                    ->label('Category')
+                                    ->label('Kategori')
                                     ->relationship('category', 'name')
                                     ->searchable()
                                     ->preload()
                                     ->createOptionForm([
                                         Forms\Components\TextInput::make('name')
-                                            ->required(),
+                                            ->label('Kategori Adı')
+                                            ->required()
+                                            ->live(onBlur: true)
+                                            ->afterStateUpdated(fn ($state, Forms\Set $set) => $set('slug', Str::slug((string) $state))),
                                         Forms\Components\TextInput::make('slug')
+                                            ->label('Kısa Ad (Slug)')
                                             ->required(),
                                     ]),
                                 Forms\Components\Select::make('author_id')
-                                    ->label('Author')
+                                    ->label('Yazar')
                                     ->relationship('author', 'name')
                                     ->searchable()
                                     ->preload()
-                                    ->default(auth()->id()),
+                                    ->default(fn () => auth()->id()),
                             ]),
-                        Forms\Components\Section::make('Featured Image')
+                        Forms\Components\Section::make('Öne Çıkan Görsel')
                             ->schema([
                                 Forms\Components\FileUpload::make('featured_image')
+                                    ->label('Kapak Görseli')
                                     ->image()
                                     ->directory('blog-posts')
                                     ->imageResizeMode('cover')
@@ -119,53 +144,63 @@ class BlogPostResource extends Resource
                     ->label('Görsel')
                     ->state(fn (BlogPost $record): ?string => $record->featured_image_url),
                 Tables\Columns\TextColumn::make('title')
+                    ->label('Başlık')
                     ->searchable()
                     ->sortable()
                     ->limit(50),
                 Tables\Columns\TextColumn::make('category.name')
+                    ->label('Kategori')
                     ->badge()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('author.name')
+                    ->label('Yazar')
                     ->sortable(),
                 Tables\Columns\IconColumn::make('is_published')
-                    ->label('Published')
+                    ->label('Yayında')
                     ->boolean(),
                 Tables\Columns\IconColumn::make('is_featured')
-                    ->label('Featured')
+                    ->label('Öne Çıkan')
                     ->boolean(),
                 Tables\Columns\TextColumn::make('views')
+                    ->label('Görüntülenme')
                     ->numeric()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('published_at')
-                    ->dateTime()
+                    ->label('Yayın Tarihi')
+                    ->dateTime('d.m.Y H:i')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('created_at')
-                    ->dateTime()
+                    ->label('Oluşturulma')
+                    ->dateTime('d.m.Y H:i')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->defaultSort('created_at', 'desc')
             ->filters([
-                Tables\Filters\TernaryFilter::make('is_published'),
-                Tables\Filters\TernaryFilter::make('is_featured'),
+                Tables\Filters\TernaryFilter::make('is_published')
+                    ->label('Yayın Durumu'),
+                Tables\Filters\TernaryFilter::make('is_featured')
+                    ->label('Öne Çıkan'),
                 Tables\Filters\SelectFilter::make('category_id')
                     ->relationship('category', 'name')
-                    ->label('Category'),
+                    ->label('Kategori'),
             ])
             ->actions([
-                Tables\Actions\ViewAction::make(),
                 Tables\Actions\Action::make('view_on_site')
-                    ->label('View on Site')
+                    ->label('Sitede Gör')
                     ->icon('heroicon-o-eye')
                     ->url(fn (BlogPost $record) => url('/blog/' . $record->slug))
                     ->openUrlInNewTab()
-                    ->visible(fn (BlogPost $record) => $record->is_published),
-                Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+                    ->visible(fn (BlogPost $record) => (bool) $record->is_published),
+                Tables\Actions\EditAction::make()->label('Düzenle'),
+                Tables\Actions\DeleteAction::make()
+                    ->label('Sil')
+                    ->after(fn () => self::bustSeoCaches()),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
+                    Tables\Actions\DeleteBulkAction::make()
+                        ->after(fn () => self::bustSeoCaches()),
                 ]),
             ]);
     }
@@ -184,5 +219,3 @@ class BlogPostResource extends Resource
         ];
     }
 }
-
-

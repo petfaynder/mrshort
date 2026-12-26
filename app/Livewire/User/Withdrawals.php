@@ -4,6 +4,8 @@ namespace App\Livewire\User;
 
 use App\Models\WithdrawalRequest;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -11,38 +13,54 @@ class Withdrawals extends Component
 {
     use WithPagination;
 
-    public $available_balance;
-    public $total_withdrawn;
+    #[Locked]
+    public $available_balance = 0;
+
+    public $total_withdrawn = 0;
     public $withdrawal_amount;
-    public $payment_method;
-    public $paypal_email;
-    public $iban;
-    public $account_holder_name;
-    public $bank_name;
-    public $swift_bic;
-    public $crypto_wallet;  // Crypto wallet address
-    public $papara_number; // Papara account number
+    public $payment_method = '';
+    public $paypal_email = '';
+    public $iban = '';
+    public $account_holder_name = '';
+    public $bank_name = '';
+    public $swift_bic = '';
+    public $crypto_network = 'USDT (TRC20)';
+    public $crypto_wallet = '';
+    public $papara_number = '';
 
     // Statistics
-    public $stats_total_withdrawn;
-    public $stats_pending_requests;
-    public $stats_pending_amount;
-    public $stats_completed_requests;
-    public $stats_cancelled_requests;
-    public $stats_average_amount;
+    public $stats_total_withdrawn = 0;
+    public $stats_pending_requests = 0;
+    public $stats_pending_amount = 0;
+    public $stats_completed_requests = 0;
+    public $stats_cancelled_requests = 0;
+    public $stats_average_amount = 0;
 
     public $search = '';
     public $status = '';
     public $method = '';
     public $date_range = '';
 
+    public const CRYPTO_NETWORKS = [
+        'USDT (TRC20)',
+        'USDT (BEP20)',
+        'Bitcoin (BTC)',
+        'Litecoin (LTC)',
+    ];
+
+    public function updatedSearch(): void { $this->resetPage(); }
+    public function updatedStatus(): void { $this->resetPage(); }
+    public function updatedMethod(): void { $this->resetPage(); }
+    public function updatedDateRange(): void { $this->resetPage(); }
+
     public function mount()
     {
         $user = Auth::user();
-        $this->available_balance = $user->earnings;
-        $this->total_withdrawn = WithdrawalRequest::where('user_id', $user->id)->where('status', 'completed')->sum('amount');
+        $this->available_balance = (float) $user->earnings;
+        $this->total_withdrawn = (float) WithdrawalRequest::where('user_id', $user->id)
+            ->where('status', 'completed')
+            ->sum('amount');
 
-        // Pre-fill payment details from user settings if available
         if ($user->payment_method) {
             $methodMap = [
                 'paypal' => 'PayPal',
@@ -54,24 +72,46 @@ class Withdrawals extends Component
             $this->payment_method = $methodMap[$user->payment_method] ?? $user->payment_method;
 
             if ($this->payment_method === 'PayPal') {
-                $this->paypal_email = $user->payment_account;
+                $this->paypal_email = (string) ($user->payment_account ?? '');
             } elseif ($this->payment_method === 'Bank Transfer') {
                 $decoded = is_string($user->payment_account) ? json_decode($user->payment_account, true) : null;
                 if (is_array($decoded)) {
-                    $this->iban = $decoded['iban'] ?? '';
-                    $this->account_holder_name = $decoded['account_holder_name'] ?? '';
-                    $this->bank_name = $decoded['bank_name'] ?? '';
+                    $this->iban = (string) ($decoded['iban'] ?? '');
+                    $this->account_holder_name = (string) ($decoded['account_holder'] ?? $decoded['account_holder_name'] ?? '');
+                    $this->bank_name = (string) ($decoded['bank_name'] ?? '');
+                    $this->swift_bic = (string) ($decoded['swift_bic'] ?? '');
                 } else {
                     $this->iban = (string) ($user->payment_account ?? '');
                 }
             } elseif ($this->payment_method === 'Crypto') {
-                $this->crypto_wallet = $user->payment_account;
+                $decoded = is_string($user->payment_account) ? json_decode($user->payment_account, true) : null;
+                if (is_array($decoded)) {
+                    $network = (string) ($decoded['network'] ?? 'USDT (TRC20)');
+                    $this->crypto_network = in_array($network, self::CRYPTO_NETWORKS, true) ? $network : 'USDT (TRC20)';
+                    $this->crypto_wallet = (string) ($decoded['wallet_address'] ?? '');
+                } else {
+                    $this->crypto_wallet = (string) ($user->payment_account ?? '');
+                }
             } elseif ($this->payment_method === 'Papara') {
-                $this->papara_number = $user->payment_account;
+                $this->papara_number = (string) ($user->payment_account ?? '');
             }
         }
 
         $this->calculateStatistics();
+    }
+
+    public function getMinWithdrawalForMethod(?string $method = null): float
+    {
+        $baseMin = max(0.01, (float) setting('min_withdrawal_amount', 5));
+        $targetMethod = $method ?? $this->payment_method;
+
+        return match ($targetMethod) {
+            'PayPal' => max(0.01, (float) setting('min_withdrawal_paypal', $baseMin)),
+            'Bank Transfer' => max(0.01, (float) setting('min_withdrawal_bank_transfer', max($baseMin, (float) setting('bank_transfer_min_withdrawal', 25)))),
+            'Crypto' => max(0.01, (float) setting('min_withdrawal_crypto', $baseMin)),
+            'Papara' => max(0.01, (float) setting('min_withdrawal_papara', $baseMin)),
+            default => $baseMin,
+        };
     }
 
     public function calculateStatistics()
@@ -79,76 +119,89 @@ class Withdrawals extends Component
         $user = Auth::user();
         $query = WithdrawalRequest::where('user_id', $user->id)->where('created_at', '>=', now()->subDays(30));
 
-        $this->stats_total_withdrawn = (clone $query)->where('status', 'completed')->sum('amount');
-        $this->stats_pending_requests = (clone $query)->where('status', 'pending')->count();
-        $this->stats_pending_amount = (clone $query)->where('status', 'pending')->sum('amount');
-        $this->stats_completed_requests = (clone $query)->where('status', 'completed')->count();
-        $this->stats_cancelled_requests = (clone $query)->where('status', 'cancelled')->count();
-        $this->stats_average_amount = (clone $query)->whereIn('status', ['completed', 'pending'])->avg('amount') ?? 0;
+        $this->stats_total_withdrawn = (float) (clone $query)->where('status', 'completed')->sum('amount');
+        $this->stats_pending_requests = (int) (clone $query)->whereIn('status', ['pending', 'approved'])->count();
+        $this->stats_pending_amount = (float) (clone $query)->whereIn('status', ['pending', 'approved'])->sum('amount');
+        $this->stats_completed_requests = (int) (clone $query)->where('status', 'completed')->count();
+        $this->stats_cancelled_requests = (int) (clone $query)->whereIn('status', ['cancelled', 'rejected'])->count();
+        $this->stats_average_amount = (float) ((clone $query)->whereIn('status', ['completed', 'pending', 'approved'])->avg('amount') ?? 0);
     }
 
     public function submit()
     {
-        // Check if withdrawals are enabled
         if (!setting('withdrawals_enabled', true)) {
-            session()->flash('error', 'Withdrawals are currently disabled.');
+            $msg = 'Withdrawals are currently disabled.';
+            session()->flash('error', $msg);
+            $this->dispatch('notify', message: $msg, type: 'error');
             return;
         }
-        
-        $user = Auth::user();
-        
-        // Get minimum withdrawal amount from settings
-        $minWithdrawal = setting('min_withdrawal_amount', 5);
+
+        $user = Auth::user()->fresh();
+        $this->available_balance = (float) $user->earnings;
+
+        $minWithdrawal = $this->getMinWithdrawalForMethod($this->payment_method ?: null);
 
         $this->validate([
-            'withdrawal_amount'  => 'required|numeric|min:' . $minWithdrawal . '|max:' . $this->available_balance,
-            'payment_method'     => 'required|in:PayPal,Bank Transfer,Crypto,Papara',
-            'paypal_email'       => 'required_if:payment_method,PayPal|nullable|email',
-            'iban'               => 'required_if:payment_method,Bank Transfer|nullable|string',
-            'account_holder_name'=> 'required_if:payment_method,Bank Transfer|nullable|string',
-            'bank_name'          => 'required_if:payment_method,Bank Transfer|nullable|string',
-            'crypto_wallet'      => 'required_if:payment_method,Crypto|nullable|string',
-            'papara_number'      => 'required_if:payment_method,Papara|nullable|string',
+            'payment_method'      => ['required', 'in:PayPal,Bank Transfer,Crypto,Papara'],
+            'withdrawal_amount'   => ['required', 'numeric', 'min:' . $minWithdrawal, 'max:' . $this->available_balance],
+            'paypal_email'        => ['required_if:payment_method,PayPal', 'nullable', 'email', 'max:255'],
+            'iban'                => ['required_if:payment_method,Bank Transfer', 'nullable', 'string', 'max:64'],
+            'account_holder_name' => ['required_if:payment_method,Bank Transfer', 'nullable', 'string', 'max:255'],
+            'bank_name'           => ['required_if:payment_method,Bank Transfer', 'nullable', 'string', 'max:255'],
+            'swift_bic'           => ['nullable', 'string', 'max:32'],
+            'crypto_network'      => ['required_if:payment_method,Crypto', 'nullable', 'in:' . implode(',', self::CRYPTO_NETWORKS)],
+            'crypto_wallet'       => ['required_if:payment_method,Crypto', 'nullable', 'string', 'min:10', 'max:255'],
+            'papara_number'       => ['required_if:payment_method,Papara', 'nullable', 'string', 'min:6', 'max:64'],
+        ], [
+            'withdrawal_amount.min' => 'The minimum payout for ' . ($this->payment_method ?: 'this method') . ' is $' . number_format($minWithdrawal, 2) . '.',
+            'withdrawal_amount.max' => 'Requested amount exceeds your available balance ($' . number_format($this->available_balance, 2) . ').',
         ]);
 
-        // Build payment details based on method
+        // Build clean array (WithdrawalRequest casts payment_details => 'array')
         $paymentDetails = null;
         if ($this->payment_method === 'PayPal') {
-            $paymentDetails = ['email' => $this->paypal_email];
+            $paymentDetails = [
+                'email' => trim((string) $this->paypal_email),
+            ];
         } elseif ($this->payment_method === 'Bank Transfer') {
             $paymentDetails = [
-                'iban'           => $this->iban,
-                'account_holder' => $this->account_holder_name,
-                'bank_name'      => $this->bank_name,
-                'swift_bic'      => $this->swift_bic,
+                'iban'           => trim((string) $this->iban),
+                'account_holder' => trim((string) $this->account_holder_name),
+                'bank_name'      => trim((string) $this->bank_name),
+                'swift_bic'      => trim((string) $this->swift_bic),
             ];
         } elseif ($this->payment_method === 'Crypto') {
-            $paymentDetails = ['wallet_address' => $this->crypto_wallet];
+            $paymentDetails = [
+                'network'        => $this->crypto_network ?: 'USDT (TRC20)',
+                'wallet_address' => trim((string) $this->crypto_wallet),
+            ];
         } elseif ($this->payment_method === 'Papara') {
-            $paymentDetails = ['papara_number' => $this->papara_number];
+            $paymentDetails = [
+                'papara_number' => trim((string) $this->papara_number),
+            ];
         }
 
-        // Wrap the entire operation in a transaction for true atomicity
         $withdrawalRecord = null;
-        $success = \Illuminate\Support\Facades\DB::transaction(function () use ($user, $paymentDetails, &$withdrawalRecord) {
-            // 1. Atomically check & deduct balance (link_earnings + referral_earnings)
+        $success = DB::transaction(function () use ($user, $paymentDetails, &$withdrawalRecord) {
             if (!$user->deductEarnings((float) $this->withdrawal_amount)) {
-                return false; // Insufficient balance — transaction rolls back
+                return false;
             }
 
-            // 2. Only create the record if balance was successfully deducted
             $withdrawalRecord = WithdrawalRequest::create([
                 'user_id'         => $user->id,
-                'amount'          => $this->withdrawal_amount,
+                'amount'          => (float) $this->withdrawal_amount,
                 'payment_method'  => $this->payment_method,
-                'payment_details' => $paymentDetails ? json_encode($paymentDetails) : null,
+                'payment_details' => $paymentDetails,
                 'status'          => 'pending',
             ]);
+
+            $withdrawalRecord->attachUnassignedUserClicks();
 
             return true;
         });
 
         if (!$success || !$withdrawalRecord) {
+            $this->available_balance = (float) $user->fresh()->earnings;
             $this->addError('withdrawal_amount', 'Insufficient balance. Please refresh and try again.');
             return;
         }
@@ -166,10 +219,10 @@ class Withdrawals extends Component
         cache()->forget('admin_exec_stats_v2');
 
         \App\Services\EmailService::sendAdminNotification('new_withdrawal', [
-            'user_name' => $user->name,
-            'user_email' => $user->email,
-            'amount' => number_format((float) $this->withdrawal_amount, 2),
-            'method' => $this->payment_method,
+            'user_name'    => $user->name,
+            'user_email'   => $user->email,
+            'amount'       => number_format((float) $this->withdrawal_amount, 2),
+            'method'       => $this->payment_method,
             'requested_at' => now()->format('M d, Y H:i'),
         ]);
 
@@ -180,30 +233,30 @@ class Withdrawals extends Component
 
     public function cancelWithdrawal($id)
     {
-        $cancelled = false;
-        \Illuminate\Support\Facades\DB::transaction(function () use ($id, &$cancelled) {
-            $withdrawal = WithdrawalRequest::where('id', $id)
-                ->where('user_id', Auth::id())
-                ->where('status', 'pending')
-                ->lockForUpdate()
-                ->first();
+        $withdrawal = WithdrawalRequest::where('id', $id)
+            ->where('user_id', Auth::id())
+            ->where('status', 'pending')
+            ->first();
 
-            if ($withdrawal) {
-                $withdrawal->status = 'cancelled';
-                $withdrawal->save();
+        if (!$withdrawal) {
+            $msg = 'Only pending withdrawal requests can be cancelled.';
+            $this->dispatch('notify', message: $msg, type: 'error');
+            return;
+        }
 
-                Auth::user()->refundEarnings((float) $withdrawal->amount);
-                $cancelled = true;
-            }
-        });
+        $result = $withdrawal->cancelOrRejectWithRefund('cancelled');
 
-        if ($cancelled) {
-            $this->available_balance = Auth::user()->fresh()->earnings;
+        if ($result !== false) {
+            $this->available_balance = (float) Auth::user()->fresh()->earnings;
             $this->calculateStatistics();
             cache()->forget('admin_nav_pending_withdrawals');
+            cache()->forget('admin_nav_flagged_withdrawals_color');
             cache()->forget('admin_withdrawal_stats_overview');
             cache()->forget('admin_exec_stats_v2');
-            session()->flash('success', 'Withdrawal request cancelled and refunded to your balance.');
+
+            $msg = 'Withdrawal request cancelled and refunded to your balance.';
+            session()->flash('success', $msg);
+            $this->dispatch('notify', message: $msg, type: 'success');
         }
     }
 
@@ -233,6 +286,10 @@ class Withdrawals extends Component
 
         return view('livewire.user.withdrawals', [
             'withdrawals' => $withdrawals,
+            'cryptoNetworks' => self::CRYPTO_NETWORKS,
+            'activeMinWithdrawal' => $this->getMinWithdrawalForMethod(),
+            'baseMinWithdrawal' => $this->getMinWithdrawalForMethod('PayPal'),
+            'bankMinWithdrawal' => $this->getMinWithdrawalForMethod('Bank Transfer'),
         ]);
     }
 }

@@ -145,7 +145,7 @@ class ProductionReadinessEndToEndTest extends TestCase
 
         $userA = User::factory()->create([
             'password' => Hash::make('OldPassword123!'),
-            'gamification_points' => 500,
+            'gamification_points' => 10500,
             'link_earnings' => 10.00,
             'referral_code' => 'USERACOD',
         ]);
@@ -158,7 +158,7 @@ class ProductionReadinessEndToEndTest extends TestCase
             ->test(UserReportsManager::class, ['user' => $userA->id])
             ->assertForbidden();
 
-        // 2. IDOR protection & Points-to-Money conversion on User\Inventory
+        // 2. IDOR protection & Anti-Drain Points-to-Money conversion on User\Inventory (10,000 pts = $1.00 at 0.0001)
         $reward = GamificationReward::create([
             'name' => 'Test Booster',
             'description' => 'XP Boost',
@@ -181,11 +181,11 @@ class ProductionReadinessEndToEndTest extends TestCase
 
         Livewire::actingAs($userA)
             ->test(Inventory::class)
-            ->set('pointsToConvert', 200)
+            ->set('pointsToConvert', 10000)
             ->call('confirmConversion');
 
-        $this->assertSame(300, (int) $userA->fresh()->gamification_points);
-        $this->assertEqualsWithDelta(12.00, $userA->fresh()->earnings, 0.001);
+        $this->assertSame(500, (int) $userA->fresh()->gamification_points);
+        $this->assertEqualsWithDelta(11.00, $userA->fresh()->earnings, 0.001);
 
         // 3. Settings password update & Crypto payment pre-fill into Withdrawals
         Livewire::actingAs($userA)
@@ -330,5 +330,130 @@ class ProductionReadinessEndToEndTest extends TestCase
         foreach ($adminRoutes as $uri) {
             $this->actingAs($activeAdmin)->get($uri)->assertOk();
         }
+    }
+
+    public function test_shortlink_security_quick_api_password_dmca_and_withdrawal_refunds(): void
+    {
+        $this->artisan('app:ensure-defaults')->assertExitCode(0);
+
+        $publisher = User::factory()->create([
+            'link_earnings' => 15.00,
+            'referral_earnings' => 0.00,
+            'referral_code' => 'QUICKPUB',
+        ]);
+
+        $sanctumToken = $publisher->createToken('Telegram Bot')->plainTextToken;
+
+        // 1. AdLinkFly / Telegram-Bot Compatible Quick API (JSON & Text modes)
+        $jsonApiRes = $this->getJson('/api?api=' . urlencode($sanctumToken) . '&url=' . urlencode('https://example.org/telegram-deal') . '&alias=tgdeal26');
+        $jsonApiRes->assertOk()
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('code', 'tgdeal26');
+
+        $textApiRes = $this->get('/api?api=QUICKPUB&url=' . urlencode('https://example.org/plain-deal') . '&format=text');
+        $textApiRes->assertOk();
+        $this->assertStringStartsWith('http', trim($textApiRes->getContent()));
+
+        // 2. Password-Protected Shortlink Gate & Unlock Flow
+        $template = CampaignTemplate::where('is_active', true)->firstOrFail();
+        $secretUrl = 'https://ultra-secret-vault.example.com/private-key';
+        $protectedLink = Link::create([
+            'user_id' => $publisher->id,
+            'original_url' => $secretUrl,
+            'code' => 'vault777',
+            'password' => Hash::make('OpenSesame!'),
+            'campaign_template_id' => $template->id,
+        ]);
+
+        // Visiting protected link shows password form (200) and never leaks original_url
+        $gateRes = $this->get('/vault777');
+        $gateRes->assertOk();
+        $gateRes->assertDontSee($secretUrl, false);
+
+        // Wrong password stays blocked
+        $wrongUnlock = $this->from('/vault777')->post('/link/vault777/unlock', ['password' => 'WrongPass']);
+        $wrongUnlock->assertRedirect('/vault777');
+
+        // Correct password unlocks session and proceeds into shortlink flow
+        $rightUnlock = $this->post('/link/vault777/unlock', ['password' => 'OpenSesame!']);
+        $rightUnlock->assertRedirect();
+
+        // 3. DMCA Form Zero-Leak Guarantee (neither HTML nor Livewire snapshot contains original_url)
+        $dmcaDirect = $this->get('/dmca/vault777');
+        $dmcaDirect->assertOk();
+        $dmcaDirect->assertDontSee($secretUrl, false);
+        $dmcaDirect->assertDontSee('ultra-secret-vault', false);
+
+        $dmcaLookup = $this->get('/dmca');
+        $dmcaLookup->assertOk();
+
+        // 4. Server-Side Step Timer Anti-Bypass
+        SiteSetting::updateOrCreate(
+            ['key' => 'enforce_server_step_timers'],
+            ['group' => 'security', 'value' => '1', 'type' => 'boolean']
+        );
+        SiteSetting::clearCache();
+
+        $timedLink = Link::create([
+            'user_id' => $publisher->id,
+            'original_url' => 'https://destination.example.org/protected-step',
+            'code' => 'stepguard1',
+            'campaign_template_id' => $template->id,
+        ]);
+
+        // 4a. Zero-session direct /complete ad-bypass attempt redirects back to /{code} entry point
+        $directCompleteAttempt = $this->get('/link/stepguard1/complete');
+        $directCompleteAttempt->assertRedirect(route('shortlink.redirect', 'stepguard1'));
+        $this->assertSame(0, (int) $timedLink->fresh()->clicks);
+
+        // 4b. Visiting /{code} then immediately rushing /complete before step timer elapses redirects back to Step 1
+        $this->get('/stepguard1')->assertRedirect();
+        $timerBypassAttempt = $this->get('/link/stepguard1/complete');
+        $timerBypassAttempt->assertRedirect();
+        $this->assertNotSame('https://destination.example.org/protected-step', $timerBypassAttempt->headers->get('Location'));
+        $this->assertStringContainsString('/link/stepguard1/step/1', (string) $timerBypassAttempt->headers->get('Location'));
+        $this->assertSame(0, (int) $timedLink->fresh()->clicks);
+
+        // 5. Proper 404 on unknown code, 301 on legacy AdLinkFly auth routes, 200 on new public hubs
+        $this->get('/nonExistentShortCode99')->assertNotFound();
+        $this->get('/auth/signin')->assertStatus(301)->assertRedirect('/login');
+        $this->get('/auth/signup')->assertStatus(301)->assertRedirect('/register');
+        $this->get('/contact')->assertOk();
+        $this->get('/alternatives')->assertOk();
+        $this->get('/alternatives/shrinkme')->assertOk();
+        $this->get('/monetize')->assertOk();
+
+        // 6. Withdrawal Click Attachment & Atomic Balance Refund on Cancel
+        $clickRecord = \App\Models\LinkClick::create([
+            'link_id' => $timedLink->id,
+            'user_id' => $publisher->id,
+            'ip_address' => '198.51.100.42',
+            'country' => 'US',
+            'cpm_rate' => 8.00,
+            'is_paid' => true,
+            'is_bot' => false,
+        ]);
+
+        Livewire::actingAs($publisher)
+            ->test(Withdrawals::class)
+            ->set('payment_method', 'Crypto')
+            ->set('crypto_network', 'USDT (TRC20)')
+            ->set('crypto_wallet', 'T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb')
+            ->set('withdrawal_amount', 10.00)
+            ->call('submit')
+            ->assertHasNoErrors();
+
+        $withdrawal = \App\Models\WithdrawalRequest::where('user_id', $publisher->id)->latest('id')->firstOrFail();
+        $this->assertEqualsWithDelta(5.00, $publisher->fresh()->earnings, 0.001);
+        $this->assertSame($withdrawal->id, $clickRecord->fresh()->withdrawal_id);
+
+        Livewire::actingAs($publisher->fresh())
+            ->test(Withdrawals::class)
+            ->call('cancelWithdrawal', $withdrawal->id);
+
+        $this->assertSame('cancelled', $withdrawal->fresh()->status);
+        $this->assertTrue((bool) $withdrawal->fresh()->balance_refunded);
+        $this->assertEqualsWithDelta(15.00, $publisher->fresh()->earnings, 0.001);
+        $this->assertNull($clickRecord->fresh()->withdrawal_id);
     }
 }

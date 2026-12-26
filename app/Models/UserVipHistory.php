@@ -47,7 +47,7 @@ class UserVipHistory extends Model
     }
 
     /**
-     * Add earnings and update VIP level
+     * Add earnings and update VIP level without demoting carryover VIP tiers
      */
     public function addEarnings(float $amount): void
     {
@@ -58,12 +58,21 @@ class UserVipHistory extends Model
         $this->increment('earnings', $amount);
         $this->refresh();
 
-        // Update VIP level based on new earnings
-        $newLevel = VipLevel::getByEarnings((float) $this->earnings);
+        $earnedLevel = VipLevel::getByEarnings((float) $this->earnings);
+        $user = $this->user()->with('vipLevel')->first();
+        $currentUserLevel = $user?->vipLevel;
 
-        if ($newLevel && $newLevel->id !== $this->vip_level_id) {
-            $this->update(['vip_level_id' => $newLevel->id]);
-            $this->user?->update(['vip_level_id' => $newLevel->id]);
+        $effectiveLevel = $earnedLevel;
+        if ($currentUserLevel && (!$earnedLevel || $currentUserLevel->order > $earnedLevel->order)) {
+            $effectiveLevel = $currentUserLevel;
+        }
+
+        if ($effectiveLevel && $effectiveLevel->id !== $this->vip_level_id) {
+            $this->update(['vip_level_id' => $effectiveLevel->id]);
+        }
+
+        if ($user && $effectiveLevel && $user->vip_level_id !== $effectiveLevel->id) {
+            $user->update(['vip_level_id' => $effectiveLevel->id]);
         }
     }
 

@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\BlogPost;
 use App\Models\BlogCategory;
+use App\Models\BlogPost;
 use Illuminate\Http\Request;
 
 class BlogController extends Controller
@@ -13,27 +13,25 @@ class BlogController extends Controller
      */
     public function index(Request $request)
     {
-        // Check if blog is enabled
         if (!setting('blog_enabled', true)) {
             abort(404);
         }
 
         $perPage = (int) setting('blog_posts_per_page', 10);
-        
+        $totalPublishedCount = BlogPost::published()->count();
+
         $query = BlogPost::published()
             ->with(['category', 'author'])
             ->orderByDesc('published_at');
 
-        // Category filter
-        if ($request->has('category')) {
+        if ($request->filled('category')) {
             $category = BlogCategory::where('slug', $request->category)->first();
             if ($category) {
                 $query->where('category_id', $category->id);
             }
         }
 
-        // Search
-        if ($request->has('search')) {
+        if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('title', 'like', "%{$search}%")
@@ -42,19 +40,19 @@ class BlogController extends Controller
             });
         }
 
-        $posts = $query->paginate($perPage);
+        $posts = $query->paginate($perPage)->withQueryString();
         $categories = BlogCategory::where('is_active', true)
-            ->withCount(['posts' => fn($q) => $q->published()])
+            ->withCount(['posts' => fn ($q) => $q->published()])
             ->orderBy('order')
             ->get();
-        
+
         $featuredPosts = BlogPost::published()
             ->featured()
             ->with(['category', 'author'])
             ->take(3)
             ->get();
 
-        return view('blog.index', compact('posts', 'categories', 'featuredPosts'));
+        return view('blog.index', compact('posts', 'categories', 'featuredPosts', 'totalPublishedCount'));
     }
 
     /**
@@ -71,10 +69,13 @@ class BlogController extends Controller
             ->with(['category', 'author'])
             ->firstOrFail();
 
-        // Increment view count
-        $post->recordView();
+        // Throttle view count increment once per session
+        $viewedSessionKey = "viewed_blog_{$post->id}";
+        if (!session()->has($viewedSessionKey)) {
+            $post->recordView();
+            session()->put($viewedSessionKey, true);
+        }
 
-        // Related posts
         $relatedPosts = BlogPost::published()
             ->where('id', '!=', $post->id)
             ->when($post->category_id, function ($query) use ($post) {
@@ -103,18 +104,20 @@ class BlogController extends Controller
             ->firstOrFail();
 
         $perPage = (int) setting('blog_posts_per_page', 10);
-        
+        $totalPublishedCount = BlogPost::published()->count();
+
         $posts = BlogPost::published()
             ->where('category_id', $category->id)
             ->with(['category', 'author'])
             ->orderByDesc('published_at')
-            ->paginate($perPage);
+            ->paginate($perPage)
+            ->withQueryString();
 
         $categories = BlogCategory::where('is_active', true)
-            ->withCount(['posts' => fn($q) => $q->published()])
+            ->withCount(['posts' => fn ($q) => $q->published()])
             ->orderBy('order')
             ->get();
 
-        return view('blog.category', compact('posts', 'category', 'categories'));
+        return view('blog.category', compact('posts', 'category', 'categories', 'totalPublishedCount'));
     }
 }

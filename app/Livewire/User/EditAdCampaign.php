@@ -2,46 +2,54 @@
 
 namespace App\Livewire\User;
 
-use Livewire\Component;
 use App\Models\AdCampaign;
-use Illuminate\Support\Facades\Auth;
-use App\Enums\CampaignType;
-use App\Models\CpmRate;
-use App\Models\CpmTier;
 use App\Models\Country;
-use Carbon\Carbon;
+use App\Models\CpmRate;
+use App\Services\LinkValidationService;
+use App\Services\TelegramBonusService;
+use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Locked;
+use Livewire\Component;
 
 class EditAdCampaign extends Component
 {
     protected $layout = 'components.user-dashboard-layout';
 
     public AdCampaign $adCampaign;
-    public $originalPopupUrl; // To track changes for admin approval
+    public $originalPopupUrl;
 
     public $name = '';
     public $popup_url = '';
     public $desired_clicks = 1000;
+
+    #[Locked]
     public $calculated_cost = 0;
+
     public $selectedCountries = [];
     public $selectedAgeRanges = [];
     public $selectedDevices = [];
     public $selectedOs = [];
 
-    // Zamanlama ve Limitler
     public $start_date;
     public $end_date;
     public $daily_click_limit;
     public $budget = 0;
     public $run_until_budget_depleted = false;
 
-    // Trafik Bilgileri (Salt okunur)
+    #[Locked]
     public $estimated_traffic = 0;
+
+    #[Locked]
     public $available_traffic = 0;
+
     public $showConfirmModal = false;
 
-    // Sabit değerler
+    #[Locked]
     public $campaign_type = 'user';
+
+    #[Locked]
     public $is_active = false;
+
     public $daily_budget = 1;
     public $bidding_strategy = 'cpm';
 
@@ -50,7 +58,7 @@ class EditAdCampaign extends Component
         'popup_url' => 'required|url|max:2048',
         'desired_clicks' => 'required|integer|min:1000',
         'selectedCountries' => 'required|array|min:1',
-        'selectedAgeRanges' => 'required|array|min:1',
+        'selectedAgeRanges' => 'nullable|array',
         'selectedDevices' => 'required|array|min:1',
         'selectedOs' => 'required|array|min:1',
         'daily_budget' => 'nullable|numeric|min:0',
@@ -61,7 +69,7 @@ class EditAdCampaign extends Component
         'daily_click_limit' => 'nullable|integer|min:0',
     ];
 
-    public function mount(AdCampaign $adCampaign)
+    public function mount(AdCampaign $adCampaign): void
     {
         $this->adCampaign = $adCampaign;
 
@@ -70,120 +78,126 @@ class EditAdCampaign extends Component
         }
 
         $this->name = $this->adCampaign->name;
-        $this->campaign_type = $this->adCampaign->campaign_type->value; // Enum'dan string değer al
+        $this->campaign_type = $this->adCampaign->campaign_type->value;
         $this->is_active = $this->adCampaign->is_active;
 
-        // Targeting rules
-        $targetingRules = $this->adCampaign->targeting_rules;
+        $targetingRules = is_array($this->adCampaign->targeting_rules) ? $this->adCampaign->targeting_rules : [];
         $this->selectedCountries = $targetingRules['countries'] ?? [];
-        $this->selectedAgeRanges = $targetingRules['age_ranges'] ?? [];
+        $this->selectedAgeRanges = $targetingRules['age_ranges'] ?? ['18-24', '25-34', '35-44', '45-54', '55+'];
         $this->selectedDevices = $targetingRules['devices'] ?? [];
         $this->selectedOs = $targetingRules['os'] ?? [];
 
-        // Scheduling and Limits
         $this->start_date = $this->adCampaign->start_date?->format('Y-m-d');
         $this->end_date = $this->adCampaign->end_date?->format('Y-m-d');
         $this->daily_click_limit = $this->adCampaign->daily_click_limit;
-        $this->budget = $this->adCampaign->budget;
-        $this->run_until_budget_depleted = $this->adCampaign->run_until_budget_depleted;
+        $this->budget = (float) ($targetingRules['paid_amount'] ?? $this->adCampaign->budget ?? 0);
+        $this->run_until_budget_depleted = (bool) $this->adCampaign->run_until_budget_depleted;
         $this->daily_budget = $this->adCampaign->daily_budget;
 
-        // Get popup_url from AdCampaign's targeting_rules
-        $this->popup_url = $targetingRules['popup_url'] ?? '';
-        $this->originalPopupUrl = $this->popup_url; // Store original URL
+        $this->popup_url = $targetingRules['popup_url'] ?? $targetingRules['url'] ?? '';
+        $this->originalPopupUrl = $this->popup_url;
 
-        // Load desired_clicks from targeting_rules (or fall back to estimated_traffic)
-        $this->desired_clicks = $targetingRules['desired_clicks'] ?? $this->adCampaign->estimated_traffic ?? 1000;
+        $this->desired_clicks = (int) ($targetingRules['desired_clicks'] ?? $this->adCampaign->estimated_traffic ?? 1000);
 
         $this->calculateCostAndTraffic();
     }
 
-    public function updatedDesiredClicks()
+    public function updatedSelectedCountries(): void
     {
         $this->calculateCostAndTraffic();
     }
 
-    public function updatedSelectedCountries()
+    public function updatedSelectedAgeRanges(): void
     {
         $this->calculateCostAndTraffic();
     }
 
-    public function updatedSelectedAgeRanges()
+    public function updatedSelectedDevices(): void
     {
         $this->calculateCostAndTraffic();
     }
 
-    public function updatedSelectedDevices()
+    public function updatedSelectedOs(): void
     {
         $this->calculateCostAndTraffic();
     }
 
-    public function updatedSelectedOs()
-    {
-        $this->calculateCostAndTraffic();
-    }
-
-    public function openConfirmationModal()
+    public function openConfirmationModal(): void
     {
         $this->validate();
         $this->showConfirmModal = true;
     }
 
-    public function calculateCostAndTraffic()
+    protected function computeAverageAdvertiserCpm(array $isoCodes): float
     {
-        $baseAdvertiserCpmRate = CpmRate::whereNull('country_id')->whereNull('cpm_tier_id')->first()?->advertiser_rate ?? 1.00;
-        $averageAdvertiserCpmRate = $baseAdvertiserCpmRate;
+        $base = (float) (CpmRate::whereNull('country_id')->whereNull('cpm_tier_id')->first()?->advertiser_rate ?? 1.00);
+        if (empty($isoCodes)) {
+            return $base;
+        }
 
-        if (!empty($this->selectedCountries)) {
-            $totalAdvertiserCpmRate = 0;
-            $countryCount = 0;
-            foreach ($this->selectedCountries as $isoCode) {
-                $country = Country::where('iso_code', $isoCode)->first();
-                if ($country) {
-                    $cpmRate = CpmRate::where('country_id', $country->id)->first();
-                    if ($cpmRate && $cpmRate->advertiser_rate !== null) {
-                        $totalAdvertiserCpmRate += $cpmRate->advertiser_rate;
-                    } elseif ($country->cpmTier) {
-                        $tierCpmRate = CpmRate::where('cpm_tier_id', $country->cpmTier->id)->first();
-                        $totalAdvertiserCpmRate += $tierCpmRate->advertiser_rate ?? $country->cpmTier->advertiser_cpm_rate ?? 1.00;
-                    } else {
-                        $totalAdvertiserCpmRate += $baseAdvertiserCpmRate;
-                    }
+        $total = 0.0;
+        $count = 0;
+        foreach ($isoCodes as $isoCode) {
+            $country = Country::with('cpmTier')->where('iso_code', $isoCode)->first();
+            if ($country) {
+                $cpmRate = CpmRate::where('country_id', $country->id)->first();
+                if ($cpmRate && $cpmRate->advertiser_rate !== null && (float) $cpmRate->advertiser_rate > 0) {
+                    $total += (float) $cpmRate->advertiser_rate;
+                } elseif ($country->cpmTier) {
+                    $tierCpmRate = CpmRate::where('cpm_tier_id', $country->cpmTier->id)->first();
+                    $total += (float) ($tierCpmRate->advertiser_rate ?? $country->cpmTier->advertiser_cpm_rate ?? 1.00);
                 } else {
-                    $totalAdvertiserCpmRate += $baseAdvertiserCpmRate;
+                    $total += $base;
                 }
-                $countryCount++;
+            } else {
+                $total += $base;
             }
-            $averageAdvertiserCpmRate = $countryCount > 0 ? $totalAdvertiserCpmRate / $countryCount : $baseAdvertiserCpmRate;
+            $count++;
         }
 
-        $estimatedImpressions = $this->desired_clicks;
-        $this->calculated_cost = ($estimatedImpressions / 1000) * $averageAdvertiserCpmRate;
-        // Daily budget calculation might need adjustment based on total budget and duration
-        // For now, keep it simple or remove if not directly used for display
-        // $this->daily_budget = max(1, ceil($this->calculated_cost / 30));
+        return $count > 0 ? ($total / $count) : $base;
+    }
 
-        $this->available_traffic = 0;
-        if (!empty($this->selectedCountries)) {
-            $trafficPerCountry = 100000;
-            $this->available_traffic = count($this->selectedCountries) * $trafficPerCountry;
-        } else {
-            $this->available_traffic = 500000;
+    public function calculateCostAndTraffic(): void
+    {
+        $existingRules = is_array($this->adCampaign->targeting_rules) ? $this->adCampaign->targeting_rules : [];
+        $lockedClicks = (int) ($existingRules['desired_clicks'] ?? $this->desired_clicks ?: 1000);
+
+        $avgCpm = $this->computeAverageAdvertiserCpm((array) $this->selectedCountries);
+        $cost = ($lockedClicks / 1000) * $avgCpm;
+
+        if ($this->adCampaign->is_telegram_promotion) {
+            $cost *= app(TelegramBonusService::class)->getAdvertiserTelegramMultiplier();
         }
-        $this->estimated_traffic = min($this->desired_clicks * 2, $this->available_traffic);
+
+        $this->calculated_cost = round(max(1.00, $cost), 2);
+        $this->available_traffic = !empty($this->selectedCountries) ? count($this->selectedCountries) * 100000 : 500000;
+        $this->estimated_traffic = min($lockedClicks * 2, $this->available_traffic);
     }
 
     public function updateCampaign()
     {
-        // Lock desired_clicks to the originally purchased package to prevent free click inflation
         $existingRules = is_array($this->adCampaign->targeting_rules) ? $this->adCampaign->targeting_rules : [];
         $lockedDesiredClicks = (int) ($existingRules['desired_clicks'] ?? $this->adCampaign->estimated_traffic ?? 1000);
         $this->desired_clicks = $lockedDesiredClicks;
 
+        $rawUrl = trim((string) $this->popup_url);
+        if ($rawUrl !== '' && !preg_match('~^https?://~i', $rawUrl)) {
+            $this->popup_url = 'https://' . $rawUrl;
+        }
+
         $this->validate();
 
+        $validator = app(LinkValidationService::class);
+        $domainErrors = $validator->validate((string) $this->popup_url);
+        if (!empty($domainErrors)) {
+            $this->addError('popup_url', $domainErrors[0]);
+            $this->showConfirmModal = false;
+            return;
+        }
+
         if (setting('url_safety_enabled', false)) {
-            $safetyErrors = app(\App\Services\LinkValidationService::class)->checkUrlSafety($this->popup_url);
+            $safetyErrors = $validator->checkUrlSafety((string) $this->popup_url);
             if (!empty($safetyErrors)) {
                 $this->addError('popup_url', implode(' ', $safetyErrors));
                 $this->showConfirmModal = false;
@@ -191,42 +205,54 @@ class EditAdCampaign extends Component
             }
         }
 
-        // Prevent converting a non-Telegram campaign into a Telegram promotion without paying the +25% Telegram premium
-        $telegramService = app(\App\Services\TelegramBonusService::class);
-        if (!$this->adCampaign->is_telegram_promotion && $telegramService->isTelegramPromotionUrl($this->popup_url)) {
+        $telegramService = app(TelegramBonusService::class);
+        if (!$this->adCampaign->is_telegram_promotion && $telegramService->isTelegramPromotionUrl((string) $this->popup_url)) {
             $this->addError('popup_url', 'Telegram promotion URLs require a Telegram Promotion campaign (+25% tier). Please create a new Telegram campaign.');
             $this->showConfirmModal = false;
             return;
         }
 
-        $needsAdminApproval = false;
-        $wasRejected = $this->adCampaign->approval_status === 'rejected';
+        // Prevent Tier-3 -> Tier-1 country swap arbitrage on paid campaigns
+        if (($this->adCampaign->payment_status ?? 'unpaid') === 'paid') {
+            $originalCountries = (array) ($existingRules['countries'] ?? []);
+            $originalAvgCpm = $this->computeAverageAdvertiserCpm($originalCountries);
+            $newAvgCpm = $this->computeAverageAdvertiserCpm((array) $this->selectedCountries);
 
-        // Re-submit for approval if URL changed OR if campaign was rejected
-        if ($this->popup_url !== $this->originalPopupUrl || $wasRejected) {
-            $needsAdminApproval = true;
+            if ($newAvgCpm > $originalAvgCpm + 0.01) {
+                $this->addError('selectedCountries', 'Selected countries have a higher CPM rate ($' . number_format($newAvgCpm, 2) . ') than your purchased tier ($' . number_format($originalAvgCpm, 2) . '). Keep countries within your paid tier or create a new campaign.');
+                $this->showConfirmModal = false;
+                return;
+            }
         }
+
+        $this->calculateCostAndTraffic();
+
+        $wasRejected = $this->adCampaign->approval_status === 'rejected';
+        $needsAdminApproval = ($this->popup_url !== $this->originalPopupUrl) || $wasRejected;
 
         $updatedTargetingRules = array_merge($existingRules, [
             'countries' => array_values($this->selectedCountries),
-            'age_ranges' => array_values($this->selectedAgeRanges),
+            'age_ranges' => array_values($this->selectedAgeRanges ?: ['18-24', '25-34', '35-44', '45-54', '55+']),
             'devices' => array_values($this->selectedDevices),
             'os' => array_values($this->selectedOs),
             'popup_url' => $this->popup_url,
             'is_popup_campaign' => true,
             'popup_title' => $this->name,
-            'popup_content' => 'This is a user pop-up ad.',
             'desired_clicks' => $lockedDesiredClicks,
         ]);
 
+        // If still unpaid, keep paid_amount updated to current cost
+        if (($this->adCampaign->payment_status ?? 'unpaid') !== 'paid') {
+            $updatedTargetingRules['paid_amount'] = $this->calculated_cost;
+        }
+
         $updateData = [
             'name' => $this->name,
-            'campaign_type' => $this->campaign_type,
             'is_active' => $needsAdminApproval ? false : $this->adCampaign->is_active,
             'targeting_rules' => $updatedTargetingRules,
             'daily_budget' => $this->daily_budget,
-            'run_until_budget_depleted' => $this->run_until_budget_depleted,
-            'bidding_strategy' => $this->bidding_strategy,
+            'budget' => ($this->adCampaign->payment_status === 'paid') ? $this->adCampaign->budget : $this->calculated_cost,
+            'run_until_budget_depleted' => (bool) $this->run_until_budget_depleted,
             'start_date' => $this->start_date,
             'end_date' => $this->run_until_budget_depleted ? null : $this->end_date,
             'daily_click_limit' => $this->daily_click_limit ?: null,
@@ -234,7 +260,6 @@ class EditAdCampaign extends Component
             'available_traffic' => $this->available_traffic,
         ];
 
-        // Reset approval status if campaign needs re-approval
         if ($needsAdminApproval) {
             $updateData['approval_status'] = 'pending';
             $updateData['rejection_reason'] = null;
@@ -242,13 +267,14 @@ class EditAdCampaign extends Component
         }
 
         $this->adCampaign->update($updateData);
+        cache()->forget('admin_nav_pending_user_ads');
 
         if ($wasRejected) {
             session()->flash('success', 'Your campaign has been re-submitted for approval.');
         } elseif ($needsAdminApproval) {
-            session()->flash('success', 'Your ad campaign has been updated. Awaiting admin approval due to URL change!');
+            session()->flash('success', 'Your ad campaign has been updated and queued for admin URL review.');
         } else {
-            session()->flash('success', 'Ad campaign successfully updated.');
+            session()->flash('success', 'Ad campaign updated.');
         }
 
         return redirect()->route('user.ads.index');
@@ -260,16 +286,16 @@ class EditAdCampaign extends Component
             'countries' => Country::whereNotNull('name')->orderBy('name')->get(),
             'ageRanges' => ['18-24', '25-34', '35-44', '45-54', '55+'],
             'deviceOptions' => [
-                'desktop' => '💻 Desktop',
-                'mobile' => '📱 Mobile',
-                'tablet' => '📟 Tablet',
+                'desktop' => 'Desktop',
+                'mobile' => 'Mobile',
+                'tablet' => 'Tablet',
             ],
             'osOptions' => [
-                'ios' => '🍎 iOS',
-                'android' => '🤖 Android',
-                'windows' => '🪟 Windows',
-                'macos' => '💻 macOS',
-                'linux' => '🐧 Linux',
+                'windows' => 'Windows',
+                'macos' => 'macOS',
+                'ios' => 'iOS',
+                'android' => 'Android',
+                'linux' => 'Linux',
                 'other' => 'Other',
             ],
         ]);

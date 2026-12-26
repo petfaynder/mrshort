@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\UserResource\RelationManagers;
 
+use App\Models\AdCampaign;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -41,6 +42,8 @@ class AdCampaignsRelationManager extends RelationManager
                     ->options([
                         'paid' => 'Ödendi',
                         'unpaid' => 'Ödenmedi',
+                        'failed' => 'Başarısız',
+                        'refunded' => 'İade Edildi',
                     ])
                     ->default('paid')
                     ->required(),
@@ -75,10 +78,26 @@ class AdCampaignsRelationManager extends RelationManager
                 Tables\Columns\TextColumn::make('payment_status')
                     ->label('Ödeme')
                     ->badge()
-                    ->color(fn (?string $state): string => $state === 'paid' ? 'success' : 'warning'),
+                    ->formatStateUsing(fn (?string $state): string => match ($state) {
+                        'paid' => 'Ödendi',
+                        'refunded' => 'İade Edildi',
+                        'failed' => 'Başarısız',
+                        default => 'Ödenmedi',
+                    })
+                    ->color(fn (?string $state): string => match ($state) {
+                        'paid' => 'success',
+                        'refunded' => 'info',
+                        'failed' => 'danger',
+                        default => 'warning',
+                    }),
                 Tables\Columns\TextColumn::make('approval_status')
                     ->label('Onay')
                     ->badge()
+                    ->formatStateUsing(fn (?string $state): string => match ($state) {
+                        'approved' => 'Onaylandı',
+                        'rejected' => 'Reddedildi',
+                        default => 'Bekliyor',
+                    })
                     ->color(fn (?string $state): string => match ($state) {
                         'approved' => 'success',
                         'rejected' => 'danger',
@@ -93,15 +112,29 @@ class AdCampaignsRelationManager extends RelationManager
                     ->boolean(),
             ])
             ->headerActions([
-                Tables\Actions\CreateAction::make(),
+                Tables\Actions\CreateAction::make()
+                    ->after(fn () => cache()->forget('admin_nav_pending_user_ads')),
             ])
             ->actions([
-                Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+                Tables\Actions\EditAction::make()
+                    ->mutateFormDataUsing(function (array $data, AdCampaign $record): array {
+                        $existingRules = is_array($record->targeting_rules)
+                            ? $record->targeting_rules
+                            : (json_decode((string) $record->getRawOriginal('targeting_rules'), true) ?: []);
+
+                        $incomingRules = is_array($data['targeting_rules'] ?? null) ? $data['targeting_rules'] : [];
+                        $data['targeting_rules'] = array_merge($existingRules, $incomingRules);
+
+                        return $data;
+                    })
+                    ->after(fn () => cache()->forget('admin_nav_pending_user_ads')),
+                Tables\Actions\DeleteAction::make()
+                    ->after(fn () => cache()->forget('admin_nav_pending_user_ads')),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
+                    Tables\Actions\DeleteBulkAction::make()
+                        ->after(fn () => cache()->forget('admin_nav_pending_user_ads')),
                 ]),
             ]);
     }

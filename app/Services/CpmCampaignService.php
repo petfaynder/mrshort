@@ -5,8 +5,10 @@ namespace App\Services;
 use App\Models\CpmCampaign;
 use App\Models\CpmRate;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 class CpmCampaignService
 {
@@ -25,10 +27,20 @@ class CpmCampaignService
         // Check for expired campaigns first and clear them
         $this->checkExpiredCampaigns();
 
+        $safeMultiplier = (float) $multiplier;
+        if ($safeMultiplier <= 0) {
+            throw new \Exception('Multiplier must be greater than zero.');
+        }
+
         // Check if there's already an active campaign
         $activeCampaign = CpmCampaign::active()->first();
         if ($activeCampaign) {
             throw new \Exception('There is already an active or scheduled campaign. Please stop it before starting a new one.');
+        }
+
+        // Guard future start dates since campaign rates are applied immediately
+        if ($startDate->gt(now()->addSeconds(5))) {
+            throw new \Exception('Start date cannot be in the future because campaign rates are applied immediately.');
         }
 
         // Validate dates
@@ -40,7 +52,7 @@ class CpmCampaignService
             throw new \Exception('End date must be in the future.');
         }
 
-        return DB::transaction(function () use ($name, $multiplier, $startDate, $endDate) {
+        $campaign = DB::transaction(function () use ($name, $safeMultiplier, $startDate, $endDate) {
             // Backup all current CPM rates
             $allRates = CpmRate::all()->map(function ($rate) {
                 return [
@@ -54,7 +66,7 @@ class CpmCampaignService
             // Create campaign record
             $campaign = CpmCampaign::create([
                 'name' => $name,
-                'multiplier' => $multiplier,
+                'multiplier' => $safeMultiplier,
                 'start_date' => $startDate,
                 'end_date' => $endDate,
                 'status' => 'active',
@@ -63,10 +75,10 @@ class CpmCampaignService
 
             // Apply multiplier to publisher rates only (advertiser rates stay the same)
             CpmRate::query()->update([
-                'publisher_rate' => DB::raw("publisher_rate * {$multiplier}"),
+                'publisher_rate' => DB::raw('publisher_rate * ' . $safeMultiplier),
             ]);
 
-            Log::info("CPM Campaign '{$name}' started with multiplier {$multiplier}x", [
+            Log::info("CPM Campaign '{$name}' started with multiplier {$safeMultiplier}x", [
                 'campaign_id' => $campaign->id,
                 'start_date' => $startDate,
                 'end_date' => $endDate,
@@ -75,6 +87,10 @@ class CpmCampaignService
 
             return $campaign;
         });
+
+        $this->clearCpmCaches();
+
+        return $campaign;
     }
 
     /**
@@ -86,7 +102,7 @@ class CpmCampaignService
      */
     public function stopCampaign(?int $campaignId = null): bool
     {
-        $campaign = $campaignId 
+        $campaign = $campaignId
             ? CpmCampaign::findOrFail($campaignId)
             : CpmCampaign::active()->first();
 
@@ -98,9 +114,9 @@ class CpmCampaignService
             throw new \Exception('Campaign is not active and cannot be stopped.');
         }
 
-        return DB::transaction(function () use ($campaign) {
+        $result = DB::transaction(function () use ($campaign) {
             // Restore original rates from backup
-            $this->restoreRatesFromBackup($campaign->original_rates_backup);
+            $this->restoreRatesFromBackup($campaign->original_rates_backup ?? []);
 
             // Mark campaign as cancelled
             $campaign->markAsCancelled();
@@ -111,6 +127,10 @@ class CpmCampaignService
 
             return true;
         });
+
+        $this->clearCpmCaches();
+
+        return $result;
     }
 
     /**
@@ -129,7 +149,7 @@ class CpmCampaignService
         foreach ($expiredCampaigns as $campaign) {
             DB::transaction(function () use ($campaign) {
                 // Restore original rates
-                $this->restoreRatesFromBackup($campaign->original_rates_backup);
+                $this->restoreRatesFromBackup($campaign->original_rates_backup ?? []);
 
                 // Mark as expired
                 $campaign->markAsExpired();
@@ -141,6 +161,10 @@ class CpmCampaignService
             });
 
             $count++;
+        }
+
+        if ($count > 0) {
+            $this->clearCpmCaches();
         }
 
         return $count;
@@ -176,5 +200,40 @@ class CpmCampaignService
         Log::debug('CPM rates restored from backup', [
             'rates_count' => count($backup),
         ]);
+    }
+
+    /**
+     * Clear cached payout & country CPM rates
+     */
+    protected function clearCpmCaches(): void
+    {
+        Cache::forget('public_payout_rates_v1');
+        Cache::forget('cpm_rates');
+        Cache::forget('cpm_rates_all');
+        Cache::forget('default_cpm_rates');
+
+        $countryIds = CpmRate::pluck('country_id')->filter()->unique();
+        foreach ($countryIds as $countryId) {
+            Cache::forget("cpm_rate_country_{$countryId}");
+            Cache::forget("cpm_rate_{$countryId}");
+        }
+
+        if (Schema::hasTable('countries')) {
+            $isoCol = Schema::hasColumn('countries', 'iso_code')
+                ? 'iso_code'
+                : (Schema::hasColumn('countries', 'code') ? 'code' : null);
+
+            if ($isoCol) {
+                $codes = DB::table('countries')->pluck($isoCol)->filter();
+                foreach ($codes as $code) {
+                    $upper = strtoupper((string) $code);
+                    $lower = strtolower((string) $code);
+                    Cache::forget("cpm_rate_{$upper}");
+                    Cache::forget("cpm_rate_{$lower}");
+                    Cache::forget("cpm_rate_iso_{$upper}");
+                    Cache::forget("country_cpm_{$upper}");
+                }
+            }
+        }
     }
 }

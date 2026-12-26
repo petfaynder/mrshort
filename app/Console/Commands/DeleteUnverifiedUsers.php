@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\User;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Schema;
 
 class DeleteUnverifiedUsers extends Command
 {
@@ -13,28 +14,45 @@ class DeleteUnverifiedUsers extends Command
     public function handle()
     {
         $months = (int) setting('delete_unverified_users_months', 0);
-        
+
         if ($months <= 0) {
             $this->info('Unverified user deletion is disabled (set to 0 months).');
             return 0;
         }
-        
+
         $cutoffDate = now()->subMonths($months);
-        
-        // Find unverified users created before cutoff date
+
         $query = User::whereNull('email_verified_at')
+            ->whereNull('google_id')
             ->where('created_at', '<', $cutoffDate)
-            ->where('is_admin', false); // Never delete admin accounts
-        
-        $count = $query->count();
-        
-        if ($count > 0) {
-            $query->delete();
-            $this->info("Deleted {$count} unverified users (not verified for {$months} months).");
+            ->where('is_admin', false)
+            ->where(function ($q) {
+                $q->whereNull('link_earnings')
+                    ->orWhere('link_earnings', '<=', 0);
+            });
+
+        if (Schema::hasColumn('users', 'referral_earnings')) {
+            $query->where(function ($q) {
+                $q->whereNull('referral_earnings')
+                    ->orWhere('referral_earnings', '<=', 0);
+            });
+        }
+
+        $deletedCount = 0;
+
+        $query->chunkById(200, function ($users) use (&$deletedCount) {
+            foreach ($users as $user) {
+                $user->delete();
+                $deletedCount++;
+            }
+        });
+
+        if ($deletedCount > 0) {
+            $this->info("Deleted {$deletedCount} unverified users (not verified for {$months} months).");
         } else {
             $this->info('No unverified users found to delete.');
         }
-        
+
         return 0;
     }
 }

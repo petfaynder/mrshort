@@ -17,14 +17,13 @@ class MilestoneModal extends Component
     #[On('milestone-achieved')]
     public function showMilestone($data)
     {
-        $this->milestoneName = $data['name'] ?? 'Tebrikler!';
-        $this->milestoneDescription = $data['description'] ?? 'Yeni bir başarı kazandınız!';
+        $this->milestoneName = $data['name'] ?? 'Congratulations!';
+        $this->milestoneDescription = $data['description'] ?? 'You have unlocked a new achievement!';
         $this->milestoneIcon = $data['icon'] ?? '🏆';
         $this->pointsEarned = $data['points'] ?? 0;
         $this->badgeEarned = $data['badge'] ?? null;
         $this->show = true;
 
-        // Dispatch confetti event to JS
         $this->dispatch('trigger-confetti');
     }
 
@@ -36,7 +35,8 @@ class MilestoneModal extends Component
 
     public function shareOnTwitter()
     {
-        $text = "🎉 {$this->milestoneName} başarısını kazandım! " . config('app.name');
+        $brand = setting('site_name', config('app.name', 'MRShort')) ?: 'MRShort';
+        $text = "🎉 I just unlocked the {$this->milestoneName} achievement on {$brand}!";
         $url = urlencode(config('app.url'));
         $this->dispatch('open-share-window', url: "https://twitter.com/intent/tweet?text=" . urlencode($text) . "&url={$url}");
     }

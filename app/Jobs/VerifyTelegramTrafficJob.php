@@ -5,15 +5,21 @@ namespace App\Jobs;
 use App\Models\User;
 use App\Services\TelegramBonusService;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 
-class VerifyTelegramTrafficJob implements ShouldQueue
+class VerifyTelegramTrafficJob implements ShouldQueue, ShouldBeUnique
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+
+    /**
+     * Lock duration in seconds for unique job deduplication.
+     */
+    public int $uniqueFor = 3600;
 
     /**
      * Create a new job instance.
@@ -21,6 +27,14 @@ class VerifyTelegramTrafficJob implements ShouldQueue
     public function __construct(
         public User $user
     ) {}
+
+    /**
+     * Unique ID per user so overlapping verifications cannot queue simultaneously.
+     */
+    public function uniqueId(): string
+    {
+        return 'verify_telegram_traffic_' . $this->user->id;
+    }
 
     /**
      * Execute the job.

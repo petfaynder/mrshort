@@ -1,9 +1,12 @@
+@php
+    $siteName = setting('site_name') ?: (config('app.name') && config('app.name') !== 'Laravel' ? config('app.name') : 'MRShort');
+@endphp
 <!DOCTYPE html>
 <html class="dark" lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <x-seo-head :title="$page->title . ' - ' . setting('site_name', config('app.name', 'MrShort'))" :description="Str::limit(strip_tags($page->content), 155)" />
+    <x-seo-head :title="$page->title . ' - ' . $siteName" :description="Str::limit(strip_tags($page->content), 155)" />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet"/>
     @vite(['resources/css/app.css', 'resources/js/app.js'])

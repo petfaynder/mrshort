@@ -3,19 +3,21 @@
 namespace App\Livewire\User;
 
 use Livewire\Component;
+use App\Models\GamificationSetting;
+use App\Models\User;
 use App\Models\UserInventory;
 use App\Models\GamificationReward;
 use Illuminate\Support\Facades\Auth;
-use Filament\Notifications\Notification;
+use Illuminate\Support\Facades\DB;
 
 class Inventory extends Component
 {
-    protected $layout = 'components.user-dashboard-layout'; // Layout'u belirt
+    protected $layout = 'components.user-dashboard-layout';
 
     public $inventoryItems;
     public $filterType = 'all'; // 'all', 'active', 'inactive', 'expired'
     public $pointsToConvert = null;
-    public $conversionRate = 0.01;
+    public $conversionRate = 0.0001;
 
     public $search = '';
     public $sortBy = 'name_asc';
@@ -49,17 +51,21 @@ class Inventory extends Component
 
     public function loadConversionRate()
     {
-        // GamificationSetting modelinden çevrim kurunu çek
-        $setting = \App\Models\GamificationSetting::where('setting_key', 'points_to_currency_rate')->first();
-        if ($setting) {
-            $this->conversionRate = (float) $setting->setting_value;
+        $value = GamificationSetting::where('setting_key', 'points_to_currency_rate')->value('setting_value');
+        if ($value !== null && $value !== '') {
+            $rate = (float) $value;
+            if ($rate > 0) {
+                $this->conversionRate = $rate;
+            }
         }
     }
 
     public function convertPoints()
     {
+        $this->loadConversionRate();
+
         $this->validate([
-            'pointsToConvert' => 'required|numeric|min:1|max:' . Auth::user()->gamification_points,
+            'pointsToConvert' => 'required|numeric|min:100|max:' . (int) Auth::user()->gamification_points,
         ]);
 
         $this->showConvertModal = true;
@@ -73,19 +79,23 @@ class Inventory extends Component
 
     public function confirmConversion()
     {
+        $this->loadConversionRate();
+
         $user = Auth::user();
         $points = (int) $this->pointsToConvert;
 
-        if ($points <= 0 || $user->gamification_points < $points) {
-            session()->flash('error', 'Invalid or insufficient points amount.');
+        if ($points < 100 || $user->gamification_points < $points) {
+            $msg = 'Invalid or insufficient points amount (minimum 100 points).';
+            session()->flash('error', $msg);
+            $this->dispatch('notify', message: $msg, type: 'error');
             $this->cancelConversion();
             return;
         }
 
         $convertedAmount = round($points * $this->conversionRate, 4);
 
-        $converted = \Illuminate\Support\Facades\DB::transaction(function () use ($user, $points, $convertedAmount) {
-            $locked = \App\Models\User::where('id', $user->id)->lockForUpdate()->first();
+        $converted = DB::transaction(function () use ($user, $points, $convertedAmount) {
+            $locked = User::where('id', $user->id)->lockForUpdate()->first();
             if (!$locked || $locked->gamification_points < $points) {
                 return false;
             }
@@ -95,12 +105,17 @@ class Inventory extends Component
         });
 
         if (!$converted) {
-            session()->flash('error', 'Insufficient points available.');
+            $msg = 'Insufficient points available.';
+            session()->flash('error', $msg);
+            $this->dispatch('notify', message: $msg, type: 'error');
             $this->cancelConversion();
             return;
         }
 
-        session()->flash('success', number_format($points) . ' points converted to $' . number_format($convertedAmount, 2) . ' balance!');
+        Auth::user()?->refresh();
+        $msg = number_format($points) . ' points converted to $' . number_format($convertedAmount, 2) . ' USD ($)!';
+        session()->flash('success', $msg);
+        $this->dispatch('notify', message: $msg, type: 'success');
 
         $this->cancelConversion();
         $this->dispatch('refresh-user-dashboard');
@@ -175,29 +190,39 @@ class Inventory extends Component
         $inventoryItem = Auth::user()->inventory()->with('reward')->find($itemId);
 
         if (!$inventoryItem) {
-            session()->flash('error', 'Item not found.');
+            $msg = 'Item not found.';
+            session()->flash('error', $msg);
+            $this->dispatch('notify', message: $msg, type: 'error');
             return;
         }
 
         if ($inventoryItem->is_active) {
-            session()->flash('error', 'This item is already active.');
+            $msg = 'This item is already active.';
+            session()->flash('error', $msg);
+            $this->dispatch('notify', message: $msg, type: 'error');
             return;
         }
 
         if ($inventoryItem->expires_at && $inventoryItem->expires_at <= now()) {
-            session()->flash('error', 'This item has expired.');
+            $msg = 'This item has expired.';
+            session()->flash('error', $msg);
+            $this->dispatch('notify', message: $msg, type: 'error');
             return;
         }
 
         $inventoryItem->is_active = true;
         if (isset($inventoryItem->reward->reward_config['duration_days'])) {
-            $inventoryItem->expires_at = now()->addDays($inventoryItem->reward->reward_config['duration_days']);
+            $inventoryItem->expires_at = now()->addDays((int) $inventoryItem->reward->reward_config['duration_days']);
         } elseif (isset($inventoryItem->reward->reward_config['duration_hours'])) {
-            $inventoryItem->expires_at = now()->addHours($inventoryItem->reward->reward_config['duration_hours']);
+            $inventoryItem->expires_at = now()->addHours((int) $inventoryItem->reward->reward_config['duration_hours']);
+        } elseif (in_array($inventoryItem->reward?->type, ['xp_booster', 'cpm_booster'], true)) {
+            $inventoryItem->expires_at = now()->addHours(24);
         }
         $inventoryItem->save();
 
-        session()->flash('success', '"' . ($inventoryItem->reward->name ?? 'Reward') . '" successfully activated!');
+        $msg = '"' . ($inventoryItem->reward->name ?? 'Reward') . '" successfully activated!';
+        session()->flash('success', $msg);
+        $this->dispatch('notify', message: $msg, type: 'success');
 
         $this->loadInventory();
         $this->closeModal();

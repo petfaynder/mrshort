@@ -38,7 +38,7 @@ class TrafficAndEarningsChartWidget extends ChartWidget
             $startDate = Carbon::today()->subDays($days - 1);
 
             $rows = LinkClick::query()
-                ->selectRaw('DATE(created_at) as day, COUNT(*) as total_clicks, SUM(CASE WHEN is_bot = 0 AND is_skipped = 0 THEN 1 ELSE 0 END) as valid_clicks, COALESCE(SUM(CASE WHEN is_skipped = 0 THEN (cpm_rate / 1000) + COALESCE(bonus_amount, 0) ELSE 0 END), 0) as earnings')
+                ->selectRaw('DATE(created_at) as day, COUNT(*) as total_clicks, SUM(CASE WHEN is_bot = false AND is_skipped = false THEN 1 ELSE 0 END) as valid_clicks, COALESCE(SUM(CASE WHEN is_skipped = false THEN (cpm_rate / 1000) + COALESCE(bonus_amount, 0) ELSE 0 END), 0) as earnings')
                 ->where('created_at', '>=', $startDate)
                 ->groupBy('day')
                 ->orderBy('day')

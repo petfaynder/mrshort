@@ -94,29 +94,113 @@ class CheckDeadLinksJob implements ShouldQueue
     // Private helpers
     // ─────────────────────────────────────────────────────────────────────────
 
+    private function isPublicIp(string $ip): bool
+    {
+        return filter_var(
+            $ip,
+            FILTER_VALIDATE_IP,
+            FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE
+        ) !== false;
+    }
+
+    private function validateSafePublicUrl(string $url): ?string
+    {
+        $parsed = parse_url(trim($url));
+        if (!$parsed || empty($parsed['scheme']) || empty($parsed['host'])) {
+            return 'Invalid URL';
+        }
+
+        $scheme = strtolower((string) $parsed['scheme']);
+        if (!in_array($scheme, ['http', 'https'], true)) {
+            return 'Blocked Scheme';
+        }
+
+        $host = trim((string) $parsed['host'], '[]');
+        if ($host === '' || strtolower($host) === 'localhost') {
+            return 'Blocked Host';
+        }
+
+        // Direct IP check
+        if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
+            return $this->isPublicIp($host) ? null : 'Blocked IP';
+        }
+
+        // Resolve DNS (IPv4 + IPv6) and verify every resolved IP is public
+        $resolvedIps = [];
+        $ipv4List = @gethostbynamel($host);
+        if (is_array($ipv4List)) {
+            $resolvedIps = array_merge($resolvedIps, $ipv4List);
+        } else {
+            $singleIp = @gethostbyname($host);
+            if ($singleIp && $singleIp !== $host && filter_var($singleIp, FILTER_VALIDATE_IP) !== false) {
+                $resolvedIps[] = $singleIp;
+            }
+        }
+
+        if (function_exists('dns_get_record')) {
+            $aaaa = @dns_get_record($host, DNS_AAAA);
+            if (is_array($aaaa)) {
+                foreach ($aaaa as $record) {
+                    if (!empty($record['ipv6'])) {
+                        $resolvedIps[] = $record['ipv6'];
+                    }
+                }
+            }
+        }
+
+        if (empty($resolvedIps)) {
+            return 'DNS Error';
+        }
+
+        foreach (array_unique($resolvedIps) as $ip) {
+            if (!$this->isPublicIp($ip)) {
+                return 'Blocked IP';
+            }
+        }
+
+        return null;
+    }
+
     private function checkUrl(string $url): array
     {
+        $ssrfError = $this->validateSafePublicUrl($url);
+        if ($ssrfError !== null) {
+            return ['status' => 'dead', 'code' => $ssrfError];
+        }
+
         try {
-            $request = Http::timeout(10)->withHeaders([
-                'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
-            ]);
+            $baseRequest = Http::timeout(10)
+                ->withoutRedirecting()
+                ->withOptions(['stream' => true])
+                ->withHeaders([
+                    'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                ]);
 
-            // Only disable SSL verification in non-production environments
             if (!app()->isProduction()) {
-                $request = $request->withoutVerifying();
+                $baseRequest = $baseRequest->withoutVerifying();
             }
 
-            $response = $request->get($url);
+            // Try lightweight HEAD request first
+            $response = (clone $baseRequest)->head($url);
+            $status = $response->status();
+            $response->toPsrResponse()->getBody()->close();
 
-            if ($response->successful() || $response->redirect()) {
-                return ['status' => 'alive', 'code' => $response->status()];
-            } elseif ($response->clientError()) {
-                return ['status' => 'dead', 'code' => $response->status()];
-            } elseif ($response->serverError()) {
-                return ['status' => 'dead', 'code' => $response->status()];
+            // Fallback to ranged GET (first 1KB streamed) if server rejects HEAD
+            if (in_array($status, [403, 405, 501], true)) {
+                $response = (clone $baseRequest)
+                    ->withHeaders(['Range' => 'bytes=0-1023'])
+                    ->get($url);
+                $status = $response->status();
+                $response->toPsrResponse()->getBody()->close();
             }
 
-            return ['status' => 'warning', 'code' => $response->status()];
+            if (($status >= 200 && $status < 400) || $status === 206) {
+                return ['status' => 'alive', 'code' => $status];
+            } elseif ($status >= 400 && $status < 600) {
+                return ['status' => 'dead', 'code' => $status];
+            }
+
+            return ['status' => 'warning', 'code' => $status];
         } catch (\Exception $e) {
             $message = $e->getMessage();
             $error = match (true) {

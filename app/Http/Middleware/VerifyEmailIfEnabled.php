@@ -3,9 +3,9 @@
 namespace App\Http\Middleware;
 
 use Closure;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Illuminate\Contracts\Auth\MustVerifyEmail;
 
 class VerifyEmailIfEnabled
 {
@@ -16,18 +16,25 @@ class VerifyEmailIfEnabled
      */
     public function handle(Request $request, Closure $next): Response
     {
-        // Check if email verification is enabled in settings
-        if (!setting('email_account_activation', true)) {
+        if (
+            ($request->hasSession() && $request->session()->has('impersonating_from_admin_id'))
+            || session()->has('impersonating_from_admin_id')
+        ) {
             return $next($request);
         }
-        
-        // If email verification is enabled, check if user has verified email
-        if ($request->user() &&
-            $request->user() instanceof MustVerifyEmail &&
-            !$request->user()->hasVerifiedEmail()) {
+
+        if (!filter_var(setting('email_account_activation', true), FILTER_VALIDATE_BOOLEAN)) {
+            return $next($request);
+        }
+
+        if (
+            $request->user()
+            && $request->user() instanceof MustVerifyEmail
+            && !$request->user()->hasVerifiedEmail()
+        ) {
             return $request->expectsJson()
-                    ? abort(403, 'Your email address is not verified.')
-                    : redirect()->route('verification.notice');
+                ? abort(403, 'Your email address is not verified.')
+                : redirect()->route('verification.notice');
         }
 
         return $next($request);

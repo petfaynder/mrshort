@@ -1,35 +1,91 @@
-<div class="py-8">
-    <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+@php
+    $siteName = setting('site_name') ?: (config('app.name') && config('app.name') !== 'Laravel' ? config('app.name') : 'MRShort');
+    $roadmapColumns = [
+        [
+            'title' => 'Planned',
+            'dot' => 'bg-blue-500',
+            'badge' => 'bg-blue-500/15 text-blue-500 dark:text-blue-400',
+            'emptyIcon' => 'event_note',
+            'emptyText' => 'No planned items queued right now. Vote on ideas to move them onto our roadmap!',
+            'items' => $plannedPosts ?? collect(),
+        ],
+        [
+            'title' => 'In Progress',
+            'dot' => 'bg-amber-500',
+            'badge' => 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
+            'emptyIcon' => 'construction',
+            'emptyText' => 'No active sprint items published at the moment. Check back soon!',
+            'items' => $inProgressPosts ?? collect(),
+        ],
+        [
+            'title' => 'Shipped',
+            'dot' => 'bg-emerald-500',
+            'badge' => 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+            'emptyIcon' => 'verified',
+            'emptyText' => 'Recently completed community features will appear here once shipped.',
+            'items' => $completedPosts ?? collect(),
+        ],
+    ];
+@endphp
+<div class="py-10">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <!-- Header -->
         <div class="text-center mb-12">
-            <h1 class="text-3xl font-bold text-heading-light dark:text-heading-dark mb-3">
+            <h1 class="text-3xl sm:text-4xl font-bold text-heading-light dark:text-heading-dark mb-3">
                 🗺️ Product Roadmap
             </h1>
             <p class="text-lg text-text-light dark:text-text-dark max-w-2xl mx-auto">
-                Where we're heading next
+                Track what our engineering team is planning, building, and shipping for {{ $siteName }} publishers.
             </p>
             <a href="{{ route('feedback.index') }}" class="inline-flex items-center gap-2 mt-4 text-primary hover:underline text-sm font-medium">
                 <span class="material-symbols-outlined text-lg">arrow_back</span>
-                Back to Feedback
+                Back to Feedback Board
             </a>
         </div>
 
+        {{-- Live Roadmap 3-Column Board (Always Rendered) --}}
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
+            @foreach($roadmapColumns as $col)
+                <div class="bg-card-light dark:bg-card-dark rounded-2xl border border-border-light dark:border-border-dark p-5 flex flex-col">
+                    <h2 class="font-bold text-heading-light dark:text-heading-dark mb-4 pb-3 border-b border-border-light dark:border-border-dark flex items-center justify-between">
+                        <span class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full {{ $col['dot'] }}"></span>
+                            <span>{{ $col['title'] }}</span>
+                        </span>
+                        <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full {{ $col['badge'] }}">{{ $col['items']->count() }}</span>
+                    </h2>
+                    <div class="space-y-3 flex-1">
+                        @forelse($col['items'] as $item)
+                            <a href="{{ route('feedback.show', $item->slug) }}" class="block p-3.5 rounded-xl bg-background-light dark:bg-background-dark border border-border-light dark:border-border-dark hover:border-primary transition-colors">
+                                <p class="text-sm font-semibold text-heading-light dark:text-heading-dark">{{ $item->title }}</p>
+                                <div class="flex items-center justify-between mt-2 text-xs text-text-light dark:text-text-dark">
+                                    <span>▲ {{ $item->vote_count }} {{ \Illuminate\Support\Str::plural('vote', $item->vote_count) }}</span>
+                                    <span>💬 {{ $item->comment_count ?? 0 }}</span>
+                                </div>
+                            </a>
+                        @empty
+                            <div class="rounded-xl border border-dashed border-border-light dark:border-border-dark p-6 text-center h-full flex flex-col items-center justify-center">
+                                <span class="material-symbols-outlined text-3xl text-text-light dark:text-text-dark opacity-40 mb-2">{{ $col['emptyIcon'] }}</span>
+                                <p class="text-xs text-text-light dark:text-text-dark leading-relaxed">{{ $col['emptyText'] }}</p>
+                            </div>
+                        @endforelse
+                    </div>
+                </div>
+            @endforeach
+        </div>
+
         <!-- Community-Driven Message -->
-        <div class="bg-card-light dark:bg-card-dark rounded-2xl border border-border-light dark:border-border-dark p-8 md:p-12 text-center shadow-xl">
-            <div class="w-20 h-20 mx-auto mb-6 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl flex items-center justify-center shadow-lg">
-                <span class="material-symbols-outlined text-white text-4xl">groups</span>
+        <div class="bg-card-light dark:bg-card-dark rounded-2xl border border-border-light dark:border-border-dark p-8 md:p-10 text-center shadow-lg">
+            <div class="w-16 h-16 mx-auto mb-5 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl flex items-center justify-center shadow-md">
+                <span class="material-symbols-outlined text-white text-3xl">groups</span>
             </div>
-            
-            <h2 class="text-2xl font-bold text-heading-light dark:text-heading-dark mb-4">
+
+            <h2 class="text-2xl font-bold text-heading-light dark:text-heading-dark mb-3">
                 Our Roadmap is Shaped by You
             </h2>
-            
-            <p class="text-lg text-text-light dark:text-text-dark max-w-xl mx-auto mb-6 leading-relaxed">
-                We believe in building what matters most to our community. Our product roadmap is directly influenced by your feedback, feature requests, and votes.
-            </p>
 
-            <p class="text-text-light dark:text-text-dark max-w-xl mx-auto mb-8 opacity-80">
-                The most requested features rise to the top of our priorities. Your voice truly matters in shaping the future of MRShort.
+            <p class="text-base text-text-light dark:text-text-dark max-w-xl mx-auto mb-6 leading-relaxed">
+                The most upvoted publisher requests move directly into our active development sprints.
             </p>
 
             <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
@@ -41,67 +97,6 @@
                     <span class="material-symbols-outlined">trending_up</span>
                     View Top Requests
                 </a>
-            </div>
-        </div>
-
-        {{-- Live Roadmap Columns --}}
-        @if(($plannedPosts ?? collect())->isNotEmpty() || ($inProgressPosts ?? collect())->isNotEmpty() || ($completedPosts ?? collect())->isNotEmpty())
-        <div class="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6">
-            @foreach([
-                ['title' => 'Planned', 'color' => 'blue', 'items' => $plannedPosts ?? collect()],
-                ['title' => 'In Progress', 'color' => 'amber', 'items' => $inProgressPosts ?? collect()],
-                ['title' => 'Shipped', 'color' => 'emerald', 'items' => $completedPosts ?? collect()],
-            ] as $col)
-                <div class="bg-card-light dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark p-5">
-                    <h3 class="font-bold text-heading-light dark:text-heading-dark mb-4 flex items-center justify-between">
-                        <span>{{ $col['title'] }}</span>
-                        <span class="text-xs px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800">{{ $col['items']->count() }}</span>
-                    </h3>
-                    <div class="space-y-3">
-                        @forelse($col['items'] as $item)
-                            <a href="{{ route('feedback.show', $item->slug) }}" class="block p-3 rounded-lg bg-background-light dark:bg-background-dark border border-border-light dark:border-border-dark hover:border-primary transition-colors">
-                                <p class="text-sm font-semibold text-heading-light dark:text-heading-dark">{{ $item->title }}</p>
-                                <p class="text-xs text-text-light dark:text-text-dark mt-1">{{ $item->vote_count }} votes</p>
-                            </a>
-                        @empty
-                            <p class="text-xs text-text-light dark:text-text-dark">No items in this stage right now.</p>
-                        @endforelse
-                    </div>
-                </div>
-            @endforeach
-        </div>
-        @endif
-
-        <!-- How It Works -->
-        <div class="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div class="bg-card-light dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark p-6 text-center">
-                <div class="w-12 h-12 mx-auto mb-4 bg-blue-100 dark:bg-blue-900/30 rounded-xl flex items-center justify-center">
-                    <span class="material-symbols-outlined text-primary text-2xl">edit_note</span>
-                </div>
-                <h3 class="font-semibold text-heading-light dark:text-heading-dark mb-2">1. Share Your Idea</h3>
-                <p class="text-sm text-text-light dark:text-text-dark opacity-80">
-                    Submit a feature request describing what you'd like to see in MRShort.
-                </p>
-            </div>
-            
-            <div class="bg-card-light dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark p-6 text-center">
-                <div class="w-12 h-12 mx-auto mb-4 bg-yellow-100 dark:bg-yellow-900/30 rounded-xl flex items-center justify-center">
-                    <span class="material-symbols-outlined text-yellow-600 dark:text-yellow-400 text-2xl">thumb_up</span>
-                </div>
-                <h3 class="font-semibold text-heading-light dark:text-heading-dark mb-2">2. Community Votes</h3>
-                <p class="text-sm text-text-light dark:text-text-dark opacity-80">
-                    Other users vote on ideas they want. The most wanted features rise to the top.
-                </p>
-            </div>
-            
-            <div class="bg-card-light dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark p-6 text-center">
-                <div class="w-12 h-12 mx-auto mb-4 bg-green-100 dark:bg-green-900/30 rounded-xl flex items-center justify-center">
-                    <span class="material-symbols-outlined text-green-600 dark:text-green-400 text-2xl">rocket_launch</span>
-                </div>
-                <h3 class="font-semibold text-heading-light dark:text-heading-dark mb-2">3. We Build It</h3>
-                <p class="text-sm text-text-light dark:text-text-dark opacity-80">
-                    We prioritize and develop top-voted features, keeping you updated on progress.
-                </p>
             </div>
         </div>
     </div>

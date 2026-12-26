@@ -47,11 +47,11 @@ class MysteryBox extends Model
     public function getTierLabelAttribute(): string
     {
         return match ($this->tier) {
-            'bronze' => 'Bronz',
-            'silver' => 'Gümüş',
-            'gold' => 'Altın',
-            'diamond' => 'Elmas',
-            default => ucfirst($this->tier),
+            'bronze' => 'Bronze',
+            'silver' => 'Silver',
+            'gold' => 'Gold',
+            'diamond' => 'Diamond',
+            default => ucfirst((string) $this->tier),
         };
     }
 
@@ -60,26 +60,40 @@ class MysteryBox extends Model
      */
     public function openBox(): array
     {
-        $contents = $this->contents;
-        $totalProbability = array_sum(array_column($contents, 'probability'));
+        $contents = is_array($this->contents) ? array_values($this->contents) : [];
+        if (empty($contents)) {
+            return ['type' => 'points', 'value' => 100];
+        }
+
+        $totalProbability = (int) array_sum(array_map(fn ($item) => max(0, (int) ($item['probability'] ?? 0)), $contents));
+        if ($totalProbability <= 0) {
+            $fallback = $contents[0];
+            if (($fallback['type'] ?? '') === 'points' && isset($fallback['min'], $fallback['max'])) {
+                $fallback['value'] = mt_rand((int) $fallback['min'], max((int) $fallback['min'], (int) $fallback['max']));
+            }
+            return $fallback;
+        }
+
         $random = mt_rand(1, $totalProbability);
-        
+
         $cumulative = 0;
         foreach ($contents as $content) {
-            $cumulative += $content['probability'];
+            $prob = max(0, (int) ($content['probability'] ?? 0));
+            if ($prob <= 0) {
+                continue;
+            }
+            $cumulative += $prob;
             if ($random <= $cumulative) {
-                // Determine reward
                 $reward = $content;
-                
-                if ($content['type'] === 'points' && isset($content['min']) && isset($content['max'])) {
-                    $reward['value'] = mt_rand($content['min'], $content['max']);
+
+                if (($content['type'] ?? '') === 'points' && isset($content['min'], $content['max'])) {
+                    $reward['value'] = mt_rand((int) $content['min'], max((int) $content['min'], (int) $content['max']));
                 }
-                
+
                 return $reward;
             }
         }
-        
-        // Fallback to first item
+
         return $contents[0] ?? ['type' => 'points', 'value' => 100];
     }
 

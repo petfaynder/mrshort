@@ -11,10 +11,13 @@ use App\Events\ProfileUpdatedEvent;
 use App\Events\ReferralRegisteredEvent;
 use App\Events\SupportTicketCreatedEvent;
 use App\Models\GamificationGoal;
+use App\Models\LevelConfiguration;
 use App\Models\UserAchievement;
+use App\Models\UserLevel;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 class UpdateGamificationProgress implements ShouldQueue
 {
@@ -33,17 +36,14 @@ class UpdateGamificationProgress implements ShouldQueue
      */
     public function handle(object $event): void
     {
-        $user = $event->user;
+        $user = $event->user ?? ($event->referrer ?? null);
 
         if (!$user) {
             Log::warning('UpdateGamificationProgress: User not found in event.', ['event' => get_class($event)]);
             return;
         }
 
-        // Kullanıcının mevcut başarımlarını çek
-        $userAchievements = $user->achievements->keyBy('goal_id');
-
-        // Tüm aktif gamification hedeflerini çek
+        $userAchievements = $user->achievements()->get()->keyBy('goal_id');
         $activeGoals = GamificationGoal::where('is_active', true)->get();
 
         foreach ($activeGoals as $goal) {
@@ -52,7 +52,7 @@ class UpdateGamificationProgress implements ShouldQueue
             $isCompleted = $currentAchievement ? ($currentAchievement->completed_at !== null) : false;
 
             if ($isCompleted) {
-                continue; // Zaten tamamlanmış hedefleri tekrar kontrol etme
+                continue;
             }
 
             $newValue = $currentValue;
@@ -74,25 +74,20 @@ class UpdateGamificationProgress implements ShouldQueue
                     }
                     break;
                 case 'referrals':
-                    if ($event instanceof ReferralRegisteredEvent && $event->referrer->id === $user->id) {
+                    if ($event instanceof ReferralRegisteredEvent && isset($event->referrer) && $event->referrer->id === $user->id) {
                         $newValue++;
                     }
                     break;
                 case 'earn_money':
                     if ($event instanceof EarningAchievedEvent && $event->user->id === $user->id) {
-                        $newValue += $event->amount; // Kazanılan miktarı ekle
+                        $newValue += $event->amount;
                     }
                     break;
                 case 'profile_completion':
                     if ($event instanceof ProfileUpdatedEvent && $event->user->id === $user->id) {
-                        // Profil tamamlama mantığı: Kullanıcının profilinin ne kadarının tamamlandığını kontrol et
-                        // Basit bir örnek: name, email, payment_settings gibi alanların dolu olması
-                        $profileCompleted = true; // Varsayılan olarak tamamlandı
-                        if (empty($user->name) || empty($user->email) /* || !isset($user->payment_settings) */) {
-                            $profileCompleted = false;
-                        }
+                        $profileCompleted = !empty($user->name) && !empty($user->email);
                         if ($profileCompleted) {
-                            $newValue = $goal->target_value; // Hedefi tamamla
+                            $newValue = $goal->target_value;
                         }
                     }
                     break;
@@ -106,21 +101,20 @@ class UpdateGamificationProgress implements ShouldQueue
                         $newValue++;
                     }
                     break;
-                // Diğer hedef türleri buraya eklenebilir
             }
 
-            // İlerleme güncellendi mi?
             if ($newValue !== $currentValue) {
                 if ($currentAchievement) {
                     $currentAchievement->current_value = $newValue;
                     if ($newValue >= $goal->target_value) {
                         $currentAchievement->completed_at = now();
+                        $currentAchievement->save();
                         $this->awardReward($user, $goal);
+                    } else {
+                        $currentAchievement->save();
                     }
-                    $currentAchievement->save();
                 } else {
-                    // Yeni başarım kaydı oluştur
-                    $newAchievement = UserAchievement::create([
+                    UserAchievement::create([
                         'user_id' => $user->id,
                         'goal_id' => $goal->id,
                         'current_value' => $newValue,
@@ -134,41 +128,53 @@ class UpdateGamificationProgress implements ShouldQueue
         }
     }
 
-    private function awardReward($user, $goal)
+    private function awardReward($user, $goal): void
     {
         if ($goal->reward) {
-            // Ödülü kullanıcının envanterine ekle
-            $user->inventory()->create([
-                'reward_id' => $goal->reward->id,
-                'is_active' => false, // Başlangıçta pasif olabilir, kullanıcı etkinleştirmeli
-                'expires_at' => null,
-            ]);
+            $user->inventory()->firstOrCreate(
+                ['reward_id' => $goal->reward->id],
+                ['is_active' => $goal->reward->type === 'badge', 'expires_at' => null]
+            );
         }
 
-        // Puan ve Coin ekle
-        $user->gamification_points += $goal->points;
-        $user->virtual_currency += $goal->coins;
-        $user->save();
+        if ((int) ($goal->points ?? 0) > 0) {
+            $user->increment('gamification_points', (int) $goal->points);
+        }
 
-        // Seviye kontrolü yap
+        if ((int) ($goal->coins ?? 0) > 0) {
+            if (Schema::hasColumn('users', 'virtual_currency')) {
+                $user->increment('virtual_currency', (int) $goal->coins);
+            } else {
+                $user->increment('gamification_points', (int) $goal->coins);
+            }
+        }
+
+        $user->refresh();
         $this->checkLevelUp($user);
 
         Log::info('User ' . $user->id . ' completed goal: ' . $goal->title . ' and received rewards.');
     }
 
-    private function checkLevelUp($user)
+    private function checkLevelUp($user): void
     {
-        $currentLevel = $user->userLevel ? $user->userLevel->level : 0;
-        $nextLevelConfig = LevelConfiguration::where('level', $currentLevel + 1)->first();
+        $userLevel = UserLevel::firstOrCreate(
+            ['user_id' => $user->id],
+            ['level' => 1, 'experience_points' => 0]
+        );
+        $user->setRelation('userLevel', $userLevel);
 
-        if ($nextLevelConfig && $user->gamification_points >= $nextLevelConfig->required_experience) {
-            if ($user->userLevel) {
-                $user->userLevel->update(['level' => $nextLevelConfig->level, 'experience_points' => $user->gamification_points]);
-            } else {
-                $user->userLevel()->create(['level' => $nextLevelConfig->level, 'experience_points' => $user->gamification_points]);
+        while (true) {
+            $nextLevelConfig = LevelConfiguration::where('level', $userLevel->level + 1)->first();
+
+            if (!$nextLevelConfig || $userLevel->experience_points < $nextLevelConfig->required_experience) {
+                break;
             }
+
+            $userLevel->update(['level' => $nextLevelConfig->level]);
+            $userLevel->refresh();
+            $user->setRelation('userLevel', $userLevel);
+
             Log::info('User ' . $user->id . ' leveled up to level ' . $nextLevelConfig->level);
-            $this->checkLevelUp($user); // Bir sonraki seviyeyi kontrol et
         }
     }
 }

@@ -2,11 +2,10 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Http\Middleware\AuthenticateAdminSession;
 use App\Filament\Resources\DashboardResource\Pages\Dashboard;
-use App\Filament\Resources\ReportsResource;
 use Filament\Enums\ThemeMode;
 use Filament\Http\Middleware\Authenticate;
-use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Navigation\NavigationGroup;
@@ -30,8 +29,8 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login(Login::class)
-            ->brandName('MrShort Ops')
-            ->favicon(asset('favicon.ico'))
+            ->brandName(fn () => setting('site_name', 'MRShort') . ' Yönetim')
+            ->favicon(asset('favicon.svg'))
             ->darkMode(true)
             ->defaultThemeMode(ThemeMode::Dark)
             ->sidebarCollapsibleOnDesktop()
@@ -85,7 +84,7 @@ class AdminPanelProvider extends PanelProvider
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,
                 StartSession::class,
-                AuthenticateSession::class,
+                AuthenticateAdminSession::class,
                 ShareErrorsFromSession::class,
                 VerifyCsrfToken::class,
                 SubstituteBindings::class,

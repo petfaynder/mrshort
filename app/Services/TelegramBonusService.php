@@ -15,13 +15,14 @@ class TelegramBonusService
         't.me',
         'telegram.me',
         'web.telegram.org',
+        'telegram app',
         'tg://',
     ];
 
     /**
-     * Required match rate for verification (70%)
+     * Required match rate for verification (60% — accounts for mobile webviews stripping Referer)
      */
-    protected float $requiredMatchRate = 70.0;
+    protected float $requiredMatchRate = 60.0;
 
     /**
      * Number of clicks before verification
@@ -49,22 +50,19 @@ class TelegramBonusService
     }
 
     /**
-     * Calculate the Telegram referrer match rate for a user's last N clicks
+     * Calculate the Telegram referrer match rate for a user's last N clicks (uses indexed user_id)
      */
     public function calculateMatchRate(User $user, int $clickCount = 500): float
     {
-        // Get link IDs for this user
-        $linkIds = $user->links()->pluck('id');
-        
-        if ($linkIds->isEmpty()) {
-            return 0.0;
-        }
-
-        // Get last N clicks for user's links
-        $clicks = LinkClick::whereIn('link_id', $linkIds)
-            ->orderBy('created_at', 'desc')
+        $clicks = LinkClick::where(function ($q) use ($user) {
+                $q->where('user_id', $user->id)
+                    ->orWhereHas('link', fn ($lq) => $lq->where('user_id', $user->id));
+            })
+            ->where('is_skipped', false)
+            ->where('is_bot', false)
+            ->orderByDesc('created_at')
             ->limit($clickCount)
-            ->get();
+            ->get(['referrer']);
 
         if ($clicks->isEmpty()) {
             return 0.0;

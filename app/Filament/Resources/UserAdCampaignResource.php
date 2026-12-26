@@ -37,6 +37,11 @@ class UserAdCampaignResource extends Resource
             ->with(['user']);
     }
 
+    public static function bustCaches(): void
+    {
+        cache()->forget('admin_nav_pending_user_ads');
+    }
+
     public static function getNavigationBadge(): ?string
     {
         $count = cache()->remember('admin_nav_pending_user_ads', 60, function () {
@@ -270,6 +275,8 @@ class UserAdCampaignResource extends Resource
                     ->label('Yayın Durumu'),
             ])
             ->actions([
+                Tables\Actions\ViewAction::make()
+                    ->label('Detay'),
                 Action::make('approve')
                     ->label('Onayla & Yayına Al')
                     ->icon('heroicon-o-check-circle')
@@ -315,24 +322,13 @@ class UserAdCampaignResource extends Resource
                         Forms\Components\Toggle::make('refund_balance')
                             ->label('Kullanılmayan bakiyeyi kullanıcı hesabına iade et')
                             ->default(true)
-                            ->visible(fn (AdCampaign $record) => $record->payment_status === 'paid' && $record->payment_provider === 'balance'),
+                            ->visible(fn (AdCampaign $record) => $record->payment_status === 'paid'),
                     ])
                     ->action(function (AdCampaign $record, array $data) {
                         $refundedAmount = 0.0;
-                        if (
-                            !empty($data['refund_balance'])
-                            && $record->payment_status === 'paid'
-                            && $record->payment_provider === 'balance'
-                            && $record->user
-                        ) {
-                            $paidTotal = (float) (data_get($record->targeting_rules, 'paid_amount') ?? $record->budget ?? 0);
-                            $goal = $record->desired_clicks;
-                            $deliveredRatio = ($goal > 0) ? min(1.0, ((int) $record->total_clicks) / $goal) : 0.0;
-                            $refundedAmount = round(max(0.0, $paidTotal * (1.0 - $deliveredRatio)), 4);
-
-                            if ($refundedAmount > 0) {
-                                $record->user->refundEarnings($refundedAmount);
-                            }
+                        if (!empty($data['refund_balance']) && $record->payment_status === 'paid') {
+                            $refundedAmount = (float) $record->refundUnusedBalance($data['rejection_reason'] ?? 'rejected_by_admin');
+                            $record->refresh();
                         }
 
                         $record->update([
@@ -342,7 +338,7 @@ class UserAdCampaignResource extends Resource
                             'payment_status' => $refundedAmount > 0 ? 'refunded' : $record->payment_status,
                         ]);
 
-                        cache()->forget('admin_nav_pending_user_ads');
+                        self::bustCaches();
 
                         if ($record->user) {
                             $body = "\"{$record->name}\" kampanyanız reddedildi: {$data['rejection_reason']}";
@@ -368,16 +364,21 @@ class UserAdCampaignResource extends Resource
                     ->visible(fn (AdCampaign $record) => $record->approval_status === 'approved' && $record->payment_status === 'paid')
                     ->action(function (AdCampaign $record) {
                         $record->update(['is_active' => !$record->is_active]);
+                        self::bustCaches();
                         Notification::make()
                             ->title($record->is_active ? 'Kampanya aktifleştirildi' : 'Kampanya duraklatıldı')
                             ->success()
                             ->send();
                     }),
                 Tables\Actions\EditAction::make()->label('Düzenle'),
+                Tables\Actions\DeleteAction::make()
+                    ->label('Sil')
+                    ->after(fn () => self::bustCaches()),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
+                    Tables\Actions\DeleteBulkAction::make()
+                        ->after(fn () => self::bustCaches()),
                 ]),
             ]);
     }

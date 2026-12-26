@@ -41,28 +41,35 @@ class DailySpinPrize extends Model
     }
 
     /**
-     * Spin the wheel and get a random prize based on probabilities
+     * Spin the wheel and get a random prize based on positive probabilities
      */
     public static function spin()
     {
-        $prizes = static::getActivePrizes();
-        
+        $prizes = static::where('is_active', true)
+            ->where('probability', '>', 0)
+            ->orderBy('sort_order')
+            ->get();
+
         if ($prizes->isEmpty()) {
             return null;
         }
 
-        $totalProbability = $prizes->sum('probability');
-        $random = mt_rand(0, $totalProbability * 100) / 100;
-        
-        $cumulative = 0;
+        $totalProbability = (float) $prizes->sum('probability');
+        if ($totalProbability <= 0) {
+            return null;
+        }
+
+        $maxRoll = max(1, (int) round($totalProbability * 100));
+        $random = mt_rand(1, $maxRoll) / 100;
+
+        $cumulative = 0.0;
         foreach ($prizes as $prize) {
-            $cumulative += $prize->probability;
+            $cumulative += (float) $prize->probability;
             if ($random <= $cumulative) {
                 return $prize;
             }
         }
-        
-        // Fallback to last prize
+
         return $prizes->last();
     }
 }

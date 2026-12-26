@@ -3,8 +3,12 @@ set -e
 
 cd /var/www/html
 
-# Ensure writable runtime directories
-mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
+# Ensure writable runtime directories and restore bundled GeoIP databases into mounted storage volume
+mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs storage/app/private/geoip storage/app/geoip bootstrap/cache
+if [ -d /usr/local/share/geoip ]; then
+    cp -n /usr/local/share/geoip/*.mmdb storage/app/private/geoip/ 2>/dev/null || true
+    cp -n /usr/local/share/geoip/*.mmdb storage/app/geoip/ 2>/dev/null || true
+fi
 chown -R www-data:www-data storage bootstrap/cache
 chmod -R 775 storage bootstrap/cache
 
@@ -26,9 +30,10 @@ done
 # Ensure baseline system defaults exist (idempotent; never overwrites existing settings)
 php artisan app:ensure-defaults || true
 
-# Refresh caches (skip route:cache due to closure routes in web.php)
+# Refresh production caches (config, routes, views)
 php artisan optimize:clear || true
 php artisan config:cache || true
+php artisan route:cache || true
 php artisan view:cache || true
 
 exec /usr/bin/supervisord -c /etc/supervisord.conf

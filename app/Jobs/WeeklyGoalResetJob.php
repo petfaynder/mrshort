@@ -30,14 +30,14 @@ class WeeklyGoalResetJob implements ShouldQueue
     {
         Log::info('WeeklyGoalResetJob started.');
 
-        // Haftalık hedefleri bul
-        $weeklyGoals = GamificationGoal::where('category', 'weekly')->get();
+        $weeklyGoalIds = GamificationGoal::where('category', 'weekly')->pluck('id');
 
-        foreach ($weeklyGoals as $goal) {
-            // Bu hedefe ait tamamlanmamış başarımları sıfırla
-            UserAchievement::where('goal_id', $goal->id)
-                            ->whereNull('completed_at')
-                            ->update(['current_value' => 0]);
+        if ($weeklyGoalIds->isNotEmpty()) {
+            UserAchievement::whereIn('goal_id', $weeklyGoalIds)
+                ->update([
+                    'current_value' => 0,
+                    'completed_at' => null,
+                ]);
         }
 
         Log::info('WeeklyGoalResetJob completed.');

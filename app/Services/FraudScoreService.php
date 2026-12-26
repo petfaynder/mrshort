@@ -33,9 +33,9 @@ class FraudScoreService
         $metrics = [];
         $flagReasons = [];
 
-        // Single aggregate pass for core counts
+        // Single aggregate pass for core counts (ANSI SQL boolean check)
         $agg = (clone $baseQuery)->selectRaw("
-            SUM(CASE WHEN is_bot = 1 THEN 1 ELSE 0 END) as bot_count,
+            SUM(CASE WHEN is_bot = true THEN 1 ELSE 0 END) as bot_count,
             COUNT(DISTINCT ip_address) as unique_ips,
             COUNT(DISTINCT country_id) as unique_countries,
             COUNT(DISTINCT device_type) as unique_devices,
@@ -118,9 +118,11 @@ class FraudScoreService
 
         // 5. Time Distribution (10%) — driver-agnostic night hour check (02:00-05:59)
         $driver = \Illuminate\Support\Facades\DB::connection()->getDriverName();
-        $hourExpr = $driver === 'sqlite'
-            ? "CAST(strftime('%H', created_at) AS INTEGER)"
-            : 'HOUR(created_at)';
+        $hourExpr = match ($driver) {
+            'sqlite' => "CAST(strftime('%H', created_at) AS INTEGER)",
+            'pgsql'  => 'CAST(EXTRACT(HOUR FROM created_at) AS INTEGER)',
+            default  => 'HOUR(created_at)',
+        };
         $nightClicks = (int) (clone $baseQuery)
             ->whereRaw("{$hourExpr} IN (2, 3, 4, 5)")
             ->count();

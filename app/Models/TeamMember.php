@@ -37,10 +37,10 @@ class TeamMember extends Model
     public function getRoleLabelAttribute(): string
     {
         return match($this->role) {
-            'leader' => 'Lider',
-            'officer' => 'Yönetici',
-            'member' => 'Üye',
-            default => $this->role,
+            'leader' => 'Leader',
+            'officer' => 'Officer',
+            'member' => 'Member',
+            default => ucfirst((string) $this->role),
         };
     }
 
@@ -91,7 +91,10 @@ class TeamMember extends Model
      */
     public function addPoints(int $points): void
     {
+        if ($points <= 0) {
+            return;
+        }
         $this->increment('contribution_points', $points);
-        $this->team->addPoints($points);
+        $this->team?->addPoints($points);
     }
 }

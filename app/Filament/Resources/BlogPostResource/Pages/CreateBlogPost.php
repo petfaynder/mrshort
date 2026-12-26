@@ -14,7 +14,16 @@ class CreateBlogPost extends CreateRecord
         if (empty($data['author_id'])) {
             $data['author_id'] = auth()->id();
         }
+
+        if (!empty($data['is_published']) && empty($data['published_at'])) {
+            $data['published_at'] = now();
+        }
+
         return $data;
     }
-}
 
+    protected function afterCreate(): void
+    {
+        BlogPostResource::bustSeoCaches();
+    }
+}

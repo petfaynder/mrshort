@@ -18,8 +18,10 @@ Schedule::call(function () {
     Cache::put('scheduler:last_heartbeat', now()->toIso8601String(), now()->addMinutes(10));
 })->everyMinute()->name('scheduler-heartbeat');
 
-// User lifecycle
+// User & Link lifecycle maintenance (honor admin-configured retention settings)
 Schedule::command('users:auto-ban-deactivated')->daily()->withoutOverlapping();
+Schedule::command('links:delete-inactive')->dailyAt('03:15')->withoutOverlapping();
+Schedule::command('users:delete-unverified')->dailyAt('03:45')->withoutOverlapping();
 
 // Gamification & Leaderboard jobs (migrated from legacy Console\Kernel)
 Schedule::job(new DailyGoalResetJob())->daily()->withoutOverlapping();

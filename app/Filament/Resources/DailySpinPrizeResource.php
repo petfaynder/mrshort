@@ -3,9 +3,9 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Clusters\Gamification;
-
 use App\Filament\Resources\DailySpinPrizeResource\Pages;
 use App\Models\DailySpinPrize;
+use App\Models\GamificationReward;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
@@ -45,12 +45,34 @@ class DailySpinPrizeResource extends Resource
                                 'xp_multiplier' => 'XP Çarpanı',
                             ])
                             ->default('points')
+                            ->live()
+                            ->afterStateUpdated(fn (Forms\Set $set) => $set('value', null))
                             ->required(),
-                        Forms\Components\TextInput::make('value')
-                            ->label('Değer')
-                            ->numeric()
-                            ->default(0)
-                            ->helperText('Puan için puan miktarı, XP çarpanı için yüzde değer'),
+                        Forms\Components\Group::make()
+                            ->schema(fn (Forms\Get $get): array => $get('type') === 'reward_id'
+                                ? [
+                                    Forms\Components\Select::make('value')
+                                        ->label('Envanter Ödülü')
+                                        ->options(fn () => GamificationReward::where('is_active', true)
+                                            ->orderBy('name')
+                                            ->pluck('name', 'id')
+                                            ->toArray())
+                                        ->searchable()
+                                        ->preload()
+                                        ->required()
+                                        ->exists('gamification_rewards', 'id')
+                                        ->helperText('Aktif oyunlaştırma ödüllerinden birini seçin'),
+                                ]
+                                : [
+                                    Forms\Components\TextInput::make('value')
+                                        ->label('Değer')
+                                        ->numeric()
+                                        ->minValue(0)
+                                        ->default(0)
+                                        ->required()
+                                        ->helperText('Puan için puan miktarı, XP çarpanı için yüzde değer'),
+                                ]
+                            ),
                     ])->columns(3),
 
                 Forms\Components\Section::make('Çark Ayarları')
@@ -113,7 +135,17 @@ class DailySpinPrizeResource extends Resource
                     }),
                 Tables\Columns\TextColumn::make('value')
                     ->label('Değer')
-                    ->numeric(),
+                    ->formatStateUsing(function ($state, DailySpinPrize $record): string {
+                        if ($record->type === 'reward_id' && $state) {
+                            $map = cache()->remember(
+                                'admin_spin_reward_names',
+                                60,
+                                fn () => GamificationReward::pluck('name', 'id')->toArray()
+                            );
+                            return isset($map[(int) $state]) ? "{$map[(int) $state]} (#{$state})" : "#{$state}";
+                        }
+                        return number_format((float) $state);
+                    }),
                 Tables\Columns\TextColumn::make('probability')
                     ->label('Olasılık')
                     ->suffix('%')
@@ -156,5 +188,3 @@ class DailySpinPrizeResource extends Resource
         ];
     }
 }
-
-

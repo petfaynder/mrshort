@@ -20,17 +20,24 @@
         </div>
     </div>
     <div class="xl:col-span-2 bg-card-light dark:bg-card-dark p-6 rounded-xl shadow-md">
-        <h3 class="text-xl font-semibold text-heading-light dark:text-heading-dark mb-4">Top Viewed Countries</h3>
+        <div class="flex items-center justify-between gap-2 mb-4">
+            <h3 class="text-xl font-semibold text-heading-light dark:text-heading-dark">Top Viewed Countries</h3>
+            @if(!empty($selectedMonth))
+                <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-800 text-text-light dark:text-text-dark">
+                    {{ \Carbon\Carbon::createFromFormat('Y-m', $selectedMonth)->format('F Y') }}
+                </span>
+            @endif
+        </div>
         <div class="space-y-4">
             @forelse ($topCountries as $country)
                 <div class="flex items-center gap-4">
                     <div class="flex-grow">
                         <div class="flex justify-between items-center mb-1">
                             <div class="flex items-center gap-2">
-                                <span class="fi fi-{{ strtolower($country['iso_code']) }}"></span>
+                                <span class="fi fi-{{ strtolower($country['iso_code']) }} rounded-sm"></span>
                                 <span class="text-heading-light dark:text-heading-dark font-medium">{{ $country['name'] }}</span>
                             </div>
-                            <span class="font-bold text-sm text-heading-light dark:text-heading-dark">{{ $country['clicks'] }} Clicks</span>
+                            <span class="font-bold text-sm text-heading-light dark:text-heading-dark">{{ number_format($country['clicks']) }} Clicks</span>
                         </div>
                         <div class="w-full bg-background-light dark:bg-background-dark rounded-full h-1.5">
                             <div class="bg-primary h-1.5 rounded-full" style="width: {{ $country['percentage'] }}%"></div>
@@ -38,7 +45,7 @@
                     </div>
                 </div>
             @empty
-                <p class="text-text-light dark:text-text-dark">No traffic data available yet.</p>
+                <p class="text-text-light dark:text-text-dark">No traffic data available for this month.</p>
             @endforelse
         </div>
     </div>
@@ -74,9 +81,9 @@
         </div>
     </div>
     @endif
-</div>
 
-{{-- Toast Notifications --}}
-@if (session()->has('message'))
-    <x-toast-notification type="success">{{ session('message') }}</x-toast-notification>
-@endif
+    {{-- Toast Notification inside single Livewire 3 root --}}
+    @if (session()->has('message'))
+        <x-toast-notification type="success">{{ session('message') }}</x-toast-notification>
+    @endif
+</div>

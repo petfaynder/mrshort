@@ -12,11 +12,13 @@ class Announcement extends Model
         'published_at',
         'expires_at',
         'is_active',
+        'is_notification',
     ];
 
     protected $casts = [
         'published_at' => 'datetime',
         'expires_at' => 'datetime',
         'is_active' => 'boolean',
+        'is_notification' => 'boolean',
     ];
 }

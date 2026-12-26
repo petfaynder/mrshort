@@ -4,6 +4,7 @@
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
     @php
+        $isIndexPage = $isIndex ?? false;
         $faqEntities = collect($data['faqs'])->map(fn ($f) => [
             '@type' => 'Question',
             'name' => $f['q'],
@@ -15,7 +16,7 @@
                 '@type' => 'BreadcrumbList',
                 'itemListElement' => [
                     ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => url('/')],
-                    ['@type' => 'ListItem', 'position' => 2, 'name' => $data['title'], 'item' => url()->current()],
+                    ['@type' => 'ListItem', 'position' => 2, 'name' => $isIndexPage ? 'Monetize Traffic Channels' : $data['title'], 'item' => url()->current()],
                 ],
             ],
             [
@@ -25,7 +26,7 @@
         ];
     @endphp
     <x-seo-head
-        :title="$data['title'] . ' - ' . $siteName"
+        :title="($isIndexPage ? 'Monetize Telegram, YouTube & WordPress Links' : $data['title']) . ' - ' . $siteName"
         :description="$data['subtitle']"
         :schemas="$schemas"
     />
@@ -40,19 +41,36 @@
         <div class="max-w-5xl mx-auto">
             <div class="mb-14">
                 <span class="inline-flex items-center px-4 py-1.5 rounded-full text-xs font-mono tracking-widest uppercase bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 mb-6">
-                    {{ $data['badge'] }}
+                    {{ $isIndexPage ? 'CREATOR MONETIZATION GUIDES' : $data['badge'] }}
                 </span>
-                <h1 class="text-4xl sm:text-6xl font-bold tracking-tight mb-6 leading-tight">{{ $data['title'] }}</h1>
+                <h1 class="text-4xl sm:text-6xl font-bold tracking-tight mb-6 leading-tight">
+                    {{ $isIndexPage ? 'Monetize Every Creator Channel' : $data['title'] }}
+                </h1>
                 <p class="text-xl text-gray-300 max-w-3xl mb-8">{{ $data['subtitle'] }}</p>
                 <div class="flex flex-wrap gap-4">
                     <a href="{{ route('register') }}" class="px-7 py-4 rounded-xl bg-gradient-to-r from-electric-blue to-indigo-600 font-bold text-white hover:opacity-95 transition">
                         Start Monetizing Now →
                     </a>
-                    <a href="{{ route('seo.cpm-calculator') }}" class="px-7 py-4 rounded-xl bg-white/5 border border-white/15 font-semibold text-white hover:bg-white/10 transition">
+                    <a href="{{ url('/cpm-calculator') }}" class="px-7 py-4 rounded-xl bg-white/5 border border-white/15 font-semibold text-white hover:bg-white/10 transition">
                         Estimate Your Earnings
                     </a>
                 </div>
             </div>
+
+            @if($isIndexPage)
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-16">
+                    @foreach($allChannels as $slug => $ch)
+                        <a href="{{ route('seo.monetize', $slug) }}" class="p-7 rounded-3xl bg-white/[0.03] border border-white/10 hover:border-emerald-500/40 transition flex flex-col justify-between">
+                            <div>
+                                <span class="text-xs font-mono text-emerald-400 uppercase tracking-wider">{{ $ch['badge'] }}</span>
+                                <h2 class="text-xl font-bold text-white mt-2 mb-3">{{ $ch['title'] }}</h2>
+                                <p class="text-gray-400 text-sm leading-relaxed">{{ $ch['subtitle'] }}</p>
+                            </div>
+                            <span class="mt-5 text-sm font-semibold text-cyan-300">Read Channel Playbook →</span>
+                        </a>
+                    @endforeach
+                </div>
+            @endif
 
             {{-- Highlights --}}
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-16">
@@ -86,7 +104,7 @@
                     @foreach($data['faqs'] as $faq)
                         <div class="p-6 rounded-2xl bg-white/[0.03] border border-white/10">
                             <h3 class="text-lg font-semibold text-white mb-2">{{ $faq['q'] }}</h3>
-                            <p class="text-gray-400 text-sm leading-relaxed">{{ $faq['a'] }}</p>
+                            <p class="text-gray-300 text-sm leading-relaxed">{{ $faq['a'] }}</p>
                         </div>
                     @endforeach
                 </div>
@@ -95,7 +113,7 @@
             {{-- Other Channels --}}
             <div class="border-t border-white/10 pt-8 flex flex-wrap gap-3">
                 @foreach($allChannels as $slug => $ch)
-                    @if($slug !== $data['slug'])
+                    @if($isIndexPage || $slug !== $data['slug'])
                         <a href="{{ route('seo.monetize', $slug) }}" class="px-4 py-2 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-sm text-gray-300 transition">
                             {{ $ch['title'] }} →
                         </a>

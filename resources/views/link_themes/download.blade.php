@@ -21,11 +21,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-<title>{{ config('app.name') }} — Verifying Download</title>
+<meta name="robots" content="noindex, nofollow"/>
+<title>{{ setting('site_name', config('app.name', 'MRShort')) }} — Verifying Download</title>
+<link rel="icon" type="image/svg+xml" href="{{ setting('favicon_url') ?: asset('favicon.svg') }}"/>
 @vite(['resources/css/app.css', 'resources/js/app.js'])
-<script>window.adblockDetected=false;window.adblockCallbacks=[];window.onAdblockDetected=function(cb){window.adblockCallbacks.push(cb);if(window.adblockDetected)cb();};window.triggerAdblockDetected=function(m){if(window.adblockDetected)return;window.adblockDetected=true;window.adblockCallbacks.forEach(function(cb){try{cb();}catch(e){}});};</script>
-<script src="/ads.js" onerror="window.triggerAdblockDetected('ads_js_blocked')"></script>
-<script src="/pagead/js/adsbygoogle.js" onerror="window.triggerAdblockDetected('adsense_blocked')"></script>
+@if(setting('adblock_detection_enabled', true))
+<script data-cfasync="false">window.adblockDetected=false;window.adblockCallbacks=[];window.onAdblockDetected=function(cb){window.adblockCallbacks.push(cb);if(window.adblockDetected)cb();};window.triggerAdblockDetected=function(m){if(window.adblockDetected)return;window.adblockDetected=true;window.adblockCallbacks.forEach(function(cb){try{cb();}catch(e){}});};</script>
+<script data-cfasync="false" src="/ads.js" onerror="window.triggerAdblockDetected('ads_js_blocked')"></script>
+<script data-cfasync="false" src="/pagead/js/adsbygoogle.js" onerror="window.triggerAdblockDetected('adsense_blocked')"></script>
+@endif
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
 @if($showCaptcha){!! $captchaService->getScript() !!}@endif
 <style>
@@ -134,32 +138,32 @@ footer{background:var(--header-bg);border-top:1px solid var(--border);}
 <div class="page-wrap">
   <header>
     <div class="header-inner">
-      <div class="logo">mr<span>short</span></div>
+      <a href="{{ url('/') }}" class="logo" style="text-decoration:none;">mr<span>short</span></a>
       <div class="header-timer">
         <div class="status-dot"></div>
         <div class="header-timer-ring"><svg viewBox="0 0 30 30"><circle class="ht-track" cx="15" cy="15" r="12"/><circle class="ht-fill" id="timer-progress-small" cx="15" cy="15" r="12"/></svg><div class="header-timer-num" id="timer-countdown-small">{{ $waitTime }}</div></div>
-        <span class="header-timer-label">seconds</span>
+        <span class="header-timer-label" id="timer-unit-label">seconds</span>
       </div>
     </div>
     <div class="progress-strip"><div class="progress-strip-fill" id="progress-bar" style="width:100%"></div></div>
   </header>
   <main>
     <div class="three-col">
-      <div class="col-skyscraper"><div class="sky-card"><p class="ad-label-small">advertisement</p><div class="sky-slot ad-block" data-ad-id="{{ $leftSkyscraper->id ?? '' }}" data-ad-type="{{ $leftSkyscraper ? ($leftSkyscraper->ad_type->value ?? '') : '' }}">@if($leftSkyscraper)@include('partials.ad_display', ['ad' => $leftSkyscraper])@else<span class="ad-placeholder-text">160×600<br>Skyscraper</span>@endif</div></div></div>
+      <div class="col-skyscraper"><div class="sky-card"><p class="ad-label-small">advertisement</p><div class="sky-slot ad-block" data-ad-id="{{ $leftSkyscraper->id ?? '' }}" data-ad-type="{{ $leftSkyscraper ? ($leftSkyscraper->ad_type->value ?? '') : '' }}">@if($leftSkyscraper)@include('partials.ad_display', ['ad' => $leftSkyscraper])@else @include('partials.house_ad_fallback', ['size' => '160x600', 'variant' => 'publisher']) @endif</div></div></div>
       <div>
         <div class="center-card">
-          <div class="ad-leaderboard"><p class="ad-label-small">advertisement</p><div class="leaderboard-slot ad-block" data-ad-id="{{ $topAd->id ?? '' }}" data-ad-type="{{ $topAd ? ($topAd->ad_type->value ?? '') : '' }}">@if($topAd)@include('partials.ad_display', ['ad' => $topAd])@else<span class="ad-placeholder-text">728×90 Leaderboard</span>@endif</div></div>
+          <div class="ad-leaderboard"><p class="ad-label-small">advertisement</p><div class="leaderboard-slot ad-block" data-ad-id="{{ $topAd->id ?? '' }}" data-ad-type="{{ $topAd ? ($topAd->ad_type->value ?? '') : '' }}">@if($topAd)@include('partials.ad_display', ['ad' => $topAd])@else @include('partials.house_ad_fallback', ['size' => '728x90']) @endif</div></div>
           <div class="timer-area">
             <div class="timer-inline">
               <div class="timer-circle"><svg class="tc-svg" viewBox="0 0 42 42"><circle class="tc-track" cx="21" cy="21" r="18"/><circle class="tc-fill" id="timer-progress" cx="21" cy="21" r="18"/></svg><div class="tc-num" id="timer-countdown">{{ $waitTime }}</div></div>
-              <div class="timer-text"><div class="timer-heading">Verifying download source...</div><div class="timer-sub">Please wait — auto-continue in <span id="ts-countdown">{{ $waitTime }}</span>s</div></div>
+              <div class="timer-text"><div class="timer-heading" id="timer-status-heading">Verifying download source...</div><div class="timer-sub" id="timer-status-sub">Please wait — ready in <span id="ts-countdown">{{ $waitTime }}</span>s</div></div>
             </div>
             <div class="dl-progress"><div class="dl-progress-header"><span>Transfer Progress</span><span id="dl-pct">0%</span></div><div class="dl-track"><div class="dl-fill" id="dl-fill" style="width:0%"></div></div></div>
           </div>
-          <div class="ad-medium"><div class="medium-slot ad-block" data-ad-id="{{ $middleAd->id ?? '' }}" data-ad-type="{{ $middleAd ? ($middleAd->ad_type->value ?? '') : '' }}">@if($middleAd)@include('partials.ad_display', ['ad' => $middleAd])@else<span class="ad-placeholder-text">300×250 Banner</span>@endif</div></div>
+          <div class="ad-medium"><div class="medium-slot ad-block" data-ad-id="{{ $middleAd->id ?? '' }}" data-ad-type="{{ $middleAd ? ($middleAd->ad_type->value ?? '') : '' }}">@if($middleAd)@include('partials.ad_display', ['ad' => $middleAd])@else @include('partials.house_ad_fallback', ['size' => '300x250', 'variant' => 'publisher']) @endif</div></div>
           @include('partials.shortlink_captcha', ['widgetTheme' => 'dark'])
-          <button id="get-link-btn" class="get-link-btn"><div class="spinner" id="btn-spinner"></div><span id="btn-text">Please wait...</span></button>
-          <div class="ad-bottom"><div class="medium-slot ad-block" data-ad-id="{{ $bottomAd->id ?? '' }}" data-ad-type="{{ $bottomAd ? ($bottomAd->ad_type->value ?? '') : '' }}">@if($bottomAd)@include('partials.ad_display', ['ad' => $bottomAd])@else<span class="ad-placeholder-text">300×250 Banner</span>@endif</div></div>
+          <button id="get-link-btn" disabled class="get-link-btn"><div class="spinner" id="btn-spinner"></div><span id="btn-text">Please wait...</span></button>
+          <div class="ad-bottom"><div class="medium-slot ad-block" data-ad-id="{{ $bottomAd->id ?? '' }}" data-ad-type="{{ $bottomAd ? ($bottomAd->ad_type->value ?? '') : '' }}">@if($bottomAd)@include('partials.ad_display', ['ad' => $bottomAd])@else @include('partials.house_ad_fallback', ['size' => '300x250', 'variant' => 'advertiser']) @endif</div></div>
         </div>
         <div class="info-section">
           <div class="info-card"><div class="icon red"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg></div><h3>Create an account</h3><p>Creating an account would not take you more than 3 minutes. Email, username and password only.</p></div>
@@ -168,10 +172,10 @@ footer{background:var(--header-bg);border-top:1px solid var(--border);}
         </div>
         <div class="cta-section"><div><h2>Ready to start earning with MrShort?</h2><p>Register your account and start the journey. It is 100% free!</p></div><a href="{{ route('register') }}" class="cta-button">Sign up</a></div>
       </div>
-      <div class="col-skyscraper"><div class="sky-card"><p class="ad-label-small">advertisement</p><div class="sky-slot ad-block" data-ad-id="{{ $rightSkyscraper->id ?? '' }}" data-ad-type="{{ $rightSkyscraper ? ($rightSkyscraper->ad_type->value ?? '') : '' }}">@if($rightSkyscraper)@include('partials.ad_display', ['ad' => $rightSkyscraper])@else<span class="ad-placeholder-text">160×600<br>Skyscraper</span>@endif</div></div></div>
+      <div class="col-skyscraper"><div class="sky-card"><p class="ad-label-small">advertisement</p><div class="sky-slot ad-block" data-ad-id="{{ $rightSkyscraper->id ?? '' }}" data-ad-type="{{ $rightSkyscraper ? ($rightSkyscraper->ad_type->value ?? '') : '' }}">@if($rightSkyscraper)@include('partials.ad_display', ['ad' => $rightSkyscraper])@else @include('partials.house_ad_fallback', ['size' => '160x600', 'variant' => 'advertiser']) @endif</div></div></div>
     </div>
   </main>
-  <footer><div class="footer-inner"><span>© {{ date('Y') }} mrshort. All rights reserved.</span><div class="footer-links"><a href="{{ route('privacy.policy') }}">privacy</a><a href="{{ route('terms.of.service') }}">terms</a><a href="{{ route('dmca.complaint', ['linkCode' => $link->code]) }}" target="_blank" rel="noopener" style="color:rgba(237,233,223,.28);">dmca</a></div></div></footer>
+  <footer><div class="footer-inner"><span>© {{ date('Y') }} {{ setting('site_name', config('app.name', 'MRShort')) }}. All rights reserved.</span><div class="footer-links"><a href="{{ route('privacy.policy') }}">privacy</a><a href="{{ route('terms.of.service') }}">terms</a><a href="{{ route('dmca.complaint', ['linkCode' => $link->code]) }}" target="_blank" rel="noopener" style="color:rgba(237,233,223,.28);">dmca</a></div></div></footer>
 </div>
 @include('partials.shortlink_popup_js')
 <script>
@@ -179,10 +183,14 @@ const countdownEl=document.getElementById('timer-countdown'),countdownSmall=docu
 const totalTime={{ $waitTime }};let timeLeft=totalTime,timerPaused=false;
 const CIRC=113.1,HTC=75.4;pCircle.style.strokeDashoffset=0;pSmall.style.strokeDashoffset=0;
 function setProgress(pct){pCircle.style.strokeDashoffset=CIRC*(1-pct/100);pSmall.style.strokeDashoffset=HTC*(1-pct/100);pBar.style.width=pct+'%';const dp=Math.round(100-pct);if(dlFill)dlFill.style.width=dp+'%';if(dlPct)dlPct.textContent=dp+'%';}
-function navigateToNext(){const cs={{ $stepNumber }},ts={{ $campaignOrTemplate->campaignTemplateSteps->count() }},lc="{{ $link->code }}",ct={{ $campaignOrTemplate->id ?? 'null' }};window.location.href=cs<ts?`/link/${lc}/step/${cs+1}?campaignTemplateId=${ct}`:`/link/${lc}/complete`;}
+function navigateToNext(){window.location.href=@json($nextStepUrl ?? ('/link/' . $link->code . '/complete'), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES);}
 setProgress(100);
-const interval=setInterval(()=>{if(timerPaused)return;timeLeft--;if(countdownEl)countdownEl.textContent=timeLeft;if(countdownSmall)countdownSmall.textContent=timeLeft;if(tsCD)tsCD.textContent=timeLeft;setProgress(100*timeLeft/totalTime);if(timeLeft<=0){clearInterval(interval);btnSpinner.style.display='none';btnText.textContent='↓ Download File';btn.classList.add('active');btn.onclick=proceedToNextStep;}},1000);
-document.addEventListener('DOMContentLoaded',function(){function showAdblockModal(){timerPaused=true;const m=document.getElementById('adblock-modal');m.style.display='flex';m.classList.add('show');}if(window.adblockDetected)showAdblockModal();else window.onAdblockDetected(showAdblockModal);if(typeof AdBlockDetector!=='undefined')AdBlockDetector.onDetected(showAdblockModal);setTimeout(function(){if(!window.adsLoaded||!window.googleAdsLoaded)window.triggerAdblockDetected('variable_check');},1500);document.querySelectorAll('.ad-block').forEach(el=>{el.addEventListener('click',function(){const adId=el.dataset.adId,adType=el.dataset.adType;if(!adId||!adType)return;fetch(`/ads/track-click/${adType}/${adId}`,{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','Content-Type':'application/json'},body:JSON.stringify({})}).catch(e=>console.error(e));});});});
+const interval=setInterval(()=>{if(timerPaused)return;timeLeft--;if(countdownEl)countdownEl.textContent=Math.max(0,timeLeft);if(countdownSmall)countdownSmall.textContent=Math.max(0,timeLeft);if(tsCD)tsCD.textContent=Math.max(0,timeLeft);setProgress(100*Math.max(0,timeLeft)/Math.max(1,totalTime));if(timeLeft<=0){clearInterval(interval);if(countdownEl)countdownEl.textContent='✓';if(countdownSmall)countdownSmall.textContent='✓';const uEl=document.getElementById('timer-unit-label');if(uEl)uEl.textContent='Ready!';const hEl=document.getElementById('timer-status-heading');if(hEl)hEl.textContent='Download source verified!';const sEl=document.getElementById('timer-status-sub');if(sEl)sEl.textContent='Click below to continue to your file.';btnSpinner.style.display='none';btnText.textContent='↓ Continue to Download';btn.disabled=false;btn.classList.add('active');btn.onclick=proceedToNextStep;}},1000);
+document.addEventListener('DOMContentLoaded',function(){
+@if(setting('adblock_detection_enabled', true))
+function showAdblockModal(){timerPaused=true;if(btn){btn.disabled=true;btn.onclick=null;}const m=document.getElementById('adblock-modal');if(m){m.style.display='flex';m.classList.add('show');}}if(window.adblockDetected)showAdblockModal();else if(typeof window.onAdblockDetected==='function')window.onAdblockDetected(showAdblockModal);if(typeof AdBlockDetector!=='undefined')AdBlockDetector.onDetected(showAdblockModal);setTimeout(function(){if(!window.adsLoaded||!window.googleAdsLoaded){if(typeof window.triggerAdblockDetected==='function')window.triggerAdblockDetected('variable_check');}},1800);
+@endif
+document.querySelectorAll('.ad-block').forEach(el=>{el.addEventListener('click',function(){const adId=el.dataset.adId,adType=el.dataset.adType;if(!adId||!adType)return;fetch(`/ads/track-click/${adType}/${adId}`,{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','Content-Type':'application/json'},body:JSON.stringify({})}).catch(e=>console.error(e));});});});
 </script>
 @include('partials.shortlink_captcha_js')
 @if(!empty($thirdPartyAdCodes)&&is_array($thirdPartyAdCodes))

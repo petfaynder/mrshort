@@ -1,12 +1,16 @@
+@php
+    $siteName = setting('site_name') ?: (config('app.name') && config('app.name') !== 'Laravel' ? config('app.name') : 'MRShort');
+@endphp
 @extends('layouts.blog')
 
-@section('title', $post->title . ' - Blog - ' . setting('site_name', 'MrShort'))
+@section('title', $post->title . ' - Blog - ' . $siteName)
 @section('meta_description', $post->excerpt ?: Str::limit(strip_tags($post->content), 160))
 
 @push('head')
 @php
-    $postImage = $post->featured_image
-        ? (str_starts_with($post->featured_image, 'http') || str_starts_with($post->featured_image, '/') ? url($post->featured_image) : url(Storage::url($post->featured_image)))
+    $resolvedFeaturedUrl = $post->featured_image_url;
+    $postImage = $resolvedFeaturedUrl
+        ? (str_starts_with($resolvedFeaturedUrl, 'http') ? $resolvedFeaturedUrl : url($resolvedFeaturedUrl))
         : asset('images/blog-assets/mrshort-dashboard.svg');
     $articleSchema = [
         '@context' => 'https://schema.org',
@@ -20,11 +24,11 @@
                 'dateModified' => optional($post->updated_at ?? $post->published_at)->toAtomString(),
                 'author' => [
                     '@type' => 'Person',
-                    'name' => $post->author?->name ?? setting('site_name', 'MrShort') . ' Editorial',
+                    'name' => $post->author?->name ?? $siteName . ' Editorial',
                 ],
                 'publisher' => [
                     '@type' => 'Organization',
-                    'name' => setting('site_name', 'MrShort'),
+                    'name' => $siteName,
                     'url' => url('/'),
                 ],
                 'mainEntityOfPage' => url()->current(),
@@ -62,7 +66,7 @@
 <div class="min-h-screen bg-[#050505] relative overflow-hidden">
     <!-- Background Grid -->
     <div class="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px]"></div>
-    
+
     <!-- Spotlight Effects -->
     <div class="absolute top-0 right-0 w-[800px] h-[800px] bg-electric-blue/5 rounded-full blur-[200px]"></div>
     <div class="absolute bottom-0 left-0 w-[600px] h-[600px] bg-bright-magenta/5 rounded-full blur-[150px]"></div>
@@ -90,14 +94,16 @@
                 </a>
                 @endif
                 <h1 class="text-4xl md:text-5xl lg:text-6xl font-bold text-white mb-8 tracking-tight leading-tight">{{ $post->title }}</h1>
-                
-                <div class="flex flex-wrap items-center gap-6 text-gray-400">
+
+                <div class="flex flex-wrap items-center gap-6 text-gray-300">
                     @if($post->author)
                     <div class="flex items-center gap-3">
-                        <img src="https://ui-avatars.com/api/?name={{ urlencode($post->author->name) }}&size=48&background=0D8ABC&color=fff" alt="{{ $post->author->name }}" class="w-12 h-12 rounded-full ring-2 ring-white/10">
+                        <div class="w-11 h-11 rounded-full bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-base font-bold text-cyan-300">
+                            {{ strtoupper(substr($post->author->name, 0, 1)) }}
+                        </div>
                         <div>
                             <span class="block text-white font-medium">{{ $post->author->name }}</span>
-                            <span class="text-sm text-gray-500">Author</span>
+                            <span class="text-sm text-gray-400">Author</span>
                         </div>
                     </div>
                     @endif
@@ -117,21 +123,16 @@
             </header>
 
             <!-- Featured Image -->
-            @if($post->featured_image)
-            @php
-                $featuredSrc = (str_starts_with($post->featured_image, 'http') || str_starts_with($post->featured_image, '/'))
-                    ? $post->featured_image
-                    : Storage::url($post->featured_image);
-            @endphp
+            @if($post->featured_image_url)
             <div class="mb-12 rounded-2xl overflow-hidden ring-1 ring-white/10">
-                <img src="{{ $featuredSrc }}" alt="{{ $post->title }}" class="w-full h-auto" loading="eager">
+                <img src="{{ $post->featured_image_url }}" alt="{{ $post->title }}" class="w-full h-auto" loading="eager">
             </div>
             @endif
 
             <!-- Article Content -->
             <div class="bg-gray-900/80 border border-white/10 rounded-2xl p-8 md:p-12 mb-12 backdrop-blur-sm">
                 <article class="prose prose-lg prose-invert max-w-none
-                    prose-headings:text-white prose-headings:font-bold 
+                    prose-headings:text-white prose-headings:font-bold
                     prose-p:text-gray-200 prose-p:leading-relaxed
                     prose-a:text-electric-blue prose-a:no-underline hover:prose-a:underline
                     prose-strong:text-white
@@ -153,7 +154,7 @@
                 <div class="flex flex-wrap gap-3">
                     <a href="https://twitter.com/intent/tweet?url={{ urlencode(url()->current()) }}&text={{ urlencode($post->title) }}" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2 px-5 py-2.5 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-electric-blue/50 rounded-xl text-gray-300 transition-all">
                         <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
-                        <span>Twitter</span>
+                        <span>X / Twitter</span>
                     </a>
                     <a href="https://www.facebook.com/sharer/sharer.php?u={{ urlencode(url()->current()) }}" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2 px-5 py-2.5 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-electric-blue/50 rounded-xl text-gray-300 transition-all">
                         <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
@@ -163,7 +164,7 @@
                         <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
                         <span>LinkedIn</span>
                     </a>
-                    <button onclick="navigator.clipboard.writeText(window.location.href); this.innerHTML='<span class=\'material-symbols-outlined\'>check</span><span>Copied!</span>'; setTimeout(() => this.innerHTML='<span class=\'material-symbols-outlined\'>link</span><span>Copy Link</span>', 2000)" class="flex items-center gap-2 px-5 py-2.5 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-electric-blue/50 rounded-xl text-gray-300 transition-all cursor-pointer">
+                    <button type="button" onclick="const btn=this; const done=()=>{btn.innerHTML='<span class=\'material-symbols-outlined\'>check</span><span>Copied!</span>'; setTimeout(()=>btn.innerHTML='<span class=\'material-symbols-outlined\'>link</span><span>Copy Link</span>', 2000);}; if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(window.location.href).then(done).catch(done);}else{done();}" class="flex items-center gap-2 px-5 py-2.5 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-electric-blue/50 rounded-xl text-gray-300 transition-all cursor-pointer">
                         <span class="material-symbols-outlined">link</span>
                         <span>Copy Link</span>
                     </button>
@@ -204,16 +205,16 @@
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                     @foreach($relatedPosts as $related)
                     <a href="{{ route('blog.show', $related->slug) }}" class="group bg-white/5 border border-white/10 rounded-2xl overflow-hidden hover:border-white/20 transition-all hover:scale-[1.02]">
-                        @if($related->featured_image)
-                        <img src="{{ Storage::url($related->featured_image) }}" alt="{{ $related->title }}" class="w-full h-32 object-cover group-hover:scale-105 transition-transform duration-500">
+                        @if($related->featured_image_url)
+                        <img src="{{ $related->featured_image_url }}" alt="{{ $related->title }}" class="w-full h-32 object-cover group-hover:scale-105 transition-transform duration-500">
                         @else
                         <div class="w-full h-32 bg-gradient-to-br from-gray-800 to-gray-900 flex items-center justify-center">
-                            <span class="material-symbols-outlined text-4xl text-gray-700">article</span>
+                            <span class="material-symbols-outlined text-4xl text-gray-600">article</span>
                         </div>
                         @endif
                         <div class="p-4">
                             <h4 class="text-white font-semibold group-hover:text-electric-blue transition-colors line-clamp-2">{{ $related->title }}</h4>
-                            <p class="text-sm text-gray-500 mt-2">{{ $related->published_at->format('M d, Y') }}</p>
+                            <p class="text-sm text-gray-400 mt-2">{{ $related->published_at->format('M d, Y') }}</p>
                         </div>
                     </a>
                     @endforeach

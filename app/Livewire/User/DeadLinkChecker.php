@@ -12,16 +12,12 @@ class DeadLinkChecker extends Component
 {
     protected $layout = 'components.user-dashboard-layout';
 
-    public $links     = [];
-    public $results   = [];
+    public $links = [];
+    public $results = [];
     public $isScanning = false;
-    public $progress  = 0;
+    public $progress = 0;
 
-    /** Cache key used to share results with the dispatched job. */
     public string $cacheKey = '';
-
-    /** Polling interval in ms while a job is running (every 2 s). */
-    protected $polling = null;
 
     public function mount(): void
     {
@@ -31,21 +27,11 @@ class DeadLinkChecker extends Component
             ->get();
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // Scan actions
-    // ─────────────────────────────────────────────────────────────────────────
-
-    /**
-     * Dispatch the async job for the currently loaded links (≤20).
-     */
     public function startScan(): void
     {
-        $this->dispatchJob($this->links->pluck('id')->all());
+        $this->dispatchJob(collect($this->links)->pluck('id')->all());
     }
 
-    /**
-     * Load the latest 100 links then dispatch the async job.
-     */
     public function scanAllLinks(): void
     {
         $this->links = Link::where('user_id', Auth::id())
@@ -56,10 +42,6 @@ class DeadLinkChecker extends Component
         $this->dispatchJob($this->links->pluck('id')->all());
     }
 
-    /**
-     * Livewire polls this method every 2 s while a scan is in progress.
-     * Once the job writes its results to the cache, polling is stopped.
-     */
     public function pollJobResult(): void
     {
         if (!$this->isScanning || !$this->cacheKey) {
@@ -69,16 +51,19 @@ class DeadLinkChecker extends Component
         $cached = Cache::get($this->cacheKey);
 
         if (!$cached) {
-            // Job hasn't completed yet — keep polling
             return;
         }
 
-        if ($cached['status'] === 'done') {
-            $this->results   = $cached['results'];
-            $this->progress  = 100;
-        } elseif ($cached['status'] === 'failed') {
-            // Surface the error; let the user retry
-            session()->flash('error', 'Tarama başarısız oldu: ' . ($cached['error'] ?? 'Bilinmeyen hata'));
+        if (($cached['status'] ?? '') === 'done') {
+            $this->results = $cached['results'] ?? [];
+            $this->progress = 100;
+            $this->dispatch('notify', message: 'Dead link scan completed!', type: 'success');
+        } elseif (($cached['status'] ?? '') === 'failed') {
+            $errMsg = 'Scan failed: ' . ($cached['error'] ?? 'Unknown error');
+            session()->flash('error', $errMsg);
+            $this->dispatch('notify', message: $errMsg, type: 'error');
+        } else {
+            return;
         }
 
         $this->isScanning = false;
@@ -86,9 +71,19 @@ class DeadLinkChecker extends Component
         $this->cacheKey = '';
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // CSV export (unchanged)
-    // ─────────────────────────────────────────────────────────────────────────
+    public function deleteLink(int $linkId): void
+    {
+        $link = Auth::user()->links()->find($linkId);
+        if (!$link) {
+            return;
+        }
+
+        $link->delete();
+        $this->links = collect($this->links)->reject(fn ($l) => (int) $l->id === $linkId)->values();
+        unset($this->results[$linkId]);
+
+        $this->dispatch('notify', message: 'Dead link permanently deleted.', type: 'success');
+    }
 
     public function exportCsv(): \Symfony\Component\HttpFoundation\StreamedResponse
     {
@@ -113,15 +108,15 @@ class DeadLinkChecker extends Component
 
                 if ($statusData) {
                     $statusText = match ($statusData['status']) {
-                        'alive'   => 'Alive',
-                        'dead'    => 'Dead',
-                        default   => 'Warning',
+                        'alive' => 'Alive',
+                        'dead'  => 'Dead',
+                        default => 'Warning',
                     };
                     $statusText .= " ({$statusData['code']})";
                 }
 
                 fputcsv($file, [
-                    route('shortlink.redirect', $link->code),
+                    $link->shortLink(),
                     $link->original_url,
                     $link->created_at->format('Y-m-d H:i:s'),
                     $statusText,
@@ -134,23 +129,17 @@ class DeadLinkChecker extends Component
         return response()->stream($callback, 200, $headers);
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // Private helpers
-    // ─────────────────────────────────────────────────────────────────────────
-
     private function dispatchJob(array $linkIds): void
     {
         if (empty($linkIds)) {
             return;
         }
 
-        // Unique cache key scoped to this user & session
-        $this->cacheKey  = 'dead_link_scan_' . Auth::id() . '_' . uniqid();
+        $this->cacheKey = 'dead_link_scan_' . Auth::id() . '_' . uniqid();
         $this->isScanning = true;
-        $this->results   = [];
-        $this->progress  = 0;
+        $this->results = [];
+        $this->progress = 0;
 
-        // Pre-write a "pending" marker so the job knows the key is reserved
         Cache::put($this->cacheKey, ['status' => 'pending'], now()->addMinutes(10));
 
         CheckDeadLinksJob::dispatch(Auth::id(), $linkIds, $this->cacheKey);

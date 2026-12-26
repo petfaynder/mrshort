@@ -21,7 +21,7 @@ class ClicksRelationManager extends RelationManager
         $agg = $this->getOwnerRecord()->clicks()
             ->selectRaw('
                 COUNT(*) as total,
-                SUM(CASE WHEN is_bot = 1 THEN 1 ELSE 0 END) as bots,
+                SUM(CASE WHEN is_bot = true THEN 1 ELSE 0 END) as bots,
                 COUNT(DISTINCT ip_address) as unique_ips,
                 COUNT(DISTINCT country_id) as countries
             ')

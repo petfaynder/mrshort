@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="mrsGrad" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#06B6D4"/>
+      <stop offset="50%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#6366F1"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="16" fill="#0B1120"/>
+  <rect x="5.5" y="5.5" width="53" height="53" rx="14.5" stroke="url(#mrsGrad)" stroke-width="3"/>
+  <path d="M27.5 36.5L36.5 27.5M23.5 30.5L20.5 33.5C17.7386 36.2614 17.7386 40.7386 20.5 43.5C23.2614 46.2614 27.7386 46.2614 30.5 43.5L33.5 40.5M30.5 23.5L33.5 20.5C36.2614 17.7386 40.7386 17.7386 43.5 20.5C46.2614 23.2614 46.2614 27.7386 43.5 30.5L40.5 33.5" stroke="url(#mrsGrad)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

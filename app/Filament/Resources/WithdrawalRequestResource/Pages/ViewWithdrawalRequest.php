@@ -45,6 +45,36 @@ class ViewWithdrawalRequest extends ViewRecord
                     \App\Services\EmailService::sendWithdrawalStatusEmail($this->record, 'completed');
                     \Filament\Notifications\Notification::make()->title('Ödeme tamamlandı')->success()->send();
                 }),
+            Actions\Action::make('reject')
+                ->label('Talebi Reddet ve İade Et')
+                ->icon('heroicon-o-x-circle')
+                ->color('danger')
+                ->requiresConfirmation()
+                ->modalHeading('Talebi Reddet ve İade Et')
+                ->modalDescription('Bu para çekme talebi iptal edilecek, tutar kullanıcının bakiyesine iade edilecek ve bağlı tıklamalar serbest bırakılacaktır.')
+                ->form([
+                    \Filament\Forms\Components\Textarea::make('reason')
+                        ->label('Ret Nedeni')
+                        ->default('Para çekme talebiniz yönetici tarafından reddedildi.')
+                        ->rows(2)
+                        ->required(),
+                ])
+                ->visible(fn () => in_array($this->record->status, ['pending', 'approved'], true))
+                ->action(function (array $data) {
+                    $refunded = $this->record->cancelOrRejectWithRefund('cancelled');
+                    WithdrawalRequestResource::bustCaches();
+                    \App\Services\EmailService::sendWithdrawalStatusEmail(
+                        $this->record,
+                        'cancelled',
+                        $data['reason'] ?? 'Para çekme talebiniz yönetici tarafından reddedildi.'
+                    );
+                    \Filament\Notifications\Notification::make()
+                        ->title('Talep reddedildi' . ($refunded ? ' ve bakiye kullanıcıya iade edildi' : ''))
+                        ->warning()
+                        ->send();
+                    $this->record->refresh();
+                    $this->refreshFormData(['status']);
+                }),
             Actions\Action::make('recalculate')
                 ->label('Risk Skorunu Yenile')
                 ->icon('heroicon-o-arrow-path')

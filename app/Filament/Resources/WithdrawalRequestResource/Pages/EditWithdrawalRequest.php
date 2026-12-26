@@ -10,11 +10,18 @@ class EditWithdrawalRequest extends EditRecord
 {
     protected static string $resource = WithdrawalRequestResource::class;
 
+    protected function afterSave(): void
+    {
+        WithdrawalRequestResource::bustCaches();
+    }
+
     protected function getHeaderActions(): array
     {
         return [
-            Actions\DeleteAction::make(),
+            Actions\ViewAction::make()->label('Detay'),
+            Actions\DeleteAction::make()
+                ->label('Sil')
+                ->after(fn () => WithdrawalRequestResource::bustCaches()),
         ];
     }
 }
-

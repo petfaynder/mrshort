@@ -140,28 +140,146 @@ class AdCampaign extends Model
         return true;
     }
 
+    protected static function booted(): void
+    {
+        static::updating(function (self $campaign) {
+            if (
+                $campaign->isDirty('approval_status')
+                && $campaign->approval_status === 'rejected'
+                && $campaign->payment_status === 'paid'
+            ) {
+                $campaign->is_active = false;
+                $rules = is_array($campaign->targeting_rules) ? $campaign->targeting_rules : [];
+                if (empty($rules['refunded_at'])) {
+                    $refund = $campaign->calculateProratedRefundAmount();
+                    if ($refund > 0) {
+                        $campaign->user?->refundEarnings($refund);
+                    }
+                    $rules['refunded_at'] = now()->toIso8601String();
+                    $rules['refunded_amount'] = $refund;
+                    $campaign->targeting_rules = $rules;
+                }
+            }
+        });
+
+        static::deleting(function (self $campaign) {
+            if ($campaign->payment_status === 'paid') {
+                $rules = is_array($campaign->targeting_rules) ? $campaign->targeting_rules : [];
+                if (empty($rules['refunded_at'])) {
+                    $refund = $campaign->calculateProratedRefundAmount();
+                    if ($refund > 0) {
+                        $campaign->user?->refundEarnings($refund);
+                    }
+                }
+            }
+        });
+    }
+
+    public function getCtrAttribute(): float
+    {
+        $impressions = (int) ($this->total_impressions ?? 0);
+        if ($impressions <= 0) {
+            return 0.0;
+        }
+
+        return round(((int) ($this->total_clicks ?? 0) / $impressions) * 100, 2);
+    }
+
+    public function calculateProratedRefundAmount(): float
+    {
+        if ($this->payment_status !== 'paid') {
+            return 0.0;
+        }
+
+        $rules = is_array($this->targeting_rules) ? $this->targeting_rules : [];
+        if (!empty($rules['refunded_at'])) {
+            return 0.0;
+        }
+
+        $paidTotal = (float) ($rules['paid_amount'] ?? $this->budget ?? 0);
+        if ($paidTotal <= 0) {
+            return 0.0;
+        }
+
+        $desired = max(0, $this->desired_clicks);
+        $delivered = max(0, (int) ($this->total_clicks ?? 0));
+
+        if ($desired > 0) {
+            if ($delivered >= $desired) {
+                return 0.0;
+            }
+            return round(max(0.0, $paidTotal * (1 - ($delivered / $desired))), 4);
+        }
+
+        return $delivered === 0 ? round($paidTotal, 4) : 0.0;
+    }
+
     /**
-     * Record a click and auto-pause campaign if desired_clicks is reached.
+     * Atomically refund unused campaign balance once under a row lock.
+     */
+    public function refundUnusedBalance(?string $reason = null): float
+    {
+        return (float) \Illuminate\Support\Facades\DB::transaction(function () use ($reason) {
+            $locked = static::where('id', $this->id)->lockForUpdate()->first();
+            if (!$locked || $locked->payment_status !== 'paid') {
+                return 0.0;
+            }
+
+            $rules = is_array($locked->targeting_rules) ? $locked->targeting_rules : [];
+            if (!empty($rules['refunded_at'])) {
+                return 0.0;
+            }
+
+            $refundAmount = $locked->calculateProratedRefundAmount();
+            if ($refundAmount > 0) {
+                $locked->user?->refundEarnings($refundAmount);
+            }
+
+            $rules['refunded_at'] = now()->toIso8601String();
+            $rules['refunded_amount'] = $refundAmount;
+            if ($reason) {
+                $rules['refund_reason'] = $reason;
+            }
+
+            $locked->targeting_rules = $rules;
+            $locked->is_active = false;
+            $locked->saveQuietly();
+
+            $this->refresh();
+            return $refundAmount;
+        });
+    }
+
+    /**
+     * Atomically record a click under row lock and auto-pause campaign if desired_clicks is reached.
      */
     public function recordClick(): void
     {
-        $today = Carbon::now()->toDateString();
-        $isSameDay = $this->daily_clicks_date && $this->daily_clicks_date->toDateString() === $today;
+        \Illuminate\Support\Facades\DB::transaction(function () {
+            $locked = static::where('id', $this->id)->lockForUpdate()->first();
+            if (!$locked) {
+                return;
+            }
 
-        $newTotalClicks = ((int) $this->total_clicks) + 1;
-        $newDailyClicks = $isSameDay ? (((int) $this->daily_clicks) + 1) : 1;
+            $today = Carbon::now()->toDateString();
+            $isSameDay = $locked->daily_clicks_date && $locked->daily_clicks_date->toDateString() === $today;
 
-        $updates = [
-            'total_clicks' => $newTotalClicks,
-            'daily_clicks' => $newDailyClicks,
-            'daily_clicks_date' => $today,
-        ];
+            $newTotalClicks = ((int) $locked->total_clicks) + 1;
+            $newDailyClicks = $isSameDay ? (((int) $locked->daily_clicks) + 1) : 1;
 
-        if ($this->desired_clicks > 0 && $newTotalClicks >= $this->desired_clicks) {
-            $updates['is_active'] = false;
-        }
+            $updates = [
+                'total_clicks' => $newTotalClicks,
+                'daily_clicks' => $newDailyClicks,
+                'daily_clicks_date' => $today,
+            ];
 
-        $this->update($updates);
+            if ($locked->desired_clicks > 0 && $newTotalClicks >= $locked->desired_clicks) {
+                $updates['is_active'] = false;
+            }
+
+            $locked->update($updates);
+            $this->refresh();
+        });
     }
 
     /**

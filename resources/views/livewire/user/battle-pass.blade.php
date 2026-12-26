@@ -1,6 +1,16 @@
 <div class="battle-pass-container">
     @if($season)
-        <div class="bg-gradient-to-br from-purple-900/40 to-indigo-900/40 rounded-2xl p-6 border border-purple-500/20">
+        @if(session()->has('success'))
+            <div class="mb-4 p-4 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-sm font-medium">
+                {{ session('success') }}
+            </div>
+        @endif
+        @if(session()->has('error'))
+            <div class="mb-4 p-4 rounded-xl bg-red-500/15 border border-red-500/30 text-red-700 dark:text-red-300 text-sm font-medium">
+                {{ session('error') }}
+            </div>
+        @endif
+        <div class="bg-gradient-to-br from-purple-900/90 to-indigo-900/90 rounded-2xl p-6 border border-purple-500/20">
             <!-- Header -->
             <div class="flex flex-col md:flex-row md:items-center justify-between mb-6 gap-4">
                 <div class="flex items-center gap-4">
@@ -74,92 +84,102 @@
                     </div>
                 </div>
 
-                <!-- Rewards Track -->
+                <!-- Rewards Track (renders ALL rewards per level) -->
                 <div class="overflow-x-auto pb-4 -mx-2 px-2">
-                    <div class="flex gap-4" style="min-width: max-content;">
-                        @for($level = 1; $level <= min($season->max_level, 30); $level++)
+                    <div class="flex gap-4 items-end" style="min-width: max-content;">
+                        @for($level = 1; $level <= min($season->max_level ?? 30, 30); $level++)
                             @php
                                 $levelRewards = $season->rewards->where('level', $level);
-                                $freeReward = $levelRewards->where('is_premium', false)->first();
-                                $premiumReward = $levelRewards->where('is_premium', true)->first();
+                                $freeRewards = $levelRewards->where('is_premium', false)->values();
+                                $premiumRewards = $levelRewards->where('is_premium', true)->values();
                                 $isUnlocked = $progress->current_level >= $level;
-                                $canClaimFree = $isUnlocked && $freeReward && !$progress->hasClaimedReward($freeReward->id);
-                                $canClaimPremium = $isUnlocked && $premiumReward && $progress->has_premium && !$progress->hasClaimedReward($premiumReward->id);
                             @endphp
-                            
-                            <div class="flex flex-col items-center" style="width: 72px;">
-                                <!-- Premium Reward -->
-                                <div class="relative mb-2">
-                                    @if($premiumReward)
-                                        <div 
-                                            class="w-14 h-14 rounded-xl flex items-center justify-center transition-all relative
-                                                {{ $isUnlocked && $progress->has_premium 
-                                                    ? ($progress->hasClaimedReward($premiumReward->id) 
-                                                        ? 'bg-amber-600/30 border-2 border-amber-500/50' 
-                                                        : 'bg-gradient-to-br from-amber-500 to-orange-600 hover:scale-110 cursor-pointer') 
-                                                    : 'bg-gray-700/50 border border-gray-600' }}"
-                                            @if($canClaimPremium) 
-                                                wire:click="claimReward({{ $premiumReward->id }})"
-                                                wire:loading.attr="disabled"
-                                            @endif
-                                            title="{{ $premiumReward->display_text }}"
-                                        >
-                                            <span class="text-xl">{{ $premiumReward->reward_icon ?? '🎁' }}</span>
-                                            @if(!$progress->has_premium)
-                                                <div class="absolute inset-0 flex items-center justify-center bg-black/50 rounded-xl">
-                                                    <span class="material-symbols-outlined text-gray-400 text-sm">lock</span>
-                                                </div>
-                                            @endif
-                                            @if($progress->hasClaimedReward($premiumReward->id))
-                                                <div class="absolute -top-1 -right-1 w-4 h-4 bg-green-500 rounded-full flex items-center justify-center">
-                                                    <span class="material-symbols-outlined text-white" style="font-size: 10px;">check</span>
-                                                </div>
-                                            @endif
+
+                            <div class="flex flex-col items-center justify-end" style="min-width: 76px;">
+                                <!-- Premium Rewards -->
+                                <div class="flex flex-col items-center gap-2 mb-2 min-h-[56px] justify-end">
+                                    @forelse($premiumRewards as $premiumReward)
+                                        @php
+                                            $isClaimed = $progress->hasClaimedReward($premiumReward->id);
+                                            $canClaimPremium = $isUnlocked && $progress->has_premium && !$isClaimed;
+                                        @endphp
+                                        <div class="relative">
+                                            <div
+                                                class="w-14 h-14 rounded-xl flex items-center justify-center transition-all relative
+                                                    {{ $isUnlocked && $progress->has_premium
+                                                        ? ($isClaimed
+                                                            ? 'bg-amber-600/30 border-2 border-amber-500/50'
+                                                            : 'bg-gradient-to-br from-amber-500 to-orange-600 hover:scale-110 cursor-pointer')
+                                                        : 'bg-gray-700/50 border border-gray-600' }}"
+                                                @if($canClaimPremium)
+                                                    wire:click="claimReward({{ $premiumReward->id }})"
+                                                    wire:loading.attr="disabled"
+                                                @endif
+                                                title="{{ $premiumReward->display_text }}"
+                                            >
+                                                <span class="text-xl">{{ $premiumReward->reward_icon ?? '🎁' }}</span>
+                                                @if(!$progress->has_premium)
+                                                    <div class="absolute inset-0 flex items-center justify-center bg-black/50 rounded-xl">
+                                                        <span class="material-symbols-outlined text-gray-400 text-sm">lock</span>
+                                                    </div>
+                                                @endif
+                                                @if($isClaimed)
+                                                    <div class="absolute -top-1 -right-1 w-4 h-4 bg-green-500 rounded-full flex items-center justify-center">
+                                                        <span class="material-symbols-outlined text-white" style="font-size: 10px;">check</span>
+                                                    </div>
+                                                @endif
+                                            </div>
+                                            <div class="absolute -top-1 -left-1 w-4 h-4 bg-amber-500 rounded flex items-center justify-center">
+                                                <span style="font-size: 8px;">⭐</span>
+                                            </div>
                                         </div>
-                                        <div class="absolute -top-1 -left-1 w-4 h-4 bg-amber-500 rounded flex items-center justify-center">
-                                            <span style="font-size: 8px;">⭐</span>
-                                        </div>
-                                    @else
+                                    @empty
                                         <div class="w-14 h-14"></div>
-                                    @endif
+                                    @endforelse
                                 </div>
-                                
+
                                 <!-- Level Number -->
                                 <div class="w-7 h-7 rounded-full {{ $isUnlocked ? 'bg-purple-600' : 'bg-gray-700' }} flex items-center justify-center text-white text-xs font-bold mb-2">
                                     {{ $level }}
                                 </div>
-                                
-                                <!-- Free Reward -->
-                                <div class="relative">
-                                    @if($freeReward)
-                                        <div 
-                                            class="w-14 h-14 rounded-xl flex items-center justify-center transition-all relative
-                                                {{ $isUnlocked 
-                                                    ? ($progress->hasClaimedReward($freeReward->id) 
-                                                        ? 'bg-purple-600/30 border-2 border-purple-500/50' 
-                                                        : 'bg-gradient-to-br from-purple-500 to-indigo-600 hover:scale-110 cursor-pointer') 
-                                                    : 'bg-gray-700/50 border border-gray-600' }}"
-                                            @if($canClaimFree) 
-                                                wire:click="claimReward({{ $freeReward->id }})"
-                                                wire:loading.attr="disabled"
-                                            @endif
-                                            title="{{ $freeReward->display_text }}"
-                                        >
-                                            <span class="text-xl">{{ $freeReward->reward_icon ?? '🎁' }}</span>
-                                            @if(!$isUnlocked)
-                                                <div class="absolute inset-0 flex items-center justify-center bg-black/30 rounded-xl">
-                                                    <span class="material-symbols-outlined text-gray-400 text-sm">lock</span>
-                                                </div>
-                                            @endif
-                                            @if($progress->hasClaimedReward($freeReward->id))
-                                                <div class="absolute -top-1 -right-1 w-4 h-4 bg-green-500 rounded-full flex items-center justify-center">
-                                                    <span class="material-symbols-outlined text-white" style="font-size: 10px;">check</span>
-                                                </div>
-                                            @endif
+
+                                <!-- Free Rewards -->
+                                <div class="flex flex-col items-center gap-2 min-h-[56px] justify-start">
+                                    @forelse($freeRewards as $freeReward)
+                                        @php
+                                            $isClaimed = $progress->hasClaimedReward($freeReward->id);
+                                            $canClaimFree = $isUnlocked && !$isClaimed;
+                                        @endphp
+                                        <div class="relative">
+                                            <div
+                                                class="w-14 h-14 rounded-xl flex items-center justify-center transition-all relative
+                                                    {{ $isUnlocked
+                                                        ? ($isClaimed
+                                                            ? 'bg-purple-600/30 border-2 border-purple-500/50'
+                                                            : 'bg-gradient-to-br from-purple-500 to-indigo-600 hover:scale-110 cursor-pointer')
+                                                        : 'bg-gray-700/50 border border-gray-600' }}"
+                                                @if($canClaimFree)
+                                                    wire:click="claimReward({{ $freeReward->id }})"
+                                                    wire:loading.attr="disabled"
+                                                @endif
+                                                title="{{ $freeReward->display_text }}"
+                                            >
+                                                <span class="text-xl">{{ $freeReward->reward_icon ?? '🎁' }}</span>
+                                                @if(!$isUnlocked)
+                                                    <div class="absolute inset-0 flex items-center justify-center bg-black/30 rounded-xl">
+                                                        <span class="material-symbols-outlined text-gray-400 text-sm">lock</span>
+                                                    </div>
+                                                @endif
+                                                @if($isClaimed)
+                                                    <div class="absolute -top-1 -right-1 w-4 h-4 bg-green-500 rounded-full flex items-center justify-center">
+                                                        <span class="material-symbols-outlined text-white" style="font-size: 10px;">check</span>
+                                                    </div>
+                                                @endif
+                                            </div>
                                         </div>
-                                    @else
+                                    @empty
                                         <div class="w-14 h-14"></div>
-                                    @endif
+                                    @endforelse
                                 </div>
                             </div>
                         @endfor
@@ -225,12 +245,18 @@
                         </li>
                     </ul>
                     
-                    <div class="bg-gray-700/50 rounded-xl p-4 mb-6">
+                    <div class="bg-gray-700/50 rounded-xl p-4 mb-4">
                         <div class="text-center">
                             <div class="text-3xl font-bold text-amber-400">{{ number_format($season->premium_price_points) }} Points</div>
-                            <div class="text-sm text-gray-400">or ${{ number_format($season->premium_price_money, 2) }}</div>
+                            <div class="text-xs text-gray-400 mt-1">Your Balance: {{ number_format(auth()->user()->gamification_points ?? 0) }} Points</div>
                         </div>
                     </div>
+
+                    @if(session()->has('error'))
+                        <div class="mb-4 p-3 rounded-lg bg-red-500/20 border border-red-500/40 text-red-300 text-xs text-center">
+                            {{ session('error') }}
+                        </div>
+                    @endif
                     
                     <div class="flex gap-3">
                         <button 

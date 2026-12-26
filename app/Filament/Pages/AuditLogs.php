@@ -3,13 +3,14 @@
 namespace App\Filament\Pages;
 
 use App\Models\AuditLog;
+use Filament\Forms\Components\DatePicker;
 use Filament\Pages\Page;
+use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
-use Filament\Tables\Table;
-use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 
 class AuditLogs extends Page implements HasTable
@@ -29,38 +30,36 @@ class AuditLogs extends Page implements HasTable
             ->query(AuditLog::query()->with(['user'])->latest())
             ->columns([
                 TextColumn::make('created_at')
-                    ->label('Date')
-                    ->dateTime('M d, Y H:i')
+                    ->label('Tarih')
+                    ->dateTime('d.m.Y H:i')
                     ->sortable(),
 
                 TextColumn::make('action_label')
-                    ->label('Action')
+                    ->label('İşlem')
                     ->searchable(query: function (Builder $query, string $search): Builder {
                         return $query->where('action', 'like', "%{$search}%");
                     }),
 
                 TextColumn::make('user.name')
-                    ->label('User')
-                    ->default('System/Guest')
+                    ->label('Kullanıcı')
+                    ->default('Sistem / Misafir')
                     ->searchable(),
 
                 TextColumn::make('description')
-                    ->label('Description')
-                    ->limit(50)
-                    ->tooltip(function (AuditLog $record): string {
-                        return $record->description ?? '';
-                    })
+                    ->label('Açıklama')
+                    ->limit(60)
+                    ->tooltip(fn (AuditLog $record): string => $record->description ?? '')
                     ->searchable(),
 
                 TextColumn::make('ip_address')
-                    ->label('IP Address')
+                    ->label('IP Adresi')
                     ->copyable()
                     ->toggleable(),
 
                 TextColumn::make('method')
-                    ->label('Method')
+                    ->label('Metot')
                     ->badge()
-                    ->color(fn (string $state): string => match ($state) {
+                    ->color(fn (?string $state): string => match ($state) {
                         'GET' => 'gray',
                         'POST' => 'success',
                         'PUT', 'PATCH' => 'warning',
@@ -71,18 +70,20 @@ class AuditLogs extends Page implements HasTable
             ])
             ->filters([
                 SelectFilter::make('action')
-                    ->label('Action Type')
+                    ->label('İşlem Türü')
                     ->options([
-                        'login' => 'Login',
-                        'logout' => 'Logout',
-                        'login_failed' => 'Failed Login',
-                        'withdrawal_request' => 'Withdrawal Request',
-                        'withdrawal_approved' => 'Withdrawal Approved',
-                        'withdrawal_rejected' => 'Withdrawal Rejected',
-                        'user_deactivated' => 'User Deactivated',
-                        'user_reactivated' => 'User Reactivated',
-                        'admin_impersonate' => 'Admin Impersonation',
-                        'settings_changed' => 'Settings Changed',
+                        'login' => 'Giriş',
+                        'logout' => 'Çıkış',
+                        'login_failed' => 'Başarısız Giriş',
+                        'withdrawal_request' => 'Çekim Talebi',
+                        'withdrawal_approved' => 'Çekim Onayı',
+                        'withdrawal_rejected' => 'Çekim Reddi',
+                        'balance_adjusted' => 'Bakiye Düzeltme',
+                        'user_deactivated' => 'Hesap Dondurma',
+                        'user_banned' => 'Hesap Yasaklama',
+                        'user_reactivated' => 'Hesap Aktifleştirme',
+                        'admin_impersonate' => 'Kullanıcı Taklidi (Impersonation)',
+                        'settings_changed' => 'Ayar Değişikliği',
                     ]),
 
                 SelectFilter::make('user_id')
@@ -92,19 +93,17 @@ class AuditLogs extends Page implements HasTable
 
                 Filter::make('created_at')
                     ->form([
-                        \Filament\Forms\Components\DatePicker::make('from')
-                            ->label('From'),
-                        \Filament\Forms\Components\DatePicker::make('until')
-                            ->label('Until'),
+                        DatePicker::make('from')->label('Başlangıç Tarihi'),
+                        DatePicker::make('until')->label('Bitiş Tarihi'),
                     ])
                     ->query(function (Builder $query, array $data): Builder {
                         return $query
                             ->when(
-                                $data['from'],
+                                $data['from'] ?? null,
                                 fn (Builder $query, $date): Builder => $query->whereDate('created_at', '>=', $date),
                             )
                             ->when(
-                                $data['until'],
+                                $data['until'] ?? null,
                                 fn (Builder $query, $date): Builder => $query->whereDate('created_at', '<=', $date),
                             );
                     }),

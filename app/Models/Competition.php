@@ -113,7 +113,7 @@ class Competition extends Model
     }
 
     /**
-     * Distribute rewards after competition ends
+     * Distribute rewards after competition ends (idempotent & atomic)
      */
     public function distributeRewards(): int
     {
@@ -123,37 +123,62 @@ class Competition extends Model
 
         $this->calculateRanks();
         $rewardsGiven = 0;
+        $prizeStructure = is_array($this->prize_structure) ? $this->prize_structure : [];
 
-        $entries = $this->entries()
+        if (empty($prizeStructure)) {
+            return 0;
+        }
+
+        $badgeExists = $this->badge_reward_id
+            && GamificationReward::where('id', $this->badge_reward_id)->exists();
+
+        $entryIds = $this->entries()
             ->where('reward_claimed', false)
             ->whereNotNull('rank')
-            ->get();
+            ->pluck('id');
 
-        foreach ($entries as $entry) {
-            foreach ($this->prize_structure as $prize) {
-                if ($entry->rank == $prize['rank'] || 
-                    (isset($prize['rank_to']) && $entry->rank >= $prize['rank'] && $entry->rank <= $prize['rank_to'])) {
-                    
-                    // Award points
-                    if (isset($prize['points']) && $prize['points'] > 0) {
-                        $entry->user->gamification_points += $prize['points'];
-                        $entry->user->save();
-                    }
+        foreach ($entryIds as $entryId) {
+            $claimed = \Illuminate\Support\Facades\DB::transaction(function () use ($entryId, $prizeStructure, $badgeExists) {
+                $entry = CompetitionEntry::where('id', $entryId)
+                    ->where('reward_claimed', false)
+                    ->lockForUpdate()
+                    ->first();
 
-                    // Award badge for winner
-                    if ($entry->rank == 1 && $this->badge_reward_id) {
-                        UserInventory::create([
-                            'user_id' => $entry->user_id,
-                            'reward_id' => $this->badge_reward_id,
-                            'is_active' => true,
-                        ]);
-                    }
-
-                    $entry->reward_claimed = true;
-                    $entry->save();
-                    $rewardsGiven++;
-                    break;
+                if (!$entry || !$entry->rank) {
+                    return false;
                 }
+
+                foreach ($prizeStructure as $prize) {
+                    $rankFrom = (int) ($prize['rank'] ?? 0);
+                    $rankTo = isset($prize['rank_to']) && $prize['rank_to'] ? (int) $prize['rank_to'] : null;
+
+                    if ($entry->rank == $rankFrom || ($rankTo !== null && $entry->rank >= $rankFrom && $entry->rank <= $rankTo)) {
+                        $points = (int) ($prize['points'] ?? 0);
+                        if ($points > 0) {
+                            User::where('id', $entry->user_id)->increment('gamification_points', $points);
+                        }
+
+                        if ($entry->rank == 1 && $badgeExists) {
+                            UserInventory::firstOrCreate(
+                                [
+                                    'user_id' => $entry->user_id,
+                                    'reward_id' => $this->badge_reward_id,
+                                ],
+                                ['is_active' => true]
+                            );
+                        }
+
+                        $entry->reward_claimed = true;
+                        $entry->save();
+                        return true;
+                    }
+                }
+
+                return false;
+            });
+
+            if ($claimed) {
+                $rewardsGiven++;
             }
         }
 
@@ -166,11 +191,25 @@ class Competition extends Model
     public function getTypeLabelAttribute(): string
     {
         return match ($this->type) {
-            'clicks' => 'En Çok Tıklama',
-            'links' => 'En Çok Link',
-            'referrals' => 'En Çok Referans',
-            'earnings' => 'En Yüksek Kazanç',
-            default => $this->type,
+            'clicks' => 'Most Clicks',
+            'links' => 'Most Links Shortened',
+            'referrals' => 'Most Referrals',
+            'earnings' => 'Highest Earnings',
+            default => ucfirst((string) $this->type),
+        };
+    }
+
+    /**
+     * Get unit label for scores
+     */
+    public function getUnitLabelAttribute(): string
+    {
+        return match ($this->type) {
+            'clicks' => 'clicks',
+            'links' => 'links',
+            'referrals' => 'referrals',
+            'earnings' => 'USD',
+            default => 'points',
         };
     }
 }

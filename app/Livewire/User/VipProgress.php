@@ -23,31 +23,36 @@ class VipProgress extends Component
     public function loadVipData()
     {
         $user = Auth::user();
+        $user->loadMissing('vipLevel');
         $this->allLevels = VipLevel::getAllActive()->toArray();
-        
-        // Get current month's history
+
         $history = UserVipHistory::getCurrentMonth($user->id);
-        $this->currentEarnings = $history->earnings;
-        
-        // Get current VIP level
-        $this->currentLevel = VipLevel::getByEarnings($this->currentEarnings);
-        
-        // Find next level
+        $this->currentEarnings = max((float) $history->earnings, (float) ($user->monthly_earnings ?? 0));
+
+        $earnedLevel = VipLevel::getByEarnings($this->currentEarnings);
+        $userVipLevel = $user->vipLevel;
+
+        // Keep higher order between carryover user VIP level and current month earned level
+        if ($userVipLevel && (!$earnedLevel || $userVipLevel->order > $earnedLevel->order)) {
+            $this->currentLevel = $userVipLevel;
+        } else {
+            $this->currentLevel = $earnedLevel;
+        }
+
         if ($this->currentLevel) {
             $this->nextLevel = VipLevel::where('is_active', true)
                 ->where('order', '>', $this->currentLevel->order)
                 ->orderBy('order')
                 ->first();
-            
-            // Calculate progress to next level
+
             if ($this->nextLevel) {
-                $rangeStart = $this->currentLevel->min_earnings;
-                $rangeEnd = $this->nextLevel->min_earnings;
-                $progress = $this->currentEarnings - $rangeStart;
+                $rangeStart = (float) $this->currentLevel->min_earnings;
+                $rangeEnd = (float) $this->nextLevel->min_earnings;
+                $progress = max(0, $this->currentEarnings - $rangeStart);
                 $range = $rangeEnd - $rangeStart;
-                $this->progressPercent = $range > 0 ? min(100, ($progress / $range) * 100) : 0;
+                $this->progressPercent = $range > 0 ? max(0, min(100, ($progress / $range) * 100)) : 0;
             } else {
-                $this->progressPercent = 100; // Max level
+                $this->progressPercent = 100;
             }
         }
     }

@@ -84,7 +84,7 @@ class CompetitionService
     public function endCompetition(Competition $competition): array
     {
         if (!$competition->hasEnded()) {
-            return ['success' => false, 'message' => 'Yarışma henüz bitmedi'];
+            return ['success' => false, 'message' => 'Competition has not ended yet.'];
         }
 
         $rewardsGiven = $competition->distributeRewards();

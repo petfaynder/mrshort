@@ -30,46 +30,20 @@ class VisitorDetectionService
      */
     protected static function detectCountry(Request $request): ?string
     {
-        // Önce session'dan kontrol et
-        if (session()->has('visitor_country')) {
-            return session('visitor_country');
-        }
-        
-        // IP tabanlı ülke tespiti için geoip veya 3rd party API kullanılabilir
-        // Şimdilik basit bir header kontrolü yapalım
-        $countryCode = null;
-        
-        // CloudFlare CF-IPCountry header'ı (güvenilir edge header)
-        if ($request->header('CF-IPCountry')) {
-            $countryCode = strtoupper($request->header('CF-IPCountry'));
-        }
-        // Not: X-Country gibi istemci tarafından sahtelenebilen header'lara güvenilmez.
-        
-        // Ülke kodunu doğrula
-        if ($countryCode && $countryCode !== 'XX') {
-            $country = Country::where('iso_code', $countryCode)->first();
-            if ($country) {
-                session(['visitor_country' => $countryCode]);
-                return $countryCode;
-            }
+        $cacheIp = $request->ip() ?: 'unknown';
+        $sessionKey = 'visitor_country_' . md5($cacheIp . '|' . (string) $request->header('CF-IPCountry', ''));
+
+        if (session()->has($sessionKey)) {
+            return session($sessionKey);
         }
 
-        // Fallback to GeoIPService when CF-IPCountry header is absent
-        try {
-            $ip = $request->ip();
-            if ($ip && !in_array($ip, ['127.0.0.1', '::1'], true)) {
-                $geo = app(\App\Services\GeoIPService::class)->getCountryInfo($ip);
-                if (!empty($geo['iso_code'])) {
-                    $iso = strtoupper($geo['iso_code']);
-                    session(['visitor_country' => $iso]);
-                    return $iso;
-                }
-            }
-        } catch (\Throwable $e) {
-            // Ignore GeoIP fallback failure
+        $iso = app(\App\Services\GeoIPService::class)->detectCountryCode($request, $request->ip());
+        if ($iso) {
+            session([$sessionKey => $iso]);
+            return $iso;
         }
-        
-        return null; // Tespit edilemedi
+
+        return null;
     }
     
     /**

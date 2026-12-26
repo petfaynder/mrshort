@@ -90,9 +90,11 @@ class Achievements extends Component
     {
         $user = Auth::user();
         
-        // Get a random active goal that user hasn't completed yet as "featured"
-        // Priority: goals from 'weekly' category, then 'milestone', then any
-        $completedGoalIds = $user->achievements()->pluck('goal_id')->toArray();
+        // Only exclude goals that are ACTUALLY completed (completed_at is not null)
+        $completedGoalIds = $user->achievements()
+            ->whereNotNull('completed_at')
+            ->pluck('goal_id')
+            ->toArray();
         
         $query = GamificationGoal::where('is_active', true)
             ->whereNotIn('id', $completedGoalIds);
@@ -134,24 +136,29 @@ class Achievements extends Component
     
     private function calculateGoalProgress($user, $goal)
     {
-        return match($goal->type) {
+        $storedProgress = (float) ($user->achievements()->where('goal_id', $goal->id)->value('current_value') ?? 0);
+
+        $computed = match($goal->type) {
             'shorten_links' => $user->links()->count(),
-            // Fix: links()->sum('clicks') was always 0 because 'clicks' is in link_clicks table, not links table.
-            // Use a proper subquery count via the linkClicks relationship.
             'clicks'        => \App\Models\LinkClick::whereIn(
                                 'link_id',
                                 $user->links()->pluck('id')
                                )->where('is_skipped', false)->count(),
             'referrals'     => \App\Models\User::where('referred_by_user_id', $user->id)->count(),
-            'earnings'      => ($user->link_earnings ?? 0) + ($user->referral_earnings ?? 0),
+            'earnings', 'earn_money' => ($user->link_earnings ?? 0) + ($user->referral_earnings ?? 0),
             default         => 0,
         };
+
+        return max($storedProgress, $computed);
     }
     
     public function loadGoalCollections()
     {
         $user = Auth::user();
-        $userAchievements = $user->achievements()->pluck('goal_id')->toArray();
+        $userAchievements = $user->achievements()
+            ->whereNotNull('completed_at')
+            ->pluck('goal_id')
+            ->toArray();
         
         // Define collections based on categories
         $collectionDefinitions = [
@@ -224,36 +231,75 @@ class Achievements extends Component
     public function claimStreakMilestone($milestoneId)
     {
         $userId = Auth::id();
-        $user = Auth::user();
-        
         $milestone = StreakMilestone::find($milestoneId);
-        if (!$milestone) return;
 
-        // Check if already claimed
-        if (UserStreakMilestone::where('user_id', $userId)->where('milestone_id', $milestoneId)->exists()) {
+        if (!$milestone) {
             return;
         }
 
-        // Check if user has enough streak days
-        if (($user->current_streak ?? 0) < $milestone->days_required) {
-            return;
-        }
+        $claimed = \Illuminate\Support\Facades\DB::transaction(function () use ($userId, $milestone) {
+            $lockedUser = \App\Models\User::where('id', $userId)->lockForUpdate()->first();
+            if (!$lockedUser) {
+                return false;
+            }
 
-        // Claim the milestone
-        UserStreakMilestone::create([
-            'user_id' => $userId,
-            'milestone_id' => $milestoneId,
-            'claimed_at' => now(),
-        ]);
+            if (UserStreakMilestone::where('user_id', $userId)->where('milestone_id', $milestone->id)->exists()) {
+                return false;
+            }
 
-        // Give rewards
-        $user->gamification_points += $milestone->points_reward;
-        
-        if ($milestone->bonus_type === 'streak_freeze') {
-            $user->streak_freeze_available = ($user->streak_freeze_available ?? 0) + ($milestone->bonus_value ?? 1);
+            if (($lockedUser->current_streak ?? 0) < $milestone->days_required) {
+                return false;
+            }
+
+            UserStreakMilestone::create([
+                'user_id' => $userId,
+                'milestone_id' => $milestone->id,
+            ]);
+
+            if ($milestone->points_reward > 0) {
+                $lockedUser->increment('gamification_points', (int) $milestone->points_reward);
+            }
+
+            if ($milestone->badge_reward_id && \App\Models\GamificationReward::where('id', $milestone->badge_reward_id)->exists()) {
+                \App\Models\UserInventory::firstOrCreate(
+                    ['user_id' => $userId, 'reward_id' => $milestone->badge_reward_id],
+                    ['is_active' => true]
+                );
+            }
+
+            if ($milestone->bonus_type === 'streak_freeze') {
+                $lockedUser->increment('streak_freeze_available', max(1, (int) ($milestone->bonus_value ?? 1)));
+            } elseif ($milestone->bonus_type === 'xp_boost') {
+                $boostPercent = max(5, (int) ($milestone->bonus_value ?? 10));
+                $xpReward = \App\Models\GamificationReward::firstOrCreate(
+                    ['type' => 'xp_booster', 'value' => $boostPercent, 'name' => "Streak +{$boostPercent}% XP Booster (24h)"],
+                    [
+                        'description' => "Increases earned XP by {$boostPercent}% for 24 hours.",
+                        'is_active' => true,
+                        'reward_config' => [
+                            'duration_hours' => 24,
+                            'boost_percentage' => $boostPercent,
+                            'icon' => 'local_fire_department',
+                            'bg_color' => 'bg-red-100 dark:bg-red-900/50',
+                            'icon_color' => 'text-red-500',
+                        ],
+                    ]
+                );
+                \App\Models\UserInventory::create([
+                    'user_id' => $userId,
+                    'reward_id' => $xpReward->id,
+                    'is_active' => true,
+                    'expires_at' => now()->addHours(24),
+                ]);
+            }
+
+            return true;
+        });
+
+        if ($claimed) {
+            Auth::user()?->refresh();
+            $this->dispatch('notify', message: 'Streak milestone reward claimed!', type: 'success');
         }
-        
-        $user->save();
 
         $this->loadStreakMilestones();
         $this->dispatch('refresh-user-dashboard');

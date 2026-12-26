@@ -24,26 +24,31 @@ class AutoBanDeactivatedUsers extends Command
     public function handle(): int
     {
         $thirtyDaysAgo = Carbon::now()->subDays(30);
-        
-        $usersToban = User::where('status', 'deactivated')
+        $count = 0;
+
+        User::where('status', 'deactivated')
             ->whereNotNull('deactivated_at')
             ->where('deactivated_at', '<', $thirtyDaysAgo)
-            ->get();
-        
-        $count = 0;
-        
-        foreach ($usersToban as $user) {
-            $user->update([
-                'status' => 'banned',
-                'deactivation_reason' => $user->deactivation_reason . ' [Auto-banned after 30 days of deactivation]',
-            ]);
-            $count++;
-            
-            $this->info("Banned user: {$user->email}");
-        }
-        
+            ->chunkById(200, function ($users) use (&$count) {
+                foreach ($users as $user) {
+                    $reason = trim((string) $user->deactivation_reason);
+                    $suffix = '[Auto-banned after 30 days of deactivation]';
+                    if (!str_contains($reason, $suffix)) {
+                        $reason = trim($reason . ' ' . $suffix);
+                    }
+
+                    $user->update([
+                        'status' => 'banned',
+                        'deactivation_reason' => $reason,
+                    ]);
+                    $count++;
+
+                    $this->info("Banned user: {$user->email}");
+                }
+            });
+
         $this->info("Total users banned: {$count}");
-        
+
         return Command::SUCCESS;
     }
 }

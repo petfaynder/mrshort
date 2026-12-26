@@ -51,7 +51,7 @@ class DefaultCampaignTemplateSeeder extends Seeder
             'ad_type' => AdType::Banner,
             'ad_data' => [
                 'size' => '728x90',
-                'url' => route('register'),
+                'url' => '/register',
             ],
         ]);
 
@@ -59,7 +59,7 @@ class DefaultCampaignTemplateSeeder extends Seeder
             'ad_type' => AdType::Banner,
             'ad_data' => [
                 'size' => '300x250',
-                'url' => route('payout.rates'),
+                'url' => '/payout-rates',
             ],
         ]);
 
@@ -76,7 +76,7 @@ class DefaultCampaignTemplateSeeder extends Seeder
             'ad_type' => AdType::Banner,
             'ad_data' => [
                 'size' => '300x250',
-                'url' => route('register'),
+                'url' => '/register',
             ],
         ]);
     }

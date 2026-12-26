@@ -2,18 +2,19 @@
 
 namespace App\Filament\Resources\UserResource\RelationManagers;
 
+use App\Models\Link;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
 use Filament\Tables\Table;
-use App\Models\Link;
 
 class LinksRelationManager extends RelationManager
 {
     protected static string $relationship = 'links';
 
-    protected static ?string $title = 'Links';
+    protected static ?string $title = 'Kısaltılan Linkler';
 
     protected static ?string $icon = 'heroicon-o-link';
 
@@ -22,7 +23,7 @@ class LinksRelationManager extends RelationManager
         return $form
             ->schema([
                 Forms\Components\TextInput::make('original_url')
-                    ->label('Destination URL')
+                    ->label('Hedef URL')
                     ->required()
                     ->url()
                     ->maxLength(2000),
@@ -32,7 +33,11 @@ class LinksRelationManager extends RelationManager
                     ->nullable()
                     ->unique(ignoreRecord: true),
                 Forms\Components\TextInput::make('title')
+                    ->label('Başlık')
                     ->maxLength(255),
+                Forms\Components\Toggle::make('is_blocked')
+                    ->label('Engelli (DMCA / İhlal)')
+                    ->default(false),
             ]);
     }
 
@@ -40,20 +45,22 @@ class LinksRelationManager extends RelationManager
     {
         return $table
             ->recordTitleAttribute('code')
+            ->defaultSort('created_at', 'desc')
             ->columns([
                 Tables\Columns\TextColumn::make('code')
                     ->searchable()
                     ->sortable()
-                    ->label('Short Link')
+                    ->label('Kısa Link')
                     ->formatStateUsing(fn (Link $record) => $record->shortLink())
                     ->copyable()
                     ->copyableState(fn (Link $record) => $record->shortLink()),
                 Tables\Columns\TextColumn::make('original_url')
-                    ->label('Destination')
+                    ->label('Hedef URL')
                     ->limit(40)
                     ->searchable()
                     ->tooltip(fn (Link $record) => $record->original_url),
                 Tables\Columns\TextColumn::make('clicks')
+                    ->label('Tıklama')
                     ->numeric()
                     ->sortable(),
                 Tables\Columns\IconColumn::make('is_hidden')
@@ -62,34 +69,57 @@ class LinksRelationManager extends RelationManager
                     ->falseIcon('heroicon-o-eye')
                     ->trueColor('warning')
                     ->falseColor('success')
-                    ->label('Hidden'),
+                    ->label('Gizli'),
                 Tables\Columns\IconColumn::make('is_blocked')
                     ->boolean()
                     ->trueColor('danger')
                     ->falseColor('success')
-                    ->label('Blocked'),
+                    ->label('Engelli'),
                 Tables\Columns\TextColumn::make('created_at')
-                    ->dateTime()
+                    ->label('Oluşturulma')
+                    ->dateTime('d.m.Y H:i')
                     ->sortable(),
             ])
-            ->filters([
-                //
-            ])
             ->headerActions([
-                Tables\Actions\CreateAction::make(),
+                Tables\Actions\CreateAction::make()->label('Yeni Link'),
             ])
             ->actions([
-                Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+                Tables\Actions\Action::make('toggle_block')
+                    ->label(fn (Link $record): string => $record->is_blocked ? 'Engeli Kaldır' : 'Engelle')
+                    ->icon(fn (Link $record): string => $record->is_blocked ? 'heroicon-o-lock-open' : 'heroicon-o-no-symbol')
+                    ->color(fn (Link $record): string => $record->is_blocked ? 'success' : 'warning')
+                    ->requiresConfirmation()
+                    ->action(function (Link $record): void {
+                        $record->update(['is_blocked' => !$record->is_blocked]);
+                        Notification::make()
+                            ->title($record->is_blocked ? 'Link engellendi' : 'Link engeli kaldırıldı')
+                            ->success()
+                            ->send();
+                    }),
+                Tables\Actions\EditAction::make()->label('Düzenle'),
                 Tables\Actions\Action::make('visit')
-                    ->label('Visit')
+                    ->label('Hedefe Git')
                     ->icon('heroicon-o-arrow-top-right-on-square')
                     ->url(fn (Link $record): string => $record->original_url ?? '#')
                     ->openUrlInNewTab(),
+                Tables\Actions\DeleteAction::make()->label('Sil'),
             ])
             ->bulkActions([
-                Tables\Actions\DeleteBulkAction::make(),
+                Tables\Actions\BulkActionGroup::make([
+                    Tables\Actions\BulkAction::make('block_selected')
+                        ->label('Seçilenleri Engelle')
+                        ->icon('heroicon-o-no-symbol')
+                        ->color('warning')
+                        ->requiresConfirmation()
+                        ->action(fn (\Illuminate\Database\Eloquent\Collection $records) => $records->each->update(['is_blocked' => true])),
+                    Tables\Actions\BulkAction::make('unblock_selected')
+                        ->label('Engeli Kaldır')
+                        ->icon('heroicon-o-lock-open')
+                        ->color('success')
+                        ->requiresConfirmation()
+                        ->action(fn (\Illuminate\Database\Eloquent\Collection $records) => $records->each->update(['is_blocked' => false])),
+                    Tables\Actions\DeleteBulkAction::make(),
+                ]),
             ]);
     }
 }
-

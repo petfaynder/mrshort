@@ -8,9 +8,9 @@ use Carbon\Carbon;
 
 class Announcements extends Component
 {
-    protected $layout = 'components.user-dashboard-layout'; // Layout'u belirt
+    protected $layout = 'components.user-dashboard-layout';
 
-    public $announcements; // Property to hold active announcements
+    public $announcements;
 
     public function mount()
     {
@@ -25,15 +25,16 @@ class Announcements extends Component
     private function loadAnnouncements()
     {
         $this->announcements = Announcement::where('is_active', true)
-                                            ->where(function ($query) {
-                                                $query->whereNull('published_at')
-                                                      ->orWhere('published_at', '<=', Carbon::now());
-                                            })
-                                            ->where(function ($query) {
-                                                $query->whereNull('expires_at')
-                                                      ->orWhere('expires_at', '>=', Carbon::now());
-                                            })
-                                            ->latest()
-                                            ->get();
+            ->where('is_notification', false)
+            ->where(function ($query) {
+                $query->whereNull('published_at')
+                    ->orWhere('published_at', '<=', Carbon::now());
+            })
+            ->where(function ($query) {
+                $query->whereNull('expires_at')
+                    ->orWhere('expires_at', '>=', Carbon::now());
+            })
+            ->latest()
+            ->get();
     }
 }

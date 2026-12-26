@@ -23,10 +23,10 @@ class ListLinkClicks extends ListRecords
             $agg = LinkClick::query()
                 ->selectRaw('
                     COUNT(*) as all_cnt,
-                    SUM(CASE WHEN cpm_rate > 0 AND is_skipped = 0 AND (is_bot = 0 OR is_bot IS NULL) THEN 1 ELSE 0 END) as paid_cnt,
-                    SUM(CASE WHEN is_skipped = 1 THEN 1 ELSE 0 END) as sampled_cnt,
-                    SUM(CASE WHEN cpm_rate <= 0 AND is_skipped = 0 AND (is_bot = 0 OR is_bot IS NULL) THEN 1 ELSE 0 END) as unpaid_cnt,
-                    SUM(CASE WHEN is_bot = 1 THEN 1 ELSE 0 END) as bot_cnt
+                    SUM(CASE WHEN cpm_rate > 0 AND is_skipped = false AND (is_bot = false OR is_bot IS NULL) THEN 1 ELSE 0 END) as paid_cnt,
+                    SUM(CASE WHEN is_skipped = true THEN 1 ELSE 0 END) as sampled_cnt,
+                    SUM(CASE WHEN cpm_rate <= 0 AND is_skipped = false AND (is_bot = false OR is_bot IS NULL) THEN 1 ELSE 0 END) as unpaid_cnt,
+                    SUM(CASE WHEN is_bot = true THEN 1 ELSE 0 END) as bot_cnt
                 ')
                 ->first();
 

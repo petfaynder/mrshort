@@ -2,7 +2,6 @@
 
 namespace App\Http\Middleware;
 
-use App\Models\SiteSetting;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -27,32 +26,34 @@ class CheckMaintenanceMode
      */
     public function handle(Request $request, Closure $next): Response
     {
-        // Skip maintenance check for excluded paths FIRST
         foreach ($this->except as $pattern) {
             if ($request->is($pattern)) {
                 return $next($request);
             }
         }
-        
-        // Check if maintenance mode is enabled (uses cached setting() helper instead of uncached per-request DB query)
+
+        if (
+            ($request->hasSession() && $request->session()->has('impersonating_from_admin_id'))
+            || session()->has('impersonating_from_admin_id')
+        ) {
+            return $next($request);
+        }
+
         $maintenanceMode = filter_var(setting('maintenance_mode', false), FILTER_VALIDATE_BOOLEAN);
-        
+
         if ($maintenanceMode) {
-            // Allow authenticated admins
             if (auth()->check() && auth()->user()->is_admin) {
                 return $next($request);
             }
-            
-            // Get maintenance message
-            $message = SiteSetting::get('maintenance_message', 'We are currently performing maintenance. Please check back soon.');
-            
-            // Return maintenance view
+
+            $message = setting('maintenance_message', 'We are currently performing maintenance. Please check back soon.');
+
             return response()->view('errors.maintenance', [
                 'message' => $message,
-                'siteName' => SiteSetting::get('site_name', config('app.name')),
+                'siteName' => setting('site_name', config('app.name')),
             ], 503);
         }
-        
+
         return $next($request);
     }
 }

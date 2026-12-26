@@ -4,8 +4,9 @@
 <div>
     <main class="w-full">
         <div class="layout-content-container flex flex-col w-full max-w-[1200px] flex-1 mx-auto">
-            <div class="flex flex-wrap justify-between gap-3 p-4">
-                <p class="text-white text-2xl sm:text-4xl font-black leading-tight tracking-[-0.033em]">Achievements Collection</p>
+            <div class="flex flex-wrap items-center justify-between gap-3 p-4">
+                <p class="text-slate-900 dark:text-white text-2xl sm:text-4xl font-black leading-tight tracking-[-0.033em]">Achievements Collection</p>
+                <livewire:user.share-link buttonLabel="Quick Share & Earn" />
             </div>
             
             @if($featuredGoal)

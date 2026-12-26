@@ -68,20 +68,17 @@
             <div class="flex justify-between items-center mb-4">
                 <h3 class="text-lg font-semibold">Günlük Tıklama Trendleri</h3>
                 <x-filament::button wire:click="exportCsv('time_trends')" size="sm" color="gray">
-                    CSV Export
+                    CSV İndir
                 </x-filament::button>
             </div>
-            @if($this->clicksOverTime->count() > 0)
-                <div 
+            <div 
                 wire:ignore 
                 x-data="timeTrendsChart({ trendData: @js($this->clicksOverTime) })" 
                 class="p-4 relative min-h-[350px]"
             >
                 <div x-ref="chartdiv" style="width: 100%; height: 350px;"></div>
+                <p x-show="isEmpty" x-cloak class="text-gray-500 text-center py-8 absolute inset-x-0 top-1/3 pointer-events-none">Veri bulunamadı</p>
             </div>
-            @else
-                <p class="text-gray-500 text-center py-8">Veri bulunamadı</p>
-            @endif
         </x-filament::card>
     </div>
 
@@ -304,7 +301,10 @@
                 this.loadMap();
                 
                 Livewire.on('heatmap-data-updated', (event) => {
-                    this.updateData(event[0].data);
+                    const payload = Array.isArray(event) ? event[0] : event;
+                    if (payload?.data) {
+                        this.updateData(payload.data);
+                    }
                 });
             },
             destroy() {
@@ -378,11 +378,15 @@
             root: null,
             series: null,
             xAxis: null,
+            isEmpty: !trendData || trendData.length === 0,
             init() {
                 this.loadChart();
                 
                 Livewire.on('timechart-data-updated', (event) => {
-                    this.updateData(event[0].data);
+                    const payload = Array.isArray(event) ? event[0] : event;
+                    if (payload?.data) {
+                        this.updateData(payload.data);
+                    }
                 });
             },
             destroy() {
@@ -514,6 +518,7 @@
                 chart.appear(1000, 100);
             },
             updateData(data) {
+                this.isEmpty = !data || data.length === 0;
                 if (!this.series) return;
                 
                 let chartData = [];

@@ -13,15 +13,15 @@ class MysteryBoxSeeder extends Seeder
         // Add gamification settings
         GamificationSetting::updateOrCreate(
             ['setting_key' => 'mystery_boxes_enabled'],
-            ['setting_value' => '1', 'description' => 'Gizem kutuları aktif mi?']
+            ['setting_value' => '1', 'description' => 'Are mystery boxes enabled?']
         );
 
         // Bronze Box - every 50 links
         MysteryBox::updateOrCreate(
             ['tier' => 'bronze'],
             [
-                'name' => 'Bronz Kutu',
-                'description' => 'Temel ödüller içerir',
+                'name' => 'Bronze Box',
+                'description' => 'Contains basic rewards',
                 'icon' => '📦',
                 'color' => '#cd7f32',
                 'contents' => [
@@ -33,12 +33,12 @@ class MysteryBoxSeeder extends Seeder
             ]
         );
 
-        // Silver Box - every 1000 clicks
+        // Silver Box - every 1000 clicks / 5 referrals
         MysteryBox::updateOrCreate(
             ['tier' => 'silver'],
             [
-                'name' => 'Gümüş Kutu',
-                'description' => 'Orta seviye ödüller',
+                'name' => 'Silver Box',
+                'description' => 'Contains mid-tier rewards',
                 'icon' => '🎁',
                 'color' => '#c0c0c0',
                 'contents' => [
@@ -50,12 +50,12 @@ class MysteryBoxSeeder extends Seeder
             ]
         );
 
-        // Gold Box - weekly all challenges
+        // Gold Box - weekly all challenges / shop
         MysteryBox::updateOrCreate(
             ['tier' => 'gold'],
             [
-                'name' => 'Altın Kutu',
-                'description' => 'Değerli ödüller',
+                'name' => 'Gold Box',
+                'description' => 'Contains valuable rewards',
                 'icon' => '✨',
                 'color' => '#ffd700',
                 'contents' => [
@@ -67,12 +67,12 @@ class MysteryBoxSeeder extends Seeder
             ]
         );
 
-        // Diamond Box - monthly top 10
+        // Diamond Box - monthly top 10 / Battle Pass / shop
         MysteryBox::updateOrCreate(
             ['tier' => 'diamond'],
             [
-                'name' => 'Elmas Kutu',
-                'description' => 'En değerli ödüller',
+                'name' => 'Diamond Box',
+                'description' => 'Contains ultimate rewards',
                 'icon' => '💎',
                 'color' => '#b9f2ff',
                 'contents' => [

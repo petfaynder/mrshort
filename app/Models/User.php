@@ -110,6 +110,9 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
             'telegram_bonus_verified_at' => 'datetime',
             'telegram_bonus_failed_at' => 'datetime',
             'telegram_bonus_decision_made' => 'boolean',
+            // Privacy & preferences
+            'allow_analytics' => 'boolean',
+            'allow_personalized_ads' => 'boolean',
             // Subscription expiry
             'expiration' => 'datetime',
         ];
@@ -264,19 +267,46 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
         $currentLevelConfig = LevelConfiguration::where('level', $currentLevel)->first();
         $nextLevelConfig = LevelConfiguration::where('level', $currentLevel + 1)->first();
 
-        if (!$currentLevelConfig) {
-            return 0; // No level configuration found for current level
+        if (!$currentLevelConfig || !$nextLevelConfig) {
+            return $nextLevelConfig ? 0.0 : 100.0;
         }
 
-        $pointsInCurrentLevel = $this->gamification_points - ($currentLevelConfig->required_experience ?? 0);
+        $totalXp = (int) ($this->userLevel?->experience_points ?? 0);
+        $xpInCurrentLevel = max(0, $totalXp - (int) ($currentLevelConfig->required_experience ?? 0));
+        $xpNeededForNextLevel = (int) $nextLevelConfig->required_experience - (int) ($currentLevelConfig->required_experience ?? 0);
 
-        if ($nextLevelConfig) {
-            $pointsNeededForNextLevel = $nextLevelConfig->required_experience - $currentLevelConfig->required_experience;
-            if ($pointsNeededForNextLevel > 0) {
-                return ($pointsInCurrentLevel / $pointsNeededForNextLevel) * 100;
-            }
+        if ($xpNeededForNextLevel > 0) {
+            return min(100.0, max(0.0, round(($xpInCurrentLevel / $xpNeededForNextLevel) * 100, 1)));
         }
-        return 0; // Max level or no next level config
+
+        return 0.0;
+    }
+
+    /**
+     * Sum active non-expired inventory booster percentage for a reward type (e.g. 'cpm_booster', 'xp_booster', 'discount_coupon').
+     */
+    public function getActiveBoosterPercent(string $type): float
+    {
+        $types = $type === 'cpm_booster' ? ['cpm_booster', 'ad_priority'] : [$type];
+
+        try {
+            return (float) $this->inventory()
+                ->where('is_active', true)
+                ->where(function ($q) {
+                    $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
+                })
+                ->whereHas('reward', function ($q) use ($types) {
+                    $q->whereIn('type', $types)->where('is_active', true);
+                })
+                ->with('reward')
+                ->get()
+                ->sum(function ($item) {
+                    $cfg = is_array($item->reward?->reward_config) ? $item->reward->reward_config : [];
+                    return (float) ($cfg['boost_percentage'] ?? $item->reward?->value ?? 0);
+                });
+        } catch (\Throwable $e) {
+            return 0.0;
+        }
     }
 
     public function getNextLevelRequiredPointsAttribute(): int

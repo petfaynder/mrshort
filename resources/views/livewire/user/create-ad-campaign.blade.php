@@ -30,9 +30,9 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div class="md:col-span-2">
                         <label class="block text-sm font-medium text-[#6B7280] dark:text-[#9CA3AF] mb-2" for="campaign-name">Campaign Name *</label>
-                        <input wire:model="name" class="w-full bg-[#FFFFFF] dark:bg-[#374151] border border-[#E5E7EB] dark:border-[#374151] text-[#111827] dark:text-[#F9FAFB] rounded-md focus:ring-[#3B82F6] focus:border-[#3B82F6] placeholder-[#9CA3AF] dark:placeholder-[#6B7280]" id="campaign-name" placeholder="e.g., Summer Sale Pop-up" type="text"/>
+                        <input wire:model.live.debounce.300ms="name" class="w-full bg-[#FFFFFF] dark:bg-[#374151] border border-[#E5E7EB] dark:border-[#374151] text-[#111827] dark:text-[#F9FAFB] rounded-md focus:ring-[#3B82F6] focus:border-[#3B82F6] placeholder-[#9CA3AF] dark:placeholder-[#6B7280]" id="campaign-name" placeholder="e.g., Summer Sale Pop-up" type="text"/>
                         @error('name') <span class="text-red-500 text-xs mt-1">{{ $message }}</span> @enderror
-                        <p class="mt-2 text-xs text-[#6B7280] dark:text-[#9CA3AF]">A unique name for your campaign (e.g., Summer Sale 2025)</p>
+                        <p class="mt-2 text-xs text-[#6B7280] dark:text-[#9CA3AF]">A unique name for your campaign (e.g., Summer Sale 2026)</p>
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-[#6B7280] dark:text-[#9CA3AF] mb-2" for="click-count">Desired Click Count *</label>
@@ -106,7 +106,7 @@
                         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 max-h-48 overflow-y-auto p-2 border border-[#E5E7EB] dark:border-[#374151] rounded-md">
                             @foreach($countries as $country)
                                 <label wire:key="country-{{ $country->id }}" x-show="$el.textContent.toLowerCase().includes(countrySearch.toLowerCase())" class="flex items-center space-x-2 cursor-pointer p-1 hover:bg-[#F3F4F6] dark:hover:bg-[#111827] rounded">
-                                    <input type="checkbox" wire:model="selectedCountries" value="{{ $country->iso_code }}" class="rounded border-gray-300 text-[#3B82F6] focus:ring-[#3B82F6] bg-gray-100 dark:bg-gray-700">
+                                    <input type="checkbox" wire:model.live="selectedCountries" value="{{ $country->iso_code }}" class="rounded border-gray-300 text-[#3B82F6] focus:ring-[#3B82F6] bg-gray-100 dark:bg-gray-700">
                                     <span class="fi fi-{{ strtolower($country->iso_code) }} mr-1"></span>
                                     <span class="text-sm text-[#111827] dark:text-[#F9FAFB]">{{ $country->name }}</span>
                                 </label>
@@ -121,7 +121,7 @@
                         <div class="flex flex-wrap gap-3">
                             @foreach($ageRanges as $range)
                                 <label wire:key="age-{{ $loop->index }}" class="cursor-pointer relative">
-                                    <input type="checkbox" wire:model="selectedAgeRanges" value="{{ $range }}" class="absolute inset-0 opacity-0 cursor-pointer peer">
+                                    <input type="checkbox" wire:model.live="selectedAgeRanges" value="{{ $range }}" class="absolute inset-0 opacity-0 cursor-pointer peer">
                                     <div class="px-4 py-2 rounded-full text-sm font-medium bg-[#F3F4F6] dark:bg-[#374151] text-[#111827] dark:text-[#F9FAFB] peer-checked:bg-[#DBEAFE] dark:peer-checked:bg-[#1E40AF] peer-checked:text-blue-800 dark:peer-checked:text-white hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors">
                                         {{ $range }}
                                     </div>
@@ -137,7 +137,7 @@
                         <div class="flex flex-wrap gap-3">
                              @foreach($deviceOptions as $key => $label)
                                 <label wire:key="device-{{ $key }}" class="cursor-pointer relative">
-                                    <input type="checkbox" wire:model="selectedDevices" value="{{ $key }}" class="absolute inset-0 opacity-0 cursor-pointer peer">
+                                    <input type="checkbox" wire:model.live="selectedDevices" value="{{ $key }}" class="absolute inset-0 opacity-0 cursor-pointer peer">
                                     <div class="flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium bg-[#F3F4F6] dark:bg-[#374151] text-[#111827] dark:text-[#F9FAFB] peer-checked:bg-[#DBEAFE] dark:peer-checked:bg-[#1E40AF] peer-checked:text-blue-800 dark:peer-checked:text-white hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors">
                                         @if($key == 'desktop') <span class="material-symbols-outlined text-base">desktop_windows</span>
                                         @elseif($key == 'mobile') <span class="material-symbols-outlined text-base">smartphone</span>
@@ -157,7 +157,7 @@
                         <div class="flex flex-wrap gap-3">
                              @foreach($osOptions as $key => $label)
                                 <label wire:key="os-{{ $key }}" class="cursor-pointer relative">
-                                    <input type="checkbox" wire:model="selectedOs" value="{{ $key }}" class="absolute inset-0 opacity-0 cursor-pointer peer">
+                                    <input type="checkbox" wire:model.live="selectedOs" value="{{ $key }}" class="absolute inset-0 opacity-0 cursor-pointer peer">
                                     <div class="flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium bg-[#F3F4F6] dark:bg-[#374151] text-[#111827] dark:text-[#F9FAFB] peer-checked:bg-[#DBEAFE] dark:peer-checked:bg-[#1E40AF] peer-checked:text-blue-800 dark:peer-checked:text-white hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors">
                                         {{ $label }}
                                     </div>
@@ -292,6 +292,36 @@
                                 Pay securely with Visa, Mastercard via Gumroad.
                             </p>
                         </div>
+                    </label>
+
+                    <!-- Pay via Bank Wire / EFT -->
+                    <label class="relative flex flex-col p-4 rounded-lg border {{ $payment_method === 'bank_transfer' ? 'border-[#3B82F6] bg-blue-50 dark:bg-blue-900/20' : 'border-[#E5E7EB] dark:border-[#374151] hover:bg-gray-50 dark:hover:bg-gray-800' }} cursor-pointer transition-all">
+                        <div class="flex items-center">
+                            <input type="radio" wire:model.live="payment_method" value="bank_transfer" class="h-4 w-4 text-[#3B82F6] border-gray-300 focus:ring-[#3B82F6] bg-gray-100 dark:bg-gray-700">
+                            <div class="ml-4 flex-1">
+                                <div class="flex items-center justify-between">
+                                    <span class="block text-sm font-medium text-[#111827] dark:text-[#F9FAFB]">
+                                        Pay via Bank Transfer / Wire
+                                    </span>
+                                    <span class="text-xs font-semibold px-2.5 py-0.5 rounded bg-slate-100 text-slate-800 dark:bg-slate-700 dark:text-slate-200">
+                                        Manual Verification
+                                    </span>
+                                </div>
+                                <p class="mt-1 text-xs text-[#6B7280] dark:text-[#9CA3AF]">
+                                    Send a bank transfer and submit your transaction reference for admin verification.
+                                </p>
+                            </div>
+                        </div>
+                        @if($payment_method === 'bank_transfer')
+                            <div class="mt-4 pt-3 border-t border-blue-200 dark:border-blue-800/60 space-y-3">
+                                <div class="p-3 rounded-md bg-white dark:bg-gray-900/70 border border-gray-200 dark:border-gray-700 text-xs text-gray-700 dark:text-gray-300 whitespace-pre-line">{{ $bankInstructions ?? '' }}</div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Wire / Transfer Reference ID *</label>
+                                    <input type="text" wire:model.live="bank_transfer_reference" placeholder="e.g., TRX-9482710 / Sender Name" class="w-full bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-md text-sm text-gray-900 dark:text-white px-3 py-2"/>
+                                    @error('bank_transfer_reference') <span class="text-red-500 text-xs mt-1">{{ $message }}</span> @enderror
+                                </div>
+                            </div>
+                        @endif
                     </label>
                     @error('payment_method') <span class="text-red-500 text-xs mt-1">{{ $message }}</span> @enderror
                 </div>

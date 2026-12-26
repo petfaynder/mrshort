@@ -2,23 +2,18 @@
 
 namespace App\Livewire\User;
 
-use Livewire\Component;
 use App\Models\AdCampaign;
 use App\Models\Country;
-use App\Models\CampaignTemplate; // Added for potential future use
-use App\Models\CampaignTemplateStep; // Added for potential future use
-use App\Models\CampaignTemplateAd; // Added for potential future use
 use App\Models\CpmRate;
-use App\Models\CpmTier; // Add this import
+use App\Services\CryptomusService;
+use App\Services\GamificationService;
+use App\Services\GumroadService;
+use App\Services\LinkValidationService;
+use App\Services\TelegramBonusService;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
-use App\Enums\CampaignType;
-use App\Enums\StepType;
-use App\Enums\AdType;
-use Carbon\Carbon; // Add this import
-use App\Services\CryptomusService; // Add Service
-use App\Services\GumroadService; // Add Gumroad Service
-use App\Services\LinkValidationService; // For URL safety check
-use Illuminate\Support\Facades\Log; // Add Log
+use Livewire\Attributes\Locked;
+use Livewire\Component;
 
 class CreateAdCampaign extends Component
 {
@@ -27,53 +22,66 @@ class CreateAdCampaign extends Component
     public $name = '';
     public $popup_url = '';
     public $desired_clicks = 1000;
-    public $calculated_cost = 0;
-    public $selectedCountries = [];
-    public $selectedAgeRanges = []; // Yeni: Hedef yaş grupları
 
-    // Zamanlama ve Limitler
+    #[Locked]
+    public $calculated_cost = 0;
+
+    #[Locked]
+    public $discount_percent = 0;
+
+    public $selectedCountries = [];
+    public $selectedAgeRanges = ['18-24', '25-34', '35-44', '45-54', '55+'];
+
     public $start_date;
     public $end_date;
     public $daily_click_limit;
-    public $budget = 0; // Yeni: Toplam bütçe
-    public $run_until_budget_depleted = false; // Yeni: Bakiye bitene kadar devam et
+    public $budget = 0;
+    public $run_until_budget_depleted = true;
 
-    public $payment_method = 'balance'; // Default to balance
+    public $payment_method = 'balance';
+    public $bank_transfer_reference = '';
 
-    // Yeni: Hedefleme seçenekleri
-    public $selectedDevices = [];
-    public $selectedOs = [];
+    public $selectedDevices = ['desktop', 'mobile', 'tablet'];
+    public $selectedOs = ['windows', 'macos', 'ios', 'android', 'linux'];
 
-    // Trafik Bilgileri (Salt okunur)
+    #[Locked]
     public $estimated_traffic = 0;
+
+    #[Locked]
     public $available_traffic = 0;
+
     public $showConfirmModal = false;
 
-    // Sabit değerler
+    #[Locked]
     public $campaign_type = 'user';
-    public $is_active = false; // Admin onayı bekleniyor
-    public $daily_budget = 1; // Minimum başlangıç bütçesi
-    public $bidding_strategy = 'cpm'; // Pop-up'lar için CPM daha uygun olabilir
 
-    // Telegram Promotion Detection
+    #[Locked]
+    public $is_active = false;
+
+    public $daily_budget = 1;
+    public $bidding_strategy = 'cpm';
+
+    #[Locked]
     public $isTelegramPromotion = false;
-    public $manualTelegramPromotion = false; // User manually declares Telegram promotion
+
+    public $manualTelegramPromotion = false;
 
     protected $rules = [
         'name' => 'required|string|max:255',
         'popup_url' => 'required|url|max:2048',
-        'desired_clicks' => 'required|integer|min:1000',
-        'selectedCountries' => 'required|array|min:1', // Ülke seçimi zorunlu
-        'selectedAgeRanges' => 'required|array|min:1', // Yaş grubu seçimi zorunlu
-        'selectedDevices' => 'required|array|min:1', // Cihaz seçimi zorunlu
-        'selectedOs' => 'required|array|min:1', // İşletim sistemi seçimi zorunlu
-        'daily_budget' => 'nullable|numeric|min:0', // Günlük bütçe 0 olabilir (limitsiz)
-        'budget' => 'nullable|numeric|min:0', // Toplam bütçe 0 olabilir (limitsiz)
+        'desired_clicks' => 'required|integer|min:1000|max:10000000',
+        'selectedCountries' => 'required|array|min:1',
+        'selectedAgeRanges' => 'nullable|array',
+        'selectedDevices' => 'required|array|min:1',
+        'selectedOs' => 'required|array|min:1',
+        'daily_budget' => 'nullable|numeric|min:0',
+        'budget' => 'nullable|numeric|min:0',
         'run_until_budget_depleted' => 'boolean',
         'start_date' => 'nullable|date',
         'end_date' => 'nullable|date|after_or_equal:start_date|required_if:run_until_budget_depleted,false',
-        'daily_click_limit' => 'nullable|integer|min:0', // Günlük tıklama limiti 0 olabilir (limitsiz)
-        'payment_method' => 'required|in:balance,crypto,card',
+        'daily_click_limit' => 'nullable|integer|min:0',
+        'payment_method' => 'required|in:balance,crypto,card,bank_transfer',
+        'bank_transfer_reference' => 'nullable|string|max:120|required_if:payment_method,bank_transfer',
     ];
 
     public function mount()
@@ -81,82 +89,84 @@ class CreateAdCampaign extends Component
         $this->start_date = Carbon::now()->format('Y-m-d');
         $this->calculateCostAndTraffic();
 
-        // Initialize payment method based on balance availability
         if ($this->isBalancePaymentAvailable()) {
             $this->payment_method = 'balance';
         } else {
-            $this->payment_method = 'crypto'; // Default to crypto if balance insufficient
+            $this->payment_method = 'crypto';
         }
     }
 
-    public function isBalancePaymentAvailable()
+    public function isBalancePaymentAvailable(): bool
     {
         $user = Auth::user();
-        // Check if user has enough balance (min $10 and covers cost)
-        // Note: calculated_cost might be 0 initially or change, so this check is dynamic in frontend
-        // Here we just check the minimum requirement to be safe or just return true and let validation handle specific cost
-        return $user->earnings >= 10;
+        return $user && $user->earnings >= 10 && $user->earnings >= (float) $this->calculated_cost;
     }
 
-    public function updatedDesiredClicks()
+    public function updatedDesiredClicks(): void
     {
         $this->calculateCostAndTraffic();
     }
 
-    public function updatedSelectedCountries()
+    public function updatedSelectedCountries(): void
     {
         $this->calculateCostAndTraffic();
     }
 
-    public function updatedSelectedAgeRanges()
+    public function updatedSelectedAgeRanges(): void
     {
         $this->calculateCostAndTraffic();
     }
 
-    public function updatedPopupUrl()
+    public function updatedSelectedDevices(): void
     {
-        // Check if popup_url is a Telegram promotion URL (auto-detect)
-        $telegramService = app(\App\Services\TelegramBonusService::class);
-        $autoDetected = $telegramService->isTelegramPromotionUrl($this->popup_url);
-        
-        // Combine auto-detection with manual selection
-        $this->isTelegramPromotion = $autoDetected || $this->manualTelegramPromotion;
         $this->calculateCostAndTraffic();
     }
 
-    public function updatedManualTelegramPromotion()
+    public function updatedSelectedOs(): void
     {
-        // When user manually toggles, recalculate
-        $telegramService = app(\App\Services\TelegramBonusService::class);
-        $autoDetected = $telegramService->isTelegramPromotionUrl($this->popup_url);
-        
-        $this->isTelegramPromotion = $autoDetected || $this->manualTelegramPromotion;
         $this->calculateCostAndTraffic();
     }
 
-    public function openConfirmationModal()
+    public function updatedPopupUrl(): void
+    {
+        $telegramService = app(TelegramBonusService::class);
+        $autoDetected = $telegramService->isTelegramPromotionUrl((string) $this->popup_url);
+        $this->isTelegramPromotion = $autoDetected || (bool) $this->manualTelegramPromotion;
+        $this->calculateCostAndTraffic();
+    }
+
+    public function updatedManualTelegramPromotion(): void
+    {
+        $telegramService = app(TelegramBonusService::class);
+        $autoDetected = $telegramService->isTelegramPromotionUrl((string) $this->popup_url);
+        $this->isTelegramPromotion = $autoDetected || (bool) $this->manualTelegramPromotion;
+        $this->calculateCostAndTraffic();
+    }
+
+    public function openConfirmationModal(): void
     {
         $this->validate();
+        $this->calculateCostAndTraffic();
         $this->showConfirmModal = true;
     }
 
-    public function calculateCostAndTraffic()
+    public function calculateCostAndTraffic(): void
     {
-        $baseAdvertiserCpmRate = CpmRate::whereNull('country_id')->whereNull('cpm_tier_id')->first()?->advertiser_rate ?? 1.00; // Genel varsayılan Reklamveren CPM
+        $baseAdvertiserCpmRate = (float) (CpmRate::whereNull('country_id')->whereNull('cpm_tier_id')->first()?->advertiser_rate ?? 1.00);
         $averageAdvertiserCpmRate = $baseAdvertiserCpmRate;
 
         if (!empty($this->selectedCountries)) {
-            $totalAdvertiserCpmRate = 0;
+            $totalAdvertiserCpmRate = 0.0;
             $countryCount = 0;
             foreach ($this->selectedCountries as $isoCode) {
-                $country = Country::where('iso_code', $isoCode)->first();
+                $country = Country::with('cpmTier')->where('iso_code', $isoCode)->first();
                 if ($country) {
                     $cpmRate = CpmRate::where('country_id', $country->id)->first();
-                    if ($cpmRate && $cpmRate->advertiser_rate !== null) {
-                        $totalAdvertiserCpmRate += $cpmRate->advertiser_rate;
+                    if ($cpmRate && $cpmRate->advertiser_rate !== null && (float) $cpmRate->advertiser_rate > 0) {
+                        $totalAdvertiserCpmRate += (float) $cpmRate->advertiser_rate;
                     } elseif ($country->cpmTier) {
                         $tierCpmRate = CpmRate::where('cpm_tier_id', $country->cpmTier->id)->first();
-                        $totalAdvertiserCpmRate += $tierCpmRate->advertiser_rate ?? $country->cpmTier->advertiser_cpm_rate ?? 1.00;
+                        $totalAdvertiserCpmRate += (float) ($tierCpmRate->advertiser_rate ?? $country->cpmTier->advertiser_cpm_rate ?? 1.00);
                     } else {
                         $totalAdvertiserCpmRate += $baseAdvertiserCpmRate;
                     }
@@ -165,44 +175,61 @@ class CreateAdCampaign extends Component
                 }
                 $countryCount++;
             }
-            $averageAdvertiserCpmRate = $countryCount > 0 ? $totalAdvertiserCpmRate / $countryCount : $baseAdvertiserCpmRate;
+            $averageAdvertiserCpmRate = $countryCount > 0 ? ($totalAdvertiserCpmRate / $countryCount) : $baseAdvertiserCpmRate;
         }
 
-        // Maliyet hesaplama
-        $estimatedImpressions = $this->desired_clicks; // Basitlik adına tıklama = gösterim varsayımı
-        $baseCost = ($estimatedImpressions / 1000) * $averageAdvertiserCpmRate;
-        
-        // Apply Telegram promotion premium (+25%)
+        $clicks = max(1000, (int) $this->desired_clicks);
+        $baseCost = ($clicks / 1000) * $averageAdvertiserCpmRate;
+
         if ($this->isTelegramPromotion) {
-            $telegramService = app(\App\Services\TelegramBonusService::class);
-            $this->calculated_cost = $baseCost * $telegramService->getAdvertiserTelegramMultiplier();
+            $telegramService = app(TelegramBonusService::class);
+            $cost = $baseCost * $telegramService->getAdvertiserTelegramMultiplier();
         } else {
-            $this->calculated_cost = $baseCost;
+            $cost = $baseCost;
         }
-        
-        $this->daily_budget = max(1, ceil($this->calculated_cost / 30)); // Aylık maliyetin 1/30'u günlük bütçe, min 1$
 
-        // Tahmini ve Mevcut Trafik hesaplaması (Basit bir örnek)
-        // Gerçekte bu, daha karmaşık algoritmalar ve veritabanı sorguları gerektirecektir.
-        $this->available_traffic = 0;
-        if (!empty($this->selectedCountries)) {
-            // Her ülke için varsayılan bir trafik değeri atayalım
-            $trafficPerCountry = 100000; // Örnek
-            $this->available_traffic = count($this->selectedCountries) * $trafficPerCountry;
-        } else {
-            $this->available_traffic = 500000; // Tüm ülkeler için varsayılan
+        // Apply active inventory discount coupon (capped at 50%)
+        $user = Auth::user();
+        $discount = $user ? min(50.0, max(0.0, $user->getActiveBoosterPercent('discount_coupon'))) : 0.0;
+        $this->discount_percent = $discount;
+        if ($discount > 0) {
+            $cost = $cost * (1 - ($discount / 100));
         }
-        // Yaş grupları da trafiği etkileyebilir, şimdilik basit tutalım
-        $this->estimated_traffic = min($this->desired_clicks * 2, $this->available_traffic); // İstenen tıklamanın 2 katı veya mevcut trafikten az
+
+        $this->calculated_cost = round(max(1.00, $cost), 2);
+        $this->budget = $this->calculated_cost;
+        $this->daily_budget = max(1, (int) ceil($this->calculated_cost / 30));
+
+        $this->available_traffic = !empty($this->selectedCountries)
+            ? count($this->selectedCountries) * 100000
+            : 500000;
+        $this->estimated_traffic = min($clicks * 2, $this->available_traffic);
     }
 
     public function createCampaign(CryptomusService $cryptomusService)
     {
+        $rawUrl = trim((string) $this->popup_url);
+        if ($rawUrl !== '' && !preg_match('~^https?://~i', $rawUrl)) {
+            $this->popup_url = 'https://' . $rawUrl;
+        }
+
         $this->validate();
 
-        // Safety check: validate popup_url against malware/phishing databases
+        // CRITICAL SECURITY: Always recompute Telegram flag & pricing server-side from validated inputs
+        $telegramService = app(TelegramBonusService::class);
+        $this->isTelegramPromotion = $telegramService->isTelegramPromotionUrl((string) $this->popup_url)
+            || (bool) $this->manualTelegramPromotion;
+        $this->calculateCostAndTraffic();
+
+        $validator = app(LinkValidationService::class);
+        $domainErrors = $validator->validate((string) $this->popup_url);
+        if (!empty($domainErrors)) {
+            $this->addError('popup_url', $domainErrors[0]);
+            return;
+        }
+
         if (setting('url_safety_enabled', false)) {
-            $safetyErrors = app(LinkValidationService::class)->checkUrlSafety($this->popup_url);
+            $safetyErrors = $validator->checkUrlSafety((string) $this->popup_url);
             if (!empty($safetyErrors)) {
                 $this->addError('popup_url', implode(' ', $safetyErrors));
                 return;
@@ -210,89 +237,103 @@ class CreateAdCampaign extends Component
         }
 
         $user = Auth::user();
+        $finalCost = round((float) $this->calculated_cost, 2);
 
-        // Check Balance if payment method is balance
         if ($this->payment_method === 'balance') {
             if ($user->earnings < 10) {
-                $this->addError('payment_method', 'Minimum balance of $10.00 is required.');
+                $this->addError('payment_method', 'Minimum balance of $10.00 is required to pay with publisher earnings.');
                 return;
             }
-            if ($user->earnings < $this->calculated_cost) {
-                $this->addError('payment_method', 'Insufficient balance to cover the estimated cost.');
+            if ($user->earnings + 0.0001 < $finalCost) {
+                $this->addError('payment_method', 'Insufficient balance to cover the campaign cost ($' . number_format($finalCost, 2) . ').');
                 return;
             }
         }
 
-        $effectiveBudget = ((float) $this->budget > 0)
-            ? round((float) $this->budget, 2)
-            : round((float) $this->calculated_cost, 2);
-
         $targetingRules = [
             'countries' => array_values($this->selectedCountries),
-            'age_ranges' => array_values($this->selectedAgeRanges),
+            'age_ranges' => array_values($this->selectedAgeRanges ?: ['18-24', '25-34', '35-44', '45-54', '55+']),
             'devices' => array_values($this->selectedDevices),
             'os' => array_values($this->selectedOs),
             'popup_url' => $this->popup_url,
             'is_popup_campaign' => true,
             'popup_title' => $this->name,
-            'popup_content' => 'This is a user pop-up ad.',
             'desired_clicks' => (int) $this->desired_clicks,
-            'paid_amount' => round((float) $this->calculated_cost, 2),
+            'paid_amount' => $finalCost,
+            'discount_percent' => $this->discount_percent,
+            'bank_transfer_reference' => $this->payment_method === 'bank_transfer' ? trim((string) $this->bank_transfer_reference) : null,
         ];
 
         $campaign = AdCampaign::create([
             'user_id' => $user->id,
             'name' => $this->name,
-            'campaign_type' => $this->campaign_type,
-            'is_active' => false, // Initially false until admin approves
+            'campaign_type' => 'user',
+            'is_active' => false,
             'approval_status' => 'pending',
             'targeting_rules' => $targetingRules,
             'daily_budget' => $this->daily_budget,
-            'budget' => $effectiveBudget,
-            'run_until_budget_depleted' => $this->run_until_budget_depleted,
-            'bidding_strategy' => $this->bidding_strategy,
+            'budget' => $finalCost,
+            'run_until_budget_depleted' => (bool) $this->run_until_budget_depleted,
+            'bidding_strategy' => 'cpm',
             'total_impressions' => 0,
             'total_clicks' => 0,
-            'start_date' => $this->start_date,
+            'start_date' => $this->start_date ?: now()->toDateString(),
             'end_date' => $this->run_until_budget_depleted ? null : $this->end_date,
             'daily_click_limit' => $this->daily_click_limit ?: null,
             'estimated_traffic' => $this->estimated_traffic,
             'available_traffic' => $this->available_traffic,
-            'payment_status' => 'unpaid',
+            'payment_status' => $this->payment_method === 'bank_transfer' ? 'pending' : 'unpaid',
             'payment_provider' => $this->payment_method,
+            'external_payment_id' => $this->payment_method === 'bank_transfer' ? trim((string) $this->bank_transfer_reference) : null,
             'is_telegram_promotion' => $this->isTelegramPromotion,
         ]);
 
-        // Handle Payment
+        cache()->forget('admin_nav_pending_user_ads');
+
+        try {
+            app(GamificationService::class)->updateGoalProgress($user, 'create_ad_campaign', 1);
+        } catch (\Throwable $e) {
+            // Non-blocking
+        }
+
         if ($this->payment_method === 'balance') {
-            if (!$user->deductEarnings((float) $this->calculated_cost)) {
+            if (!$user->deductEarnings($finalCost)) {
                 $campaign->delete();
                 $this->addError('payment_method', 'Insufficient balance for this campaign.');
                 return;
             }
             $campaign->update(['payment_status' => 'paid']);
-        } elseif ($this->payment_method === 'crypto') {
+            session()->flash('success', 'Your ad campaign has been paid from your balance ($' . number_format($finalCost, 2) . ') and submitted for admin review.');
+            return redirect()->route('user.ads.index');
+        }
+
+        if ($this->payment_method === 'bank_transfer') {
+            session()->flash('success', 'Your campaign has been submitted with your wire transfer reference. An administrator will verify your transfer and activate the campaign.');
+            return redirect()->route('user.ads.index');
+        }
+
+        if ($this->payment_method === 'crypto') {
             try {
-                $paymentUrl = $cryptomusService->createPayment($this->calculated_cost, $campaign->id);
-                return redirect($paymentUrl);
-            } catch (\Exception $e) {
-                $this->addError('payment_method', 'Failed to initiate crypto payment: ' . $e->getMessage());
-                $campaign->update(['payment_status' => 'failed']);
-                return;
-            }
-        } elseif ($this->payment_method === 'card') {
-            try {
-                $gumroadService = app(GumroadService::class);
-                $paymentUrl = $gumroadService->createPaymentUrl($this->calculated_cost, $campaign->id);
-                return redirect($paymentUrl);
-            } catch (\Exception $e) {
-                $this->addError('payment_method', 'Failed to initiate card payment: ' . $e->getMessage());
-                $campaign->update(['payment_status' => 'failed']);
-                return;
+                $paymentUrl = $cryptomusService->createPayment($finalCost, $campaign->id);
+                return redirect()->away($paymentUrl);
+            } catch (\Throwable $e) {
+                $campaign->update(['payment_status' => 'unpaid']);
+                session()->flash('error', 'Campaign saved as Unpaid — crypto gateway could not initialize (' . $e->getMessage() . '). You can pay anytime from Ad Campaigns.');
+                return redirect()->route('user.ads.index');
             }
         }
 
-        session()->flash('success', '🎉 Your ad campaign has been created and payment has been taken from your balance. Awaiting admin approval!');
+        if ($this->payment_method === 'card') {
+            try {
+                $gumroadService = app(GumroadService::class);
+                $paymentUrl = $gumroadService->createPaymentUrl($finalCost, $campaign->id);
+                return redirect()->away($paymentUrl);
+            } catch (\Throwable $e) {
+                $campaign->update(['payment_status' => 'unpaid']);
+                session()->flash('error', 'Campaign saved as Unpaid — card checkout could not initialize (' . $e->getMessage() . '). You can pay anytime from Ad Campaigns.');
+                return redirect()->route('user.ads.index');
+            }
+        }
 
         return redirect()->route('user.ads.index');
     }
@@ -303,18 +344,19 @@ class CreateAdCampaign extends Component
             'countries' => Country::whereNotNull('name')->orderBy('name')->get(),
             'ageRanges' => ['18-24', '25-34', '35-44', '45-54', '55+'],
             'deviceOptions' => [
-                'desktop' => '💻 Desktop',
-                'mobile' => '📱 Mobile',
-                'tablet' => '📟 Tablet',
+                'desktop' => 'Desktop',
+                'mobile' => 'Mobile',
+                'tablet' => 'Tablet',
             ],
             'osOptions' => [
-                'ios' => '🍎 iOS',
-                'android' => '🤖 Android',
-                'windows' => '🪟 Windows',
-                'macos' => '💻 macOS',
-                'linux' => '🐧 Linux',
+                'windows' => 'Windows',
+                'macos' => 'macOS',
+                'ios' => 'iOS',
+                'android' => 'Android',
+                'linux' => 'Linux',
                 'other' => 'Other',
             ],
+            'bankInstructions' => setting('bank_transfer_instructions', 'Please include your Campaign Name & Email in the wire transfer description and paste your transaction reference below.'),
         ]);
     }
 }

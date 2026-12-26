@@ -3,11 +3,15 @@
 <head>
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-    <title>Link Transition Page</title>
+    <meta name="robots" content="noindex, nofollow"/>
+    <title>{{ setting('site_name', config('app.name', 'MRShort')) }} — Preparing Your Link</title>
+    <link rel="icon" type="image/svg+xml" href="{{ setting('favicon_url') ?: asset('favicon.svg') }}"/>
+    <link rel="alternate icon" href="{{ asset('favicon.ico') }}"/>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    
+
+    @if(setting('adblock_detection_enabled', true))
     {{-- Inline AdBlock Detection - Runs before Vite bundle --}}
-    <script>
+    <script data-cfasync="false">
         window.adblockDetected = false;
         window.adblockCallbacks = [];
         window.onAdblockDetected = function(cb) { 
@@ -22,8 +26,9 @@
         };
     </script>
     {{-- Load bait script - adblockers block this --}}
-    <script src="/ads.js" onerror="window.triggerAdblockDetected('ads_js_blocked')"></script>
-    <script src="/pagead/js/adsbygoogle.js" onerror="window.triggerAdblockDetected('adsense_blocked')"></script>
+    <script data-cfasync="false" src="/ads.js" onerror="window.triggerAdblockDetected('ads_js_blocked')"></script>
+    <script data-cfasync="false" src="/pagead/js/adsbygoogle.js" onerror="window.triggerAdblockDetected('adsense_blocked')"></script>
+    @endif
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet"/>
     
@@ -137,7 +142,7 @@
     {{-- Header with Timer Badge --}}
     <header class="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 sticky top-0 z-40">
         <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
-            <h1 class="text-2xl font-bold text-indigo-600">{{ config('app.name') }}</h1>
+            <a href="{{ url('/') }}" class="text-2xl font-bold text-indigo-600 dark:text-indigo-400 hover:opacity-90 transition-opacity">{{ setting('site_name', config('app.name', 'MRShort')) }}</a>
             
             {{-- Timer Badge --}}
             <div class="flex items-center gap-3">
@@ -149,7 +154,7 @@
                         </svg>
                         <span class="absolute inset-0 flex items-center justify-center text-xs font-bold" id="timer-countdown-small">{{ $adStep->wait_time ?? 10 }}</span>
                     </div>
-                    <span class="text-sm text-gray-600 dark:text-gray-400">seconds</span>
+                    <span class="text-sm text-gray-600 dark:text-gray-400" id="timer-unit-label">seconds</span>
                 </div>
             </div>
         </div>
@@ -195,9 +200,7 @@
                             @if($leftSkyscraper)
                                 @include('partials.ad_display', ['ad' => $leftSkyscraper])
                             @else
-                                <div class="bg-gray-100 dark:bg-gray-700 w-full h-full flex items-center justify-center rounded">
-                                    <span class="text-gray-400 text-xs text-center">160x600<br>Skyscraper</span>
-                                </div>
+                                @include('partials.house_ad_fallback', ['size' => '160x600', 'variant' => 'publisher'])
                             @endif
                         </div>
                     </div>
@@ -215,9 +218,7 @@
                             @if($topAd)
                                 @include('partials.ad_display', ['ad' => $topAd])
                             @else
-                                <div class="bg-gray-100 dark:bg-gray-700 w-full h-full flex items-center justify-center">
-                                    <span class="text-gray-400 text-sm">728x90 Leaderboard</span>
-                                </div>
+                                @include('partials.house_ad_fallback', ['size' => '728x90'])
                             @endif
                         </div>
                     </div>
@@ -231,8 +232,8 @@
                             </svg>
                             <div class="absolute inset-0 flex items-center justify-center text-3xl font-bold text-indigo-600" id="timer-countdown">{{ $adStep->wait_time ?? 10 }}</div>
                         </div>
-                        <p class="text-lg font-medium text-gray-900 dark:text-white mb-1">Your link is almost ready!</p>
-                        <p class="text-sm text-gray-500 dark:text-gray-400">Please wait while we prepare your destination...</p>
+                        <p class="text-lg font-medium text-gray-900 dark:text-white mb-1" id="timer-status-heading">Your link is almost ready!</p>
+                        <p class="text-sm text-gray-500 dark:text-gray-400" id="timer-status-sub">Please wait while we prepare your destination...</p>
                     </div>
                     
                     {{-- Middle Banner Ad --}}
@@ -241,9 +242,7 @@
                             @if($middleAd)
                                 @include('partials.ad_display', ['ad' => $middleAd])
                             @else
-                                <div class="bg-gray-100 dark:bg-gray-700 w-full h-full flex items-center justify-center">
-                                    <span class="text-gray-400 text-sm">300x250 Banner</span>
-                                </div>
+                                @include('partials.house_ad_fallback', ['size' => '300x250', 'variant' => 'publisher'])
                             @endif
                         </div>
                     </div>
@@ -263,9 +262,7 @@
                             @if($bottomAd)
                                 @include('partials.ad_display', ['ad' => $bottomAd])
                             @else
-                                <div class="bg-gray-100 dark:bg-gray-700 w-full h-full flex items-center justify-center">
-                                    <span class="text-gray-400 text-sm">300x250 Banner</span>
-                                </div>
+                                @include('partials.house_ad_fallback', ['size' => '300x250', 'variant' => 'advertiser'])
                             @endif
                         </div>
                     </div>
@@ -284,9 +281,7 @@
                             @if($rightSkyscraper)
                                 @include('partials.ad_display', ['ad' => $rightSkyscraper])
                             @else
-                                <div class="bg-gray-100 dark:bg-gray-700 w-full h-full flex items-center justify-center rounded">
-                                    <span class="text-gray-400 text-xs text-center">160x600<br>Skyscraper</span>
-                                </div>
+                                @include('partials.house_ad_fallback', ['size' => '160x600', 'variant' => 'advertiser'])
                             @endif
                         </div>
                     </div>
@@ -298,7 +293,7 @@
     {{-- Footer --}}
     <footer class="bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 mt-8">
         <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col md:flex-row justify-between items-center">
-            <p class="text-sm text-gray-500">© {{ date('Y') }} {{ config('app.name') }}. All rights reserved.</p>
+            <p class="text-sm text-gray-500">© {{ date('Y') }} {{ setting('site_name', config('app.name', 'MRShort')) }}. All rights reserved.</p>
             <div class="flex space-x-6 mt-2 md:mt-0">
                 <a class="text-sm text-gray-500 hover:text-indigo-600" href="{{ route('privacy.policy') }}">Privacy Policy</a>
                 <a class="text-sm text-gray-500 hover:text-indigo-600" href="{{ route('terms.of.service') }}">Terms of Use</a>
@@ -347,18 +342,7 @@
     }
 
     function navigateToNext() {
-        const currentStep = {{ $stepNumber }};
-        const totalSteps = {{ $campaignOrTemplate->campaignTemplateSteps->count() }};
-        const linkCode = "{{ $link->code }}";
-        const campaignTemplateId = {{ $campaignOrTemplate->id ?? 'null' }};
-
-        let nextUrl;
-        if (currentStep < totalSteps) {
-            nextUrl = `/link/${linkCode}/step/${currentStep + 1}?campaignTemplateId=${campaignTemplateId}`;
-        } else {
-            nextUrl = `/link/${linkCode}/complete`;
-        }
-        window.location.href = nextUrl;
+        window.location.href = @json($nextStepUrl ?? ('/link/' . $link->code . '/complete'), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES);
     }
 
     setProgress(100);
@@ -367,14 +351,20 @@
         if (timerPaused) return;
         
         timeLeft--;
-        countdownElement.textContent = timeLeft;
-        countdownSmall.textContent = timeLeft;
-        setProgress(100 * (timeLeft / totalTime));
+        countdownElement.textContent = Math.max(0, timeLeft);
+        countdownSmall.textContent = Math.max(0, timeLeft);
+        setProgress(100 * (Math.max(0, timeLeft) / Math.max(1, totalTime)));
 
         if (timeLeft <= 0) {
             clearInterval(interval);
-            countdownElement.innerHTML = `<span class="material-icons text-3xl">check</span>`;
-            countdownSmall.innerHTML = `<span class="material-icons text-sm">check</span>`;
+            countdownElement.innerHTML = `<span class="material-icons text-3xl text-emerald-500">check</span>`;
+            countdownSmall.innerHTML = `<span class="material-icons text-sm text-emerald-500">check</span>`;
+            const unitEl = document.getElementById('timer-unit-label');
+            if (unitEl) unitEl.textContent = 'Ready!';
+            const headingEl = document.getElementById('timer-status-heading');
+            if (headingEl) headingEl.textContent = 'Your link is ready!';
+            const subEl = document.getElementById('timer-status-sub');
+            if (subEl) subEl.textContent = 'Click the button below to continue to your destination.';
             
             // Activate button with glow effect
             getLinkBtn.disabled = false;
@@ -385,33 +375,39 @@
         }
     }, 1000);
 
-    // AdBlock detection - using inline detection API
     document.addEventListener('DOMContentLoaded', function() {
+        @if(setting('adblock_detection_enabled', true))
         function showAdblockModal() {
             timerPaused = true;
-            document.getElementById('adblock-modal').classList.remove('hidden');
-            document.getElementById('adblock-modal').classList.add('flex');
+            if (getLinkBtn) {
+                getLinkBtn.disabled = true;
+                getLinkBtn.onclick = null;
+            }
+            const modalEl = document.getElementById('adblock-modal');
+            if (modalEl) {
+                modalEl.classList.remove('hidden');
+                modalEl.classList.add('flex');
+            }
         }
         
-        // Check inline detection first
         if (window.adblockDetected) {
             showAdblockModal();
-        } else {
-            // Register for future detection
+        } else if (typeof window.onAdblockDetected === 'function') {
             window.onAdblockDetected(showAdblockModal);
         }
         
-        // Also check for Vite module detection
         if (typeof AdBlockDetector !== 'undefined') {
             AdBlockDetector.onDetected(showAdblockModal);
         }
         
-        // Final check - if bait scripts didn't load, variables won't be set
         setTimeout(function() {
             if (!window.adsLoaded || !window.googleAdsLoaded) {
-                window.triggerAdblockDetected('variable_check');
+                if (typeof window.triggerAdblockDetected === 'function') {
+                    window.triggerAdblockDetected('variable_check');
+                }
             }
-        }, 1500);
+        }, 1800);
+        @endif
         
         // Ad click tracking
         document.querySelectorAll('.ad-block').forEach(adElement => {

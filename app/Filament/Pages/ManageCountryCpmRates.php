@@ -14,7 +14,10 @@ use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
-use Filament\Actions\Action;use Illuminate\Support\Collection;
+use Filament\Actions\Action;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 
 class ManageCountryCpmRates extends Page implements HasForms
@@ -28,6 +31,8 @@ class ManageCountryCpmRates extends Page implements HasForms
     protected static ?string $navigationGroup = 'Finans & Reklam';
 
     protected static ?string $navigationLabel = 'Ülke CPM Oranları';
+
+    protected static ?string $title = 'Ülke CPM Oranları';
 
     public Collection $countries;
     public array $data = [];
@@ -65,30 +70,31 @@ class ManageCountryCpmRates extends Page implements HasForms
     {
         return [
             Action::make('applyMarketRates')
-                ->label('Apply Market Rates')
+                ->label('Piyasa Oranlarını Uygula')
                 ->icon('heroicon-o-globe-alt')
                 ->color('info')
                 ->requiresConfirmation()
-                ->modalHeading('Apply Pre-defined Market Rates')
-                ->modalDescription('This will fill in competitive CPM rates for all countries based on market research (cuty.io, exe.io averages). You can still manually adjust individual rates before saving.')
-                ->modalSubmitActionLabel('Apply Rates')
+                ->modalHeading('Ön Tanımlı Piyasa Oranlarını Uygula')
+                ->modalDescription('Tüm ülkeler için piyasa araştırmasına (cuty.io, exe.io ortalamaları) dayalı rekabetçi yayıncı ve reklamveren CPM oranları forma doldurulacaktır. Kaydetmeden önce tekil ülkeleri düzenleyebilirsiniz.')
+                ->modalSubmitActionLabel('Oranları Doldur')
                 ->action(function () {
                     $this->applyMarketRates();
                 }),
 
             Action::make('startCampaign')
-                ->label('Start 2X Campaign')
+                ->label('2X Kampanya Başlat')
                 ->icon('heroicon-o-sparkles')
                 ->color('warning')
                 ->visible(fn () => !$this->activeCampaign)
+                ->modalHeading('2X CPM Kampanyası Başlat')
                 ->form([
                     TextInput::make('campaignName')
-                        ->label('Campaign Name')
+                        ->label('Kampanya Adı')
                         ->required()
-                        ->default('2X CPM Promotion')
+                        ->default('2X CPM Promosyonu')
                         ->maxLength(255),
                     TextInput::make('campaignMultiplier')
-                        ->label('Multiplier')
+                        ->label('Çarpan')
                         ->required()
                         ->numeric()
                         ->default(2.0)
@@ -97,39 +103,53 @@ class ManageCountryCpmRates extends Page implements HasForms
                         ->step(0.1)
                         ->suffix('x'),
                     DateTimePicker::make('campaignStartDate')
-                        ->label('Start Date')
+                        ->label('Başlangıç Tarihi')
                         ->required()
-                        ->default(now())
-                        ->minDate(now()),
+                        ->default(fn () => now())
+                        ->minDate(fn () => now()->subMinutes(5)),
                     DateTimePicker::make('campaignEndDate')
-                        ->label('End Date')
+                        ->label('Bitiş Tarihi')
                         ->required()
-                        ->minDate(now()->addHour())
+                        ->minDate(fn () => now()->addMinutes(55))
                         ->after('campaignStartDate'),
                 ])
                 ->action(function (array $data) {
                     $this->startCampaign($data);
                 }),
-                
+
             Action::make('stopCampaign')
-                ->label('Stop Active Campaign')
+                ->label('Aktif Kampanyayı Durdur')
                 ->icon('heroicon-o-x-circle')
                 ->color('danger')
                 ->visible(fn () => $this->activeCampaign !== null)
                 ->requiresConfirmation()
-                ->modalHeading('Stop Campaign')
-                ->modalDescription('Are you sure you want to stop the active campaign? All CPM rates will be reverted to their original values.')
+                ->modalHeading('Kampanyayı Durdur')
+                ->modalDescription('Aktif CPM kampanyasını durdurmak istediğinize emin misiniz? Tüm ülke CPM oranları kampanya öncesi orijinal değerlerine döndürülecektir.')
                 ->action(function () {
                     $this->stopCampaign();
                 }),
         ];
     }
 
+    protected function clearCpmCaches(): void
+    {
+        foreach ($this->countries as $country) {
+            $iso = (string) $country->iso_code;
+            Cache::forget("geo_country_cpm:{$iso}");
+            Cache::forget('geo_country_cpm:' . strtoupper($iso));
+        }
+
+        Cache::forget('public_payout_rates_v1');
+        Cache::forget('admin_country_adv_rates_map');
+        Cache::forget('seo_live_country_cpm_rates');
+        Cache::forget('seo_llms_txt_v1');
+    }
+
     public function startCampaign(array $data)
     {
         try {
             $service = app(CpmCampaignService::class);
-            
+
             $campaign = $service->startCampaign(
                 name: $data['campaignName'],
                 multiplier: (float) $data['campaignMultiplier'],
@@ -137,18 +157,19 @@ class ManageCountryCpmRates extends Page implements HasForms
                 endDate: Carbon::parse($data['campaignEndDate'])
             );
 
+            $this->clearCpmCaches();
+
             Notification::make()
-                ->title("Campaign '{$campaign->name}' started successfully!")
-                ->body("All publisher CPM rates have been multiplied by {$campaign->multiplier}x")
+                ->title("'{$campaign->name}' kampanyası başlatıldı!")
+                ->body("Tüm yayıncı CPM oranları {$campaign->multiplier}x çarpanıyla güncellendi.")
                 ->success()
                 ->send();
 
-            // Redirect to reload the page with updated values
             return redirect()->to(static::getUrl());
 
         } catch (\Exception $e) {
             Notification::make()
-                ->title('Campaign Start Failed')
+                ->title('Kampanya Başlatılamadı')
                 ->body($e->getMessage())
                 ->danger()
                 ->send();
@@ -164,18 +185,19 @@ class ManageCountryCpmRates extends Page implements HasForms
             $campaignName = $this->activeCampaign->name;
             $this->activeCampaign = null;
 
+            $this->clearCpmCaches();
+
             Notification::make()
-                ->title("Campaign '{$campaignName}' stopped successfully!")
-                ->body('All CPM rates have been reverted to original values.')
+                ->title("'{$campaignName}' kampanyası durduruldu!")
+                ->body('Tüm CPM oranları orijinal değerlerine döndürüldü.')
                 ->success()
                 ->send();
 
-            // Redirect to reload the page with updated values
             return redirect()->to(static::getUrl());
 
         } catch (\Exception $e) {
             Notification::make()
-                ->title('Campaign Stop Failed')
+                ->title('Kampanya Durdurulamadı')
                 ->body($e->getMessage())
                 ->danger()
                 ->send();
@@ -186,35 +208,46 @@ class ManageCountryCpmRates extends Page implements HasForms
     {
         if ($this->activeCampaign) {
             Notification::make()
-                ->title('Cannot Save During Active Campaign')
-                ->body('Please stop the active campaign before manually editing CPM rates.')
+                ->title('Aktif Kampanya Sırasında Kaydedilemez')
+                ->body('CPM oranlarını manuel olarak düzenlemeden önce lütfen aktif kampanyayı durdurun.')
                 ->warning()
                 ->send();
             return;
         }
 
-        $data = $this->data;
-
+        $sanitizedRates = [];
         foreach ($this->countries as $country) {
-            $publisherRate = $data['country_rates'][$country->id]['publisher_rate'];
-            $advertiserRate = $data['country_rates'][$country->id]['advertiser_rate'];
+            $rawPub = $this->data['country_rates'][$country->id]['publisher_rate'] ?? 0;
+            $rawAdv = $this->data['country_rates'][$country->id]['advertiser_rate'] ?? 0;
 
-            CpmRate::updateOrCreate(
-                ['country_id' => $country->id],
-                [
-                    'publisher_rate' => $publisherRate,
-                    'advertiser_rate' => $advertiserRate,
-                ]
-            );
+            $pubVal = is_numeric($rawPub) ? (float) $rawPub : 0.0;
+            $advVal = is_numeric($rawAdv) ? (float) $rawAdv : 0.0;
 
-            \Illuminate\Support\Facades\Cache::forget("geo_country_cpm:{$country->iso_code}");
+            $publisherRate = round(max(0, (float) ($pubVal ?: 0)), 4);
+            $advertiserRate = round(max(0, (float) ($advVal ?: 0)), 4);
+
+            $sanitizedRates[$country->id] = [
+                'publisher_rate' => $publisherRate,
+                'advertiser_rate' => $advertiserRate,
+            ];
+
+            $this->data['country_rates'][$country->id]['publisher_rate'] = $publisherRate;
+            $this->data['country_rates'][$country->id]['advertiser_rate'] = $advertiserRate;
         }
 
-        \Illuminate\Support\Facades\Cache::forget('seo_live_country_cpm_rates');
-        \Illuminate\Support\Facades\Cache::forget('seo_llms_txt_v1');
+        DB::transaction(function () use ($sanitizedRates): void {
+            foreach ($sanitizedRates as $countryId => $rates) {
+                CpmRate::updateOrCreate(
+                    ['country_id' => $countryId],
+                    $rates
+                );
+            }
+        });
+
+        $this->clearCpmCaches();
 
         Notification::make()
-            ->title('CPM rates updated successfully.')
+            ->title('CPM oranları başarıyla güncellendi.')
             ->success()
             ->send();
     }
@@ -424,8 +457,8 @@ class ManageCountryCpmRates extends Page implements HasForms
         }
 
         Notification::make()
-            ->title("Market rates applied for {$applied} countries")
-            ->body('Review the rates below and click Save to persist them to the database.')
+            ->title("{$applied} ülke için piyasa oranları dolduruldu")
+            ->body('Aşağıdaki oranları inceleyip veritabanına kaydetmek için "CPM Oranlarını Kaydet" butonuna tıklayın.')
             ->info()
             ->send();
     }

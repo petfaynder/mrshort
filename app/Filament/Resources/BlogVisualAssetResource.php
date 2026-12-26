@@ -70,6 +70,8 @@ class BlogVisualAssetResource extends Resource
                             ->image()
                             ->disk('public')
                             ->directory('blog-visuals')
+                            ->required(fn (string $operation): bool => $operation === 'create')
+                            ->dehydrated(fn ($state, string $operation): bool => $operation === 'create' || filled($state))
                             ->helperText('Gerçek kullanıcı panelinizden veya sitenizden aldığınız ekran görüntüsünü yükleyebilirsiniz.')
                             ->columnSpanFull(),
 

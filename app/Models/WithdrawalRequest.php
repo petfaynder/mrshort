@@ -6,6 +6,7 @@ use App\Services\FraudScoreService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 
 class WithdrawalRequest extends Model
 {
@@ -18,13 +19,92 @@ class WithdrawalRequest extends Model
         'fraud_score',
         'is_flagged',
         'flag_reason',
+        'balance_refunded',
     ];
 
     protected $casts = [
-        'is_flagged'      => 'boolean',
-        'amount'          => 'decimal:2',
-        'payment_details' => 'array',
+        'is_flagged'       => 'boolean',
+        'balance_refunded' => 'boolean',
+        'amount'           => 'decimal:2',
+        'payment_details'  => 'array',
     ];
+
+    protected static function booted(): void
+    {
+        // Safety net: if status transitions to cancelled/rejected via Edit form, refund balance ONCE & release clicks
+        static::updating(function (self $withdrawal) {
+            if ($withdrawal->isDirty('status')) {
+                $oldStatus = $withdrawal->getOriginal('status');
+                $newStatus = $withdrawal->status;
+                if (
+                    in_array($oldStatus, ['pending', 'approved'], true)
+                    && in_array($newStatus, ['cancelled', 'rejected'], true)
+                    && !$withdrawal->balance_refunded
+                ) {
+                    $withdrawal->user?->refundEarnings((float) $withdrawal->amount);
+                    $withdrawal->balance_refunded = true;
+                    LinkClick::where('withdrawal_id', $withdrawal->id)->update(['withdrawal_id' => null]);
+                }
+            }
+        });
+
+        // Safety net: if a pending/approved withdrawal is deleted before completion, refund balance ONCE & release clicks
+        static::deleting(function (self $withdrawal) {
+            if (
+                in_array($withdrawal->status, ['pending', 'approved'], true)
+                && !$withdrawal->balance_refunded
+            ) {
+                $withdrawal->user?->refundEarnings((float) $withdrawal->amount);
+                $withdrawal->balance_refunded = true;
+            }
+            LinkClick::where('withdrawal_id', $withdrawal->id)->update(['withdrawal_id' => null]);
+        });
+    }
+
+    /**
+     * Attach all unassigned paid clicks belonging to this user to this withdrawal for fraud scoring & audit.
+     */
+    public function attachUnassignedUserClicks(): int
+    {
+        if (!$this->user_id || !$this->id) {
+            return 0;
+        }
+
+        return LinkClick::whereNull('withdrawal_id')
+            ->where('is_skipped', false)
+            ->where('cpm_rate', '>', 0)
+            ->where(function ($q) {
+                $q->where('user_id', $this->user_id)
+                    ->orWhereHas('link', fn ($lq) => $lq->where('user_id', $this->user_id));
+            })
+            ->update(['withdrawal_id' => $this->id]);
+    }
+
+    /**
+     * Atomically cancel or reject this withdrawal, refunding user balance exactly once under row lock.
+     */
+    public function cancelOrRejectWithRefund(string $newStatus = 'cancelled'): bool
+    {
+        return (bool) DB::transaction(function () use ($newStatus) {
+            $locked = static::where('id', $this->id)->lockForUpdate()->first();
+            if (!$locked || !in_array($locked->status, ['pending', 'approved'], true)) {
+                return false;
+            }
+
+            if (!$locked->balance_refunded) {
+                $locked->user?->refundEarnings((float) $locked->amount);
+                $locked->balance_refunded = true;
+            }
+
+            $locked->status = $newStatus;
+            $locked->saveQuietly();
+
+            LinkClick::where('withdrawal_id', $locked->id)->update(['withdrawal_id' => null]);
+
+            $this->refresh();
+            return true;
+        });
+    }
 
     public function user(): BelongsTo
     {
@@ -62,7 +142,7 @@ class WithdrawalRequest extends Model
         $agg = $this->clicks()
             ->selectRaw('
                 COUNT(*) as total_clicks,
-                SUM(CASE WHEN is_bot = 1 THEN 1 ELSE 0 END) as bot_clicks,
+                SUM(CASE WHEN is_bot = true THEN 1 ELSE 0 END) as bot_clicks,
                 COUNT(DISTINCT ip_address) as unique_ips,
                 COUNT(DISTINCT country_id) as unique_countries
             ')

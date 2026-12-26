@@ -14,20 +14,28 @@ class EarningsChart extends Component
 
     public $selectedMonth;
 
+    protected ?array $cachedStatsData = null;
+
     protected $listeners = ['dateRangeUpdated' => 'updateChartForMonth'];
 
     public function mount()
     {
         $this->selectedMonth = Carbon::now()->format('Y-m');
-        $this->dispatch('chartDataUpdated', data: $this->getStatsData());
     }
 
     public function updateChartForMonth($month = null)
     {
-        if ($month) {
-            $this->selectedMonth = $month;
+        if (is_array($month)) {
+            $month = $month['month'] ?? null;
         }
-        $this->dispatch('chartDataUpdated', data: $this->getStatsData());
+
+        $this->selectedMonth = (is_string($month) && preg_match('/^\d{4}-\d{2}$/', $month))
+            ? $month
+            : Carbon::now()->format('Y-m');
+
+        $this->cachedStatsData = null;
+        $data = $this->getStatsData();
+        $this->dispatch('chartDataUpdated', data: $data);
     }
 
     public function render()
@@ -44,18 +52,26 @@ class EarningsChart extends Component
 
         return view('livewire.user.earnings-chart', [
             'statsData' => $statsData,
-            'dailyStats' => $dailyStats
+            'dailyStats' => $dailyStats,
         ]);
     }
 
-
-    private function getStatsData()
+    private function getStatsData(): array
     {
+        if ($this->cachedStatsData !== null) {
+            return $this->cachedStatsData;
+        }
+
+        $validMonth = (is_string($this->selectedMonth) && preg_match('/^\d{4}-\d{2}$/', $this->selectedMonth))
+            ? $this->selectedMonth
+            : Carbon::now()->format('Y-m');
+        $this->selectedMonth = $validMonth;
+
         $user = Auth::user();
         $linkIds = $user->links()->pluck('id');
 
-        $startDate = Carbon::parse($this->selectedMonth)->startOfMonth();
-        $endDate = Carbon::parse($this->selectedMonth)->endOfMonth();
+        $startDate = Carbon::createFromFormat('Y-m', $validMonth)->startOfMonth();
+        $endDate = Carbon::createFromFormat('Y-m', $validMonth)->endOfMonth();
 
         // ── Query 1: Per-day link click earnings (CPM + bonuses) ─────────────
         $dailyData = LinkClick::whereIn('link_id', $linkIds)
@@ -90,17 +106,14 @@ class EarningsChart extends Component
             $row        = $dailyData->get($dateString);
             $refRow     = $referralData->get($dateString);
 
-            $views            = $row ? (int)   $row->total_clicks      : 0;
-            $paidClicks       = $row ? (int)   $row->paid_clicks       : 0;
-            $totalCpmRateSum  = $row ? (float) $row->total_cpm_rate    : 0.0;
+            $views            = $row ? (int)   $row->total_clicks       : 0;
+            $paidClicks       = $row ? (int)   $row->paid_clicks        : 0;
+            $totalCpmRateSum  = $row ? (float) $row->total_cpm_rate     : 0.0;
             $totalBonusAmount = $row ? (float) $row->total_bonus_amount : 0.0;
             $referralEarnings = $refRow ? (float) $refRow->total_referral : 0.0;
 
-            // Earnings = base (sum of cpm_rates / 1000) + bonus amounts tracked per click
             $earnings = ($totalCpmRateSum / 1000) + $totalBonusAmount;
-
-            // Average CPM = average cpm_rate among PAID clicks only
-            $cpm = $paidClicks > 0 ? ($totalCpmRateSum / $paidClicks) : 0;
+            $cpm = $paidClicks > 0 ? ($totalCpmRateSum / $paidClicks) : 0.0;
 
             $statsData[] = [
                 'date'               => $dateString,
@@ -114,6 +127,6 @@ class EarningsChart extends Component
             $currentDate->addDay();
         }
 
-        return $statsData;
+        return $this->cachedStatsData = $statsData;
     }
 }

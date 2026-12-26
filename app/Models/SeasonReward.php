@@ -36,14 +36,14 @@ class SeasonReward extends Model
     public function getTypeLabelAttribute(): string
     {
         return match($this->reward_type) {
-            'points' => 'Puan',
-            'mystery_box' => 'Gizem Kutusu',
-            'badge' => 'Rozet',
-            'avatar_frame' => 'Avatar Çerçevesi',
-            'profile_theme' => 'Profil Teması',
+            'points' => 'Points',
+            'mystery_box' => 'Mystery Box',
+            'badge' => 'Badge',
+            'avatar_frame' => 'Avatar Frame',
+            'profile_theme' => 'Profile Theme',
             'xp_boost' => 'XP Boost',
             'streak_freeze' => 'Streak Freeze',
-            default => $this->reward_type,
+            default => ucfirst(str_replace('_', ' ', (string) $this->reward_type)),
         };
     }
 
@@ -53,14 +53,18 @@ class SeasonReward extends Model
     public function getDisplayTextAttribute(): string
     {
         return match($this->reward_type) {
-            'points' => $this->reward_value . ' Puan',
-            'mystery_box' => $this->reward_name,
-            'badge' => '"' . $this->reward_name . '" Rozeti',
-            'avatar_frame' => $this->reward_name . ' Çerçevesi',
-            'profile_theme' => $this->reward_name . ' Teması',
-            'xp_boost' => '%' . $this->reward_value . ' XP Boost',
+            'points' => number_format((int) $this->reward_value) . ' Points',
+            'mystery_box' => $this->reward_name ?: (ucfirst((string) $this->reward_value) . ' Mystery Box'),
+            'badge' => '"' . $this->reward_name . '" Badge',
+            'avatar_frame' => str_contains(mb_strtolower((string) $this->reward_name), 'frame')
+                ? (string) $this->reward_name
+                : $this->reward_name . ' Frame',
+            'profile_theme' => str_contains(mb_strtolower((string) $this->reward_name), 'theme')
+                ? (string) $this->reward_name
+                : $this->reward_name . ' Theme',
+            'xp_boost' => '+' . $this->reward_value . '% XP Boost',
             'streak_freeze' => $this->reward_value . 'x Streak Freeze',
-            default => $this->reward_name,
+            default => (string) $this->reward_name,
         };
     }
 }

@@ -14,10 +14,10 @@ class ClickStatsOverview extends StatsOverviewWidget
             $agg = LinkClick::query()
                 ->selectRaw('
                     COUNT(*) as total_clicks,
-                    SUM(CASE WHEN cpm_rate > 0 AND is_skipped = 0 AND (is_bot = 0 OR is_bot IS NULL) THEN 1 ELSE 0 END) as paid_clicks,
-                    SUM(CASE WHEN is_skipped = 1 THEN 1 ELSE 0 END) as sampled_out,
-                    COALESCE(SUM(CASE WHEN cpm_rate > 0 AND is_skipped = 0 THEN (cpm_rate / 1000) + COALESCE(bonus_amount, 0) ELSE 0 END), 0) as total_earnings,
-                    COALESCE(AVG(CASE WHEN cpm_rate > 0 AND is_skipped = 0 THEN cpm_rate ELSE NULL END), 0) as avg_cpm
+                    SUM(CASE WHEN cpm_rate > 0 AND is_skipped = false AND (is_bot = false OR is_bot IS NULL) THEN 1 ELSE 0 END) as paid_clicks,
+                    SUM(CASE WHEN is_skipped = true THEN 1 ELSE 0 END) as sampled_out,
+                    COALESCE(SUM(CASE WHEN cpm_rate > 0 AND is_skipped = false THEN (cpm_rate / 1000) + COALESCE(bonus_amount, 0) ELSE 0 END), 0) as total_earnings,
+                    COALESCE(AVG(CASE WHEN cpm_rate > 0 AND is_skipped = false THEN cpm_rate ELSE NULL END), 0) as avg_cpm
                 ')
                 ->first();
 

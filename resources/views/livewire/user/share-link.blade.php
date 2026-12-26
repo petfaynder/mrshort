@@ -1,14 +1,15 @@
 <div>
     <!-- Share Button (small, for embedding) -->
     <button 
+        type="button"
         wire:click="openModal"
-        class="inline-flex items-center gap-1 px-2 py-1 text-xs bg-purple-600 hover:bg-purple-700 text-white rounded transition"
+        class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold bg-purple-600 hover:bg-purple-700 text-white rounded-md transition"
         title="Share and earn points!"
     >
-        <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
+        <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
             <path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z"/>
         </svg>
-        Share
+        {{ $buttonLabel }}
     </button>
 
     <!-- Share Modal -->
@@ -114,10 +115,11 @@
 
                     <!-- Copy Link -->
                     <button 
+                        type="button"
                         x-data
+                        wire:click="recordShare('copy')"
                         @click="
-                            navigator.clipboard.writeText('{{ $link->shortLink() }}');
-                            $dispatch('notify', { type: 'success', message: 'Link copied!' });
+                            navigator.clipboard.writeText(@js($this->getTargetShortUrl()));
                         "
                         class="flex flex-col items-center gap-2 p-3 bg-gray-800 hover:bg-gray-700 rounded-lg transition"
                     >

@@ -3,10 +3,13 @@
 <head>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-<title>{{ config('app.name') }} — Content Loading</title>
+<meta name="robots" content="noindex, nofollow"/>
+<title>{{ setting('site_name', config('app.name', 'MRShort')) }} — Content Loading</title>
+<link rel="icon" type="image/svg+xml" href="{{ setting('favicon_url') ?: asset('favicon.svg') }}"/>
 @vite(['resources/css/app.css', 'resources/js/app.js'])
 
-<script>
+@if(setting('adblock_detection_enabled', true))
+<script data-cfasync="false">
     window.adblockDetected = false;
     window.adblockCallbacks = [];
     window.onAdblockDetected = function(cb) { window.adblockCallbacks.push(cb); if (window.adblockDetected) cb(); };
@@ -16,8 +19,9 @@
         window.adblockCallbacks.forEach(function(cb) { try { cb(); } catch(e) {} });
     };
 </script>
-<script src="/ads.js" onerror="window.triggerAdblockDetected('ads_js_blocked')"></script>
-<script src="/pagead/js/adsbygoogle.js" onerror="window.triggerAdblockDetected('adsense_blocked')"></script>
+<script data-cfasync="false" src="/ads.js" onerror="window.triggerAdblockDetected('ads_js_blocked')"></script>
+<script data-cfasync="false" src="/pagead/js/adsbygoogle.js" onerror="window.triggerAdblockDetected('adsense_blocked')"></script>
+@endif
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Inter:wght@300;400;500&display=swap" rel="stylesheet"/>
 
 @php
@@ -159,13 +163,13 @@ footer{background:var(--header-bg);border-top:1px solid var(--border);}
 <div class="page-wrap">
   <header>
     <div class="header-inner">
-      <div class="logo">Mr<span>Short</span></div>
+      <a href="{{ url('/') }}" class="logo" style="text-decoration:none;">Mr<span>Short</span></a>
       <div class="header-timer">
         <div class="header-timer-ring">
           <svg viewBox="0 0 30 30"><circle class="ht-track" cx="15" cy="15" r="12"/><circle class="ht-fill" id="timer-progress-small" cx="15" cy="15" r="12"/></svg>
           <div class="header-timer-num" id="timer-countdown-small">{{ $adStep->wait_time ?? 10 }}</div>
         </div>
-        <span class="header-timer-label">seconds</span>
+        <span class="header-timer-label" id="timer-unit-label">seconds</span>
       </div>
     </div>
     <div class="progress-strip"><div class="progress-strip-fill" id="progress-bar" style="width:100%"></div></div>
@@ -197,7 +201,7 @@ footer{background:var(--header-bg);border-top:1px solid var(--border);}
             @if($leftSkyscraper)
               @include('partials.ad_display', ['ad' => $leftSkyscraper])
             @else
-              <span class="ad-placeholder-text">160×600<br>Skyscraper</span>
+              @include('partials.house_ad_fallback', ['size' => '160x600', 'variant' => 'publisher'])
             @endif
           </div>
         </div>
@@ -213,7 +217,7 @@ footer{background:var(--header-bg);border-top:1px solid var(--border);}
               @if($topAd)
                 @include('partials.ad_display', ['ad' => $topAd])
               @else
-                <span class="ad-placeholder-text">728×90 Leaderboard</span>
+                @include('partials.house_ad_fallback', ['size' => '728x90'])
               @endif
             </div>
           </div>
@@ -224,8 +228,8 @@ footer{background:var(--header-bg);border-top:1px solid var(--border);}
               <svg class="tc-svg" viewBox="0 0 120 120"><circle class="tc-track" cx="60" cy="60" r="54"/><circle class="tc-fill" id="timer-progress" cx="60" cy="60" r="54"/></svg>
               <div class="tc-num" id="timer-countdown">{{ $adStep->wait_time ?? 10 }}</div>
             </div>
-            <h1 class="timer-heading">Your destination is <em>almost ready</em></h1>
-            <p class="timer-sub">Please wait while we prepare your exclusive content...</p>
+            <h1 class="timer-heading" id="timer-status-heading">Your destination is <em>almost ready</em></h1>
+            <p class="timer-sub" id="timer-status-sub">Please wait while we prepare your exclusive content...</p>
           </div>
 
           <div class="rose-divider"></div>
@@ -236,7 +240,7 @@ footer{background:var(--header-bg);border-top:1px solid var(--border);}
               @if($middleAd)
                 @include('partials.ad_display', ['ad' => $middleAd])
               @else
-                <span class="ad-placeholder-text">300×250 Banner</span>
+                @include('partials.house_ad_fallback', ['size' => '300x250', 'variant' => 'publisher'])
               @endif
             </div>
           </div>
@@ -245,7 +249,7 @@ footer{background:var(--header-bg);border-top:1px solid var(--border);}
           @include('partials.shortlink_captcha', ['widgetTheme' => 'dark'])
 
           {{-- Button --}}
-          <button id="get-link-btn" class="get-link-btn">
+          <button id="get-link-btn" disabled class="get-link-btn">
             <div class="spinner" id="btn-spinner"></div>
             <span id="btn-text">Please wait...</span>
           </button>
@@ -256,7 +260,7 @@ footer{background:var(--header-bg);border-top:1px solid var(--border);}
               @if($bottomAd)
                 @include('partials.ad_display', ['ad' => $bottomAd])
               @else
-                <span class="ad-placeholder-text">300×250 Banner</span>
+                @include('partials.house_ad_fallback', ['size' => '300x250', 'variant' => 'advertiser'])
               @endif
             </div>
           </div>
@@ -274,7 +278,7 @@ footer{background:var(--header-bg);border-top:1px solid var(--border);}
             @if($rightSkyscraper)
               @include('partials.ad_display', ['ad' => $rightSkyscraper])
             @else
-              <span class="ad-placeholder-text">160×600<br>Skyscraper</span>
+              @include('partials.house_ad_fallback', ['size' => '160x600', 'variant' => 'advertiser'])
             @endif
           </div>
         </div>
@@ -284,7 +288,7 @@ footer{background:var(--header-bg);border-top:1px solid var(--border);}
 
   <footer>
     <div class="footer-inner">
-      <p>© {{ date('Y') }} {{ config('app.name') }}. All rights reserved.</p>
+      <p>© {{ date('Y') }} {{ setting('site_name', config('app.name', 'MRShort')) }}. All rights reserved.</p>
       <div class="footer-links">
         <a href="{{ route('privacy.policy') }}">Privacy Policy</a>
         <a href="{{ route('terms.of.service') }}">Terms of Use</a>
@@ -325,41 +329,47 @@ function setProgress(pct) {
 }
 
 function navigateToNext() {
-    const currentStep = {{ $stepNumber }};
-    const totalSteps = {{ $campaignOrTemplate->campaignTemplateSteps->count() }};
-    const linkCode = "{{ $link->code }}";
-    const ctId = {{ $campaignOrTemplate->id ?? 'null' }};
-    let nextUrl = currentStep < totalSteps ? `/link/${linkCode}/step/${currentStep+1}?campaignTemplateId=${ctId}` : `/link/${linkCode}/complete`;
-    window.location.href = nextUrl;
+    window.location.href = @json($nextStepUrl ?? ('/link/' . $link->code . '/complete'), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES);
 }
 
 setProgress(100);
 const interval = setInterval(() => {
     if (timerPaused) return;
     timeLeft--;
-    countdownEl.textContent = timeLeft;
-    countdownSmall.textContent = timeLeft;
-    setProgress(100 * timeLeft / totalTime);
+    countdownEl.textContent = Math.max(0, timeLeft);
+    countdownSmall.textContent = Math.max(0, timeLeft);
+    setProgress(100 * Math.max(0, timeLeft) / Math.max(1, totalTime));
     if (timeLeft <= 0) {
         clearInterval(interval);
+        countdownEl.textContent = '✓';
+        countdownSmall.textContent = '✓';
+        const unitEl = document.getElementById('timer-unit-label');
+        if (unitEl) unitEl.textContent = 'Ready!';
+        const hEl = document.getElementById('timer-status-heading');
+        if (hEl) hEl.innerHTML = 'Your destination is <em>ready</em>';
+        const sEl = document.getElementById('timer-status-sub');
+        if (sEl) sEl.textContent = 'Click the button below to continue.';
         btnSpinner.style.display = 'none';
         btnText.textContent = 'Get Your Link →';
+        getLinkBtn.disabled = false;
         getLinkBtn.classList.add('active');
         getLinkBtn.onclick = proceedToNextStep;
     }
 }, 1000);
 
 document.addEventListener('DOMContentLoaded', function() {
+    @if(setting('adblock_detection_enabled', true))
     function showAdblockModal() {
         timerPaused = true;
+        if (getLinkBtn) { getLinkBtn.disabled = true; getLinkBtn.onclick = null; }
         const m = document.getElementById('adblock-modal');
-        m.style.display = 'flex';
-        m.classList.add('show');
+        if (m) { m.style.display = 'flex'; m.classList.add('show'); }
     }
     if (window.adblockDetected) showAdblockModal();
-    else window.onAdblockDetected(showAdblockModal);
+    else if (typeof window.onAdblockDetected === 'function') window.onAdblockDetected(showAdblockModal);
     if (typeof AdBlockDetector !== 'undefined') AdBlockDetector.onDetected(showAdblockModal);
-    setTimeout(function() { if (!window.adsLoaded || !window.googleAdsLoaded) window.triggerAdblockDetected('variable_check'); }, 1500);
+    setTimeout(function() { if (!window.adsLoaded || !window.googleAdsLoaded) { if (typeof window.triggerAdblockDetected === 'function') window.triggerAdblockDetected('variable_check'); } }, 1800);
+    @endif
     document.querySelectorAll('.ad-block').forEach(el => {
         el.addEventListener('click', function() {
             const adId = el.dataset.adId, adType = el.dataset.adType;

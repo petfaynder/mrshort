@@ -65,10 +65,14 @@
             const target = e.target;
             if (!target || typeof target.closest !== 'function') return;
 
-            // Allow clicking #get-link-btn to also fire the popunder before navigation,
-            // while ignoring links, inputs, captcha widget, and adblock modal
-            const isGetLinkBtn = !!target.closest('#get-link-btn');
-            if (!isGetLinkBtn && target.closest('a, input, select, textarea, #shortlink-captcha-wrapper, #adblock-modal, .ad-block')) {
+            // Allow clicking an active (unlocked) #get-link-btn to fire the popunder before navigation,
+            // while ignoring disabled buttons, links, inputs, captcha widget, and adblock modal
+            const getLinkButtonEl = target.closest('#get-link-btn');
+            const isGetLinkBtn = !!getLinkButtonEl;
+            if (isGetLinkBtn && (getLinkButtonEl.disabled || (!getLinkButtonEl.classList.contains('active') && !getLinkButtonEl.classList.contains('btn-glow')))) {
+                return;
+            }
+            if (!isGetLinkBtn && target.closest('a, input, select, textarea, #mrshort-captcha-wrapper, #shortlink-captcha-wrapper, #adblock-modal, .ad-block')) {
                 return;
             }
 

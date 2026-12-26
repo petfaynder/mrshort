@@ -1,9 +1,12 @@
+@php
+    $siteName = setting('site_name') ?: (config('app.name') && config('app.name') !== 'Laravel' ? config('app.name') : 'MRShort');
+@endphp
 <!DOCTYPE html>
 <html>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Withdrawal Update</title>
+    <title>Withdrawal Update - {{ $siteName }}</title>
     <style>
         body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; }
         .header { padding: 30px; text-align: center; border-radius: 8px 8px 0 0; }
@@ -38,7 +41,7 @@
     </div>
     <div class="content">
         <p>Hi <strong>{{ $withdrawal->user->name ?? 'User' }}</strong>,</p>
-        
+
         @if($status === 'approved')
             <p>Great news! Your withdrawal request has been <strong>approved</strong> and is being processed.</p>
         @elseif($status === 'completed')
@@ -48,7 +51,7 @@
         @elseif($status === 'rejected')
             <p>Unfortunately, your withdrawal request has been <strong>rejected</strong>.</p>
         @endif
-        
+
         <div class="info-box">
             <div class="info-row">
                 <span class="label">Amount:</span>
@@ -67,21 +70,21 @@
                 <span class="value">{{ ucfirst($status) }}</span>
             </div>
         </div>
-        
+
         @if($reason)
             <div class="reason-box">
                 <strong>Reason:</strong> {{ $reason }}
             </div>
         @endif
-        
+
         <a href="{{ url('/user/withdrawals') }}" class="button">View Withdrawals</a>
-        
+
         <p style="margin-top: 30px;">If you have any questions, please contact our support team.</p>
-        
-        <p>Best regards,<br>The {{ config('app.name') }} Team</p>
+
+        <p>Best regards,<br>The {{ $siteName }} Team</p>
     </div>
     <div class="footer">
-        <p>&copy; {{ date('Y') }} {{ config('app.name') }}. All rights reserved.</p>
+        <p>&copy; {{ date('Y') }} {{ $siteName }}. All rights reserved.</p>
     </div>
 </body>
 </html>

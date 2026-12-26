@@ -5,7 +5,6 @@ namespace App\Livewire\User;
 use Livewire\Component;
 use App\Models\User;
 use Livewire\WithPagination;
-use Carbon\Carbon;
 
 class Leaderboard extends Component
 {
@@ -18,15 +17,9 @@ class Leaderboard extends Component
 
     protected $queryString = ['filter'];
 
-    public function mount()
-    {
-        $this->loadLeaderboard();
-    }
-
     public function updatedFilter()
     {
         $this->resetPage();
-        $this->loadLeaderboard();
     }
 
     public function loadLeaderboard()
@@ -55,7 +48,7 @@ class Leaderboard extends Component
     public function render()
     {
         return view('livewire.user.leaderboard', [
-            'leaderboard' => $this->loadLeaderboard()
+            'leaderboard' => $this->loadLeaderboard(),
         ]);
     }
 }

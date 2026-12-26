@@ -44,20 +44,24 @@ class EnsureSystemDefaultsCommand extends Command
 
     protected function runSeeder(string $seederClass): void
     {
-        app($seederClass)->run();
+        $seeder = app($seederClass);
+        if (method_exists($seeder, 'setCommand')) {
+            $seeder->setCommand($this);
+        }
+        $seeder->run();
     }
 
     public function handle(): int
     {
         $this->ensureSiteSettings();
 
-        if (Schema::hasTable('countries') && Country::count() === 0) {
+        if (Schema::hasTable('countries') && Country::count() <= 1) {
             $this->runSeeder(CountrySeeder::class);
         }
         if (Schema::hasTable('cpm_tiers') && CpmTier::count() === 0) {
             $this->runSeeder(CpmTierSeeder::class);
         }
-        if (Schema::hasTable('cpm_rates') && CpmRate::count() === 0) {
+        if (Schema::hasTable('cpm_rates') && CpmRate::count() <= 1) {
             $this->runSeeder(CpmRateSeeder::class);
         }
         if (Schema::hasTable('campaign_templates') && CampaignTemplate::count() === 0) {
@@ -88,7 +92,7 @@ class EnsureSystemDefaultsCommand extends Command
             $this->runSeeder(CompetitionSeeder::class);
             $this->info('Seeded weekly competitions.');
         }
-        if (Schema::hasTable('daily_challenge_pools') && DailyChallengePool::count() === 0) {
+        if (Schema::hasTable('daily_challenge_pool') && DailyChallengePool::count() === 0) {
             $this->runSeeder(DailyChallengesSeeder::class);
             $this->info('Seeded daily challenge pool.');
         }
@@ -103,6 +107,36 @@ class EnsureSystemDefaultsCommand extends Command
         ) {
             $this->runSeeder(GamificationSeeder::class);
             $this->info('Seeded gamification rewards and goals.');
+        }
+        if (Schema::hasTable('gamification_settings')) {
+            \App\Models\GamificationSetting::firstOrCreate(
+                ['setting_key' => 'points_to_currency_rate'],
+                [
+                    'setting_value' => '0.0001',
+                    'description' => 'USD value per 1 gamification point (0.0001 = 10,000 points per $1.00)',
+                ]
+            );
+        }
+        if (Schema::hasTable('blog_categories') && \App\Models\BlogCategory::count() === 0) {
+            $categories = [
+                ['name' => 'Monetization Guides', 'slug' => 'monetization-guides', 'description' => 'Strategies to maximize short link CPM and publisher revenue.', 'is_active' => true, 'order' => 1],
+                ['name' => 'Traffic & SEO', 'slug' => 'traffic-and-seo', 'description' => 'Organic traffic growth, Telegram channels, and SEO case studies.', 'is_active' => true, 'order' => 2],
+                ['name' => 'Platform Updates', 'slug' => 'platform-updates', 'description' => 'New MRShort tools, payout methods, and advertiser features.', 'is_active' => true, 'order' => 3],
+            ];
+            foreach ($categories as $cat) {
+                \App\Models\BlogCategory::firstOrCreate(['slug' => $cat['slug']], $cat);
+            }
+        }
+        if (Schema::hasTable('blog_posts')) {
+            // Deduplicate identical-title AI blog posts that may have been created by earlier retry_after timeouts
+            $dupes = \Illuminate\Support\Facades\DB::table('blog_posts')
+                ->select('title', \Illuminate\Support\Facades\DB::raw('MIN(id) as keep_id'), \Illuminate\Support\Facades\DB::raw('COUNT(*) as cnt'))
+                ->groupBy('title')
+                ->havingRaw('COUNT(*) > 1')
+                ->get();
+            foreach ($dupes as $d) {
+                \App\Models\BlogPost::where('title', $d->title)->where('id', '!=', $d->keep_id)->delete();
+            }
         }
         if (Schema::hasTable('link_suggestions') && LinkSuggestion::count() === 0) {
             $this->runSeeder(LinkSuggestionSeeder::class);
@@ -155,6 +189,8 @@ class EnsureSystemDefaultsCommand extends Command
             ['group' => 'advertising', 'key' => 'popup_user_campaigns_enabled', 'value' => '1', 'type' => 'boolean', 'label' => 'Enable User Pop-under Campaigns', 'order' => 1],
             ['group' => 'advertising', 'key' => 'popup_admin_weight', 'value' => '70', 'type' => 'number', 'label' => 'Admin Popup Weight (%)', 'order' => 2],
             ['group' => 'advertising', 'key' => 'content_themes_enabled', 'value' => '1', 'type' => 'boolean', 'label' => 'Enable Content Themes', 'order' => 3],
+            ['group' => 'advertising', 'key' => 'adblock_detection_enabled', 'value' => '1', 'type' => 'boolean', 'label' => 'Enable AdBlock Detection', 'order' => 4],
+            ['group' => 'general', 'key' => 'favicon_url', 'value' => '/favicon.svg', 'type' => 'string', 'label' => 'Favicon URL', 'order' => 10],
         ];
 
         foreach ($defaults as $item) {

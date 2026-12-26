@@ -2,7 +2,6 @@
 
 namespace App\Livewire\User;
 
-use App\Models\Link;
 use Livewire\Component;
 use Livewire\WithPagination;
 use Illuminate\Support\Facades\Auth;
@@ -18,14 +17,17 @@ class HiddenLinks extends Component
     public $selectedLinks = [];
     public $selectAll = false;
 
-    // Reset pagination when filters change
     public function updatedSearch() { $this->resetPage(); }
     public function updatedSortStr() { $this->resetPage(); }
 
     public function updatedSelectAll($value)
     {
         if ($value) {
-            $this->selectedLinks = $this->getHiddenLinksQuery()->pluck('id')->map(fn($id) => (string) $id)->toArray();
+            $this->selectedLinks = $this->getHiddenLinksQuery()
+                ->forPage($this->getPage(), 10)
+                ->pluck('id')
+                ->map(fn ($id) => (string) $id)
+                ->toArray();
         } else {
             $this->selectedLinks = [];
         }
@@ -50,8 +52,8 @@ class HiddenLinks extends Component
         if ($this->search) {
             $query->where(function ($q) {
                 $q->where('original_url', 'like', '%' . $this->search . '%')
-                  ->orWhere('code', 'like', '%' . $this->search . '%')
-                  ->orWhere('title', 'like', '%' . $this->search . '%');
+                    ->orWhere('code', 'like', '%' . $this->search . '%')
+                    ->orWhere('title', 'like', '%' . $this->search . '%');
             });
         }
 
@@ -75,19 +77,46 @@ class HiddenLinks extends Component
         if ($link) {
             $link->is_hidden = false;
             $link->save();
-            session()->flash('message', 'Link successfully made visible.');
+            $this->dispatch('notify', message: 'Link restored to active list.', type: 'success');
         }
     }
 
     public function unhideSelected()
     {
-        if (empty($this->selectedLinks)) return;
+        if (empty($this->selectedLinks)) {
+            return;
+        }
 
         Auth::user()->links()->whereIn('id', $this->selectedLinks)->update(['is_hidden' => false]);
-        
+
         $this->selectedLinks = [];
         $this->selectAll = false;
-        
-        session()->flash('message', 'Selected links successfully made visible.');
+
+        $this->dispatch('notify', message: 'Selected links restored to active list.', type: 'success');
+    }
+
+    public function deleteLink($linkId)
+    {
+        $link = Auth::user()->links()->find($linkId);
+
+        if ($link) {
+            $link->delete();
+            $this->selectedLinks = array_values(array_diff($this->selectedLinks, [(string) $linkId]));
+            $this->dispatch('notify', message: 'Hidden link permanently deleted.', type: 'success');
+        }
+    }
+
+    public function deleteSelected()
+    {
+        if (empty($this->selectedLinks)) {
+            return;
+        }
+
+        Auth::user()->links()->whereIn('id', $this->selectedLinks)->delete();
+
+        $this->selectedLinks = [];
+        $this->selectAll = false;
+
+        $this->dispatch('notify', message: 'Selected hidden links permanently deleted.', type: 'success');
     }
 }

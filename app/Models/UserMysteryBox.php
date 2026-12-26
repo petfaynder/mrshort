@@ -33,48 +33,67 @@ class UserMysteryBox extends Model
     }
 
     /**
-     * Open the box and apply rewards
+     * Open the box and apply rewards atomically
      */
     public function open(): array
     {
-        if ($this->is_opened) {
-            return ['success' => false, 'message' => 'Kutu zaten açılmış'];
-        }
+        return \Illuminate\Support\Facades\DB::transaction(function () {
+            $lockedBox = static::where('id', $this->id)
+                ->where('is_opened', false)
+                ->lockForUpdate()
+                ->first();
 
-        $reward = $this->mysteryBox->openBox();
-        
-        // Apply reward
-        $user = $this->user;
-        
-        switch ($reward['type']) {
-            case 'points':
-                $user->gamification_points += $reward['value'];
-                $user->save();
-                break;
-                
-            case 'reward_id':
-                UserInventory::create([
-                    'user_id' => $user->id,
-                    'reward_id' => $reward['value'],
-                    'is_active' => true,
-                ]);
-                break;
-                
-            case 'streak_freeze':
-                $user->streak_freeze_available += $reward['value'] ?? 1;
-                $user->save();
-                break;
-        }
+            if (!$lockedBox) {
+                return ['success' => false, 'message' => 'This mystery box has already been opened.'];
+            }
 
-        $this->is_opened = true;
-        $this->won_contents = $reward;
-        $this->opened_at = now();
-        $this->save();
+            $mysteryBox = $lockedBox->mysteryBox;
+            if (!$mysteryBox) {
+                return ['success' => false, 'message' => 'Mystery box configuration not found.'];
+            }
 
-        return [
-            'success' => true,
-            'reward' => $reward,
-        ];
+            $user = User::where('id', $lockedBox->user_id)->lockForUpdate()->first();
+            if (!$user) {
+                return ['success' => false, 'message' => 'User not found.'];
+            }
+
+            $reward = $mysteryBox->openBox();
+
+            switch ($reward['type'] ?? 'points') {
+                case 'points':
+                    $user->increment('gamification_points', max(0, (int) ($reward['value'] ?? 0)));
+                    break;
+
+                case 'reward_id':
+                    if (GamificationReward::where('id', $reward['value'] ?? 0)->exists()) {
+                        UserInventory::create([
+                            'user_id' => $user->id,
+                            'reward_id' => $reward['value'],
+                            'is_active' => true,
+                        ]);
+                    } else {
+                        $user->increment('gamification_points', 100);
+                    }
+                    break;
+
+                case 'streak_freeze':
+                    $user->increment('streak_freeze_available', max(1, (int) ($reward['value'] ?? 1)));
+                    break;
+            }
+
+            $lockedBox->update([
+                'is_opened' => true,
+                'won_contents' => $reward,
+                'opened_at' => now(),
+            ]);
+
+            $this->refresh();
+
+            return [
+                'success' => true,
+                'reward' => $reward,
+            ];
+        });
     }
 
     /**

@@ -23,14 +23,46 @@ class DailyChallengePool extends Model
     ];
 
     /**
-     * Get random challenges for today
+     * Get random challenges for today, deduplicated by action prefix
      */
     public static function getRandomChallenges(int $count = 3)
     {
-        return static::where('is_active', true)
+        $allActive = static::where('is_active', true)
             ->inRandomOrder()
-            ->limit($count)
             ->get();
+
+        if ($allActive->count() <= $count) {
+            return $allActive;
+        }
+
+        $selected = collect();
+        $usedPrefixes = [];
+
+        foreach ($allActive as $challenge) {
+            $prefix = preg_replace('/_(easy|medium|hard|expert)$/i', '', (string) $challenge->type);
+            if (!in_array($prefix, $usedPrefixes, true)) {
+                $selected->push($challenge);
+                $usedPrefixes[] = $prefix;
+
+                if ($selected->count() >= $count) {
+                    break;
+                }
+            }
+        }
+
+        if ($selected->count() < $count) {
+            $selectedIds = $selected->pluck('id')->all();
+            foreach ($allActive as $challenge) {
+                if (!in_array($challenge->id, $selectedIds, true)) {
+                    $selected->push($challenge);
+                    if ($selected->count() >= $count) {
+                        break;
+                    }
+                }
+            }
+        }
+
+        return $selected;
     }
 
     /**
@@ -38,12 +70,14 @@ class DailyChallengePool extends Model
      */
     public function getTypeLabelAttribute(): string
     {
-        return match ($this->type) {
-            'shorten_links' => 'Link Kısalt',
-            'get_clicks' => 'Tıklama Al',
-            'different_countries' => 'Farklı Ülke',
-            'share_links' => 'Link Paylaş',
-            default => $this->type,
+        $prefix = preg_replace('/_(easy|medium|hard|expert)$/i', '', (string) $this->type);
+        return match ($prefix) {
+            'shorten_links' => 'Shorten Links',
+            'get_clicks' => 'Get Clicks',
+            'different_countries' => 'Different Countries',
+            'share_links' => 'Share Links',
+            'referral', 'referrals' => 'Refer Users',
+            default => ucfirst(str_replace('_', ' ', (string) $this->type)),
         };
     }
 

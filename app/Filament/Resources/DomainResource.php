@@ -6,10 +6,11 @@ use App\Filament\Resources\DomainResource\Pages;
 use App\Models\Domain;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
-use Filament\Notifications\Notification;
+use Illuminate\Database\Eloquent\Collection;
 
 class DomainResource extends Resource
 {
@@ -31,34 +32,34 @@ class DomainResource extends Resource
     {
         return $form
             ->schema([
-                Forms\Components\Section::make('Domain Information')
+                Forms\Components\Section::make('Alan Adı Bilgileri')
                     ->schema([
                         Forms\Components\TextInput::make('name')
-                            ->label('Display Name')
+                            ->label('Görünen Ad')
                             ->required()
                             ->maxLength(100)
-                            ->placeholder('MrShort'),
-                            
+                            ->placeholder('MRShort'),
+
                         Forms\Components\TextInput::make('domain')
-                            ->label('Domain')
+                            ->label('Alan Adı (Domain)')
                             ->required()
                             ->maxLength(100)
                             ->unique(ignoreRecord: true)
-                            ->placeholder('mrshort.com')
-                            ->helperText('Enter domain without protocol (http/https)'),
-                            
+                            ->placeholder('mrshort.io')
+                            ->helperText('Protokol (http/https) olmadan yalnızca alan adını girin'),
+
                         Forms\Components\Select::make('protocol')
-                            ->label('Protocol')
+                            ->label('Protokol')
                             ->options([
-                                'https' => 'HTTPS (Recommended)',
+                                'https' => 'HTTPS (Önerilen)',
                                 'http' => 'HTTP',
                             ])
                             ->default('https')
                             ->required(),
-                            
+
                         Forms\Components\Toggle::make('is_active')
-                            ->label('Active Domain')
-                            ->helperText('Only one domain can be active at a time. Setting this as active will deactivate other domains.')
+                            ->label('Aktif Alan Adı')
+                            ->helperText('Aynı anda yalnızca bir alan adı aktif olabilir. Bunu aktif yaptığınızda diğerleri otomatik pasife alınır.')
                             ->default(false),
                     ])
                     ->columns(2),
@@ -70,82 +71,112 @@ class DomainResource extends Resource
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('name')
-                    ->label('Name')
+                    ->label('Görünen Ad')
                     ->searchable()
                     ->sortable(),
-                    
+
                 Tables\Columns\TextColumn::make('domain')
-                    ->label('Domain')
+                    ->label('Alan Adı')
                     ->searchable()
                     ->sortable()
                     ->copyable()
                     ->description(fn (Domain $record): string => $record->getBaseUrl()),
-                    
+
                 Tables\Columns\IconColumn::make('is_active')
-                    ->label('Active')
+                    ->label('Aktif')
                     ->boolean()
                     ->trueIcon('heroicon-o-check-circle')
                     ->falseIcon('heroicon-o-x-circle')
                     ->trueColor('success')
                     ->falseColor('gray'),
-                    
+
                 Tables\Columns\TextColumn::make('created_at')
-                    ->label('Created')
-                    ->dateTime()
+                    ->label('Eklenme Tarihi')
+                    ->dateTime('d.m.Y H:i')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
                 Tables\Filters\TernaryFilter::make('is_active')
-                    ->label('Active Status'),
+                    ->label('Aktiflik Durumu'),
             ])
             ->actions([
                 Tables\Actions\Action::make('verify_dns')
-                    ->label('Verify DNS')
+                    ->label('DNS Doğrula')
                     ->icon('heroicon-o-signal')
                     ->action(function (Domain $record) {
-                        $ip = gethostbyname($record->domain);
-                        Notification::make()
-                            ->title('DNS Verification')
-                            ->body("Domain resolves to: {$ip}")
-                            ->success()
-                            ->send();
+                        $host = trim((string) preg_replace('#^https?://#i', '', (string) $record->domain), '/');
+                        $ip = $host !== '' ? gethostbyname($host) : '';
+
+                        if ($host !== '' && $ip !== $host && filter_var($ip, FILTER_VALIDATE_IP)) {
+                            Notification::make()
+                                ->title('DNS Doğrulaması Başarılı')
+                                ->body("{$host} alan adı şu IP adresine çözümleniyor: {$ip}")
+                                ->success()
+                                ->send();
+                        } else {
+                            Notification::make()
+                                ->title('DNS Çözümlenemedi')
+                                ->body("{$host} için geçerli bir IP (A kaydı) çözümlenemedi. Lütfen DNS yönlendirmesini kontrol edin.")
+                                ->danger()
+                                ->send();
+                        }
                     }),
                 Tables\Actions\Action::make('setActive')
-                    ->label('Set as Active')
+                    ->label('Aktif Yap')
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->modalHeading('Set Domain as Active')
-                    ->modalDescription('This will make all short links use this domain. Old domain links will redirect to this domain.')
-                    ->modalSubmitActionLabel('Yes, Set as Active')
-                    ->hidden(fn (Domain $record): bool => $record->is_active)
+                    ->modalHeading('Alan Adını Aktif Yap')
+                    ->modalDescription('Yeni oluşturulacak tüm kısa linkler bu alan adını kullanacaktır.')
+                    ->modalSubmitActionLabel('Evet, Aktif Yap')
+                    ->hidden(fn (Domain $record): bool => (bool) $record->is_active)
                     ->action(function (Domain $record): void {
                         $record->setAsActive();
-                        
+
                         Notification::make()
-                            ->title('Domain Activated')
-                            ->body("{$record->name} ({$record->domain}) is now the active domain.")
+                            ->title('Alan Adı Aktifleştirildi')
+                            ->body("{$record->name} ({$record->domain}) artık aktif kısa link alan adıdır.")
                             ->success()
                             ->send();
                     }),
-                    
-                Tables\Actions\EditAction::make(),
+
+                Tables\Actions\EditAction::make()->label('Düzenle'),
                 Tables\Actions\DeleteAction::make()
-                    ->hidden(fn (Domain $record): bool => $record->is_active),
+                    ->label('Sil')
+                    ->hidden(fn (Domain $record): bool => (bool) $record->is_active),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
+                    Tables\Actions\DeleteBulkAction::make()
+                        ->action(function (Collection $records): void {
+                            $active = $records->where('is_active', true);
+                            $deletable = $records->where('is_active', false);
+
+                            $deletable->each->delete();
+
+                            if ($active->isNotEmpty()) {
+                                Notification::make()
+                                    ->title('Aktif alan adı silinemedi')
+                                    ->body('Aktif kullanılan alan adı korunarak silme işleminden hariç tutuldu.')
+                                    ->warning()
+                                    ->send();
+                            }
+
+                            if ($deletable->isNotEmpty()) {
+                                Notification::make()
+                                    ->title("{$deletable->count()} alan adı silindi")
+                                    ->success()
+                                    ->send();
+                            }
+                        }),
                 ]),
             ]);
     }
 
     public static function getRelations(): array
     {
-        return [
-            //
-        ];
+        return [];
     }
 
     public static function getPages(): array
@@ -157,5 +188,3 @@ class DomainResource extends Resource
         ];
     }
 }
-
-

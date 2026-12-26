@@ -11,10 +11,11 @@ class LinkClick extends Model
 
     protected $fillable = [
         'link_id',
+        'user_id',
         'ip_address',
         'country_id',
         'cpm_rate',
-        'bonus_amount', // VIP + Telegram bonus applied to this click (dollar amount)
+        'bonus_amount',
         'country',
         'city',
         'device_type',
@@ -24,7 +25,7 @@ class LinkClick extends Model
         'is_bot',
         'recent_click_count',
         'withdrawal_id',
-        'is_skipped', // Click reduction için
+        'is_skipped',
     ];
 
     protected $casts = [
@@ -36,55 +37,60 @@ class LinkClick extends Model
     {
         parent::boot();
 
-        static::created(function ($linkClick) {
-            // Skip gamification for skipped/reduced clicks
-            if ($linkClick->is_skipped) {
+        static::creating(function (self $linkClick) {
+            if (empty($linkClick->user_id) && $linkClick->link_id) {
+                $linkClick->user_id = $linkClick->relationLoaded('link')
+                    ? $linkClick->link?->user_id
+                    : Link::where('id', $linkClick->link_id)->value('user_id');
+            }
+        });
+
+        static::created(function (self $linkClick) {
+            // Only legitimate paid human views progress gamification, competitions, and mystery boxes
+            if ($linkClick->is_skipped || $linkClick->is_bot || (float) $linkClick->cpm_rate <= 0) {
                 return;
             }
-            
-            if ($linkClick->link && $linkClick->link->user_id) {
-                $userId = $linkClick->link->user_id;
-                $user = $linkClick->link->user;
 
+            $userId = $linkClick->user_id ?: $linkClick->link?->user_id;
+            $user = $linkClick->link?->user ?: ($userId ? User::find($userId) : null);
+
+            if ($user && $userId) {
                 try {
-                    // Update gamification goals
                     $gamificationService = app(GamificationService::class);
                     $gamificationService->updateGoalProgress($user, 'clicks', 1);
 
-                    // Update daily challenges
-                    $todayChallenge = \App\Models\UserDailyChallenge::where('user_id', $userId)
-                        ->where('challenge_date', now()->toDateString())
-                        ->first();
+                    // Centralized DailyActivityService handles DailyChallenges (auto-creating today's row), Season XP, Streak, and Team points
+                    $activityService = new \App\Services\DailyActivityService();
+                    $activityService->recordActivity($user, 'get_clicks', 1);
 
-                    if ($todayChallenge) {
-                        // Update click progress
-                        $todayChallenge->updateProgress('get_clicks', 1);
-
-                        // Track unique countries for "different_countries" challenge
-                        if ($linkClick->country) {
-                            $countriesKey = 'daily_countries_' . $userId . '_' . now()->toDateString();
-                            $countries = cache()->get($countriesKey, []);
-                            
-                            if (!in_array($linkClick->country, $countries)) {
-                                $countries[] = $linkClick->country;
-                                cache()->put($countriesKey, $countries, now()->endOfDay());
-                                
-                                // Update unique country count
-                                $todayChallenge->updateProgress('different_countries', 1);
-                            }
+                    if ($linkClick->country) {
+                        $countriesKey = 'daily_countries_' . $userId . '_' . now()->toDateString();
+                        $countries = cache()->get($countriesKey, []);
+                        if (!in_array($linkClick->country, $countries, true)) {
+                            $countries[] = $linkClick->country;
+                            cache()->put($countriesKey, $countries, now()->endOfDay());
+                            $activityService->recordActivity($user, 'different_countries', 1, ['country' => $linkClick->country]);
                         }
                     }
 
-                    // Update competition score
+                    // Update active competition scores
                     $competitionService = new \App\Services\CompetitionService();
                     $competitionService->updateScore($user, 'clicks', 1);
 
-                    // Mystery Box trigger - her 1000 tıklamada Silver Box
-                    $userTotalClicks = LinkClick::whereHas('link', fn($q) => $q->where('user_id', $user->id))->count();
-                    if ($userTotalClicks > 0 && $userTotalClicks % 1000 === 0) {
-                        \App\Models\UserMysteryBox::giveBox($user->id, 'silver', 'click_milestone_' . $userTotalClicks);
+                    // Silver Mystery Box every 1,000 paid valid clicks (O(1) indexed query on user_id)
+                    $userPaidClicks = static::where('user_id', $userId)
+                        ->where('is_skipped', false)
+                        ->where('is_bot', false)
+                        ->where('cpm_rate', '>', 0)
+                        ->count();
+
+                    if ($userPaidClicks > 0 && $userPaidClicks % 1000 === 0) {
+                        $source = 'click_milestone_' . $userPaidClicks;
+                        if (!\App\Models\UserMysteryBox::where('user_id', $userId)->where('source', $source)->exists()) {
+                            \App\Models\UserMysteryBox::giveBox($userId, 'silver', $source);
+                        }
                     }
-                } catch (\Exception $e) {
+                } catch (\Throwable $e) {
                     \Log::error('LinkClick gamification update failed: ' . $e->getMessage());
                 }
             }

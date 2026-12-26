@@ -13,8 +13,10 @@ class Link extends Model
 {
     protected $fillable = [
         'user_id',
+        'domain_id',
         'original_url',
         'code',
+        'password',
         'title',
         'expires_at',
         'is_hidden',
@@ -25,6 +27,10 @@ class Link extends Model
         'category_detected_at',
     ];
 
+    protected $hidden = [
+        'password',
+    ];
+
     protected $casts = [
         'category_detected_at' => 'datetime',
         'expires_at' => 'datetime',
@@ -32,6 +38,25 @@ class Link extends Model
         'is_blocked' => 'boolean',
         'use_wordpress' => 'boolean',
     ];
+
+    public static function reservedCodes(): array
+    {
+        return [
+            'admin', 'api', 'auth', 'livewire', 'storage', 'sanctum', 'filament',
+            'user', 'dashboard', 'profile', 'page', 'blog', 'feedback', 'contact',
+            'login', 'register', 'logout', 'forgot-password', 'reset-password',
+            'verify-email', 'confirm-password', 'password', 'email', 'verify', 'confirm',
+            'link', 'links', 'go', 'guest', 'dmca', 'payment', 'tutorial', 'stats',
+            'quick', 'ads', 'alternatives', 'monetize', 'cpm-calculator', 'payout-rates',
+            'privacy-policy', 'terms-of-service', 'cookie-policy', 'api-documentation',
+            'sitemap.xml', 'robots.txt', 'llms.txt', 'indexnow-key.txt', 'up',
+        ];
+    }
+
+    public static function isReservedCode(string $code): bool
+    {
+        return in_array(strtolower(trim($code)), self::reservedCodes(), true);
+    }
 
     protected static function boot()
     {
@@ -42,32 +67,42 @@ class Link extends Model
                 $length = max(4, min(12, (int) setting('link_code_length', 6)));
                 do {
                     $candidate = \Illuminate\Support\Str::random($length);
-                } while (static::where('code', $candidate)->exists());
+                } while (self::isReservedCode($candidate) || static::where('code', $candidate)->exists());
                 $link->code = $candidate;
             }
+        });
+
+        static::saved(function (self $link) {
+            \Illuminate\Support\Facades\Cache::forget("link:code:{$link->code}");
+            if ($link->wasChanged('code') && $link->getOriginal('code')) {
+                \Illuminate\Support\Facades\Cache::forget('link:code:' . $link->getOriginal('code'));
+            }
+        });
+
+        static::deleted(function (self $link) {
+            \Illuminate\Support\Facades\Cache::forget("link:code:{$link->code}");
         });
 
         static::created(function ($link) {
             if ($link->user_id && $link->user) {
                 try {
-                    // Update gamification goals (existing system)
                     $gamificationService = app(GamificationService::class);
                     $gamificationService->updateGoalProgress($link->user, 'shorten_links', 1);
 
-                    // Update daily challenges and streak via centralized service
                     $activityService = new DailyActivityService();
                     $activityService->recordActivity($link->user, 'shorten_links', 1);
 
-                    // Update competition score
                     $competitionService = new \App\Services\CompetitionService();
                     $competitionService->updateScore($link->user, 'links', 1);
 
-                    // Mystery Box trigger - her 50 linkte Bronze Box
                     $linkCount = Link::where('user_id', $link->user_id)->count();
                     if ($linkCount > 0 && $linkCount % 50 === 0) {
-                        UserMysteryBox::giveBox($link->user_id, 'bronze', 'link_milestone_' . $linkCount);
+                        $source = 'link_milestone_' . $linkCount;
+                        if (!UserMysteryBox::where('user_id', $link->user_id)->where('source', $source)->exists()) {
+                            UserMysteryBox::giveBox($link->user_id, 'bronze', $source);
+                        }
                     }
-                } catch (\Exception $e) {
+                } catch (\Throwable $e) {
                     \Log::error('Link gamification update failed: ' . $e->getMessage());
                 }
             }
@@ -98,23 +133,29 @@ class Link extends Model
         return $this->belongsTo(CampaignTemplate::class);
     }
 
+    public function domain(): BelongsTo
+    {
+        return $this->belongsTo(Domain::class);
+    }
+
     public function shortLink(): string
     {
-        // Use active domain if available
-        $domain = activeDomain();
-        
+        $domain = ($this->domain_id ? $this->domain : null) ?: activeDomain();
+
         if ($domain) {
-            return $domain->getShortUrl($this->code);
+            $url = $domain->getShortUrl($this->code);
+            if (setting('enable_https_short_links', true)) {
+                $url = preg_replace('/^http:\/\//i', 'https://', $url);
+            }
+            return $url;
         }
-        
-        // Fallback to app URL
+
         $baseUrl = url('/');
-        
-        // Force HTTPS if enabled in settings
+
         if (setting('enable_https_short_links', true)) {
             $baseUrl = str_replace('http://', 'https://', $baseUrl);
         }
-        
-        return $baseUrl . '/' . $this->code;
+
+        return rtrim($baseUrl, '/') . '/' . $this->code;
     }
 }
