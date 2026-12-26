@@ -15,11 +15,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet"/>
 @php
     $captchaService = app(\App\Services\CaptchaService::class);
-    $captchaEnabled = setting('captcha_enabled', false);
-    $captchaOnShortlink = setting('captcha_on_shortlink', false);
-    $captchaVerified = session('captcha_verified_' . $link->code);
     $isFirstStep = ($stepNumber ?? 1) === 1;
-    $showCaptcha = $isFirstStep && $captchaEnabled && $captchaOnShortlink && !$captchaVerified;
+    $showCaptcha = $isFirstStep && $captchaService->requiresShortlinkVerification($link->code);
 @endphp
 @if($showCaptcha){!! $captchaService->getScript() !!}@endif
 <style>
@@ -190,17 +187,7 @@ footer{background:var(--header-bg);border-top:1px solid var(--border);}
               @if($middleAd) @include('partials.ad_display', ['ad' => $middleAd]) @else <span class="ad-placeholder-text">300×250 Banner</span> @endif
             </div>
           </div>
-          @if($showCaptcha)
-          <div class="captcha-area">{!! $captchaService->getWidget() !!}</div>
-          @else
-          <div class="captcha-area">
-            <div class="captcha-box">
-              <div class="captcha-check"></div>
-              <span class="captcha-text">// I'm not a robot</span>
-              <span class="captcha-logo">reCAPTCHA<br>Privacy · Terms</span>
-            </div>
-          </div>
-          @endif
+          @include('partials.shortlink_captcha', ['widgetTheme' => 'dark'])
           <button id="get-link-btn" class="get-link-btn">
             <div class="spinner" id="btn-spinner"></div>
             <span id="btn-text">PLEASE WAIT...</span>
@@ -259,12 +246,12 @@ const countdownEl=document.getElementById('timer-countdown'),countdownSmall=docu
 const totalTime={{ $adStep->wait_time ?? 10 }};let timeLeft=totalTime,timerPaused=false;
 const CIRC=339.3,HTC=75.4;progressCircle.style.strokeDashoffset=0;progressCircleSmall.style.strokeDashoffset=0;
 function setProgress(pct){progressCircle.style.strokeDashoffset=CIRC*(1-pct/100);progressCircleSmall.style.strokeDashoffset=HTC*(1-pct/100);progressBar.style.width=pct+'%';}
-function proceedToNextStep(){const rc={{ $showCaptcha ? 'true' : 'false' }};if(rc){let cr=null;const t=document.querySelector('[name="cf-turnstile-response"]'),g=document.querySelector('[name="g-recaptcha-response"]'),h=document.querySelector('[name="h-captcha-response"]');if(t)cr=t.value;if(g)cr=g.value;if(h)cr=h.value;if(!cr){alert('Please complete the captcha verification first.');return;}fetch('/go/{{ $link->code }}/captcha',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({'cf-turnstile-response':t?.value,'g-recaptcha-response':g?.value,'h-captcha-response':h?.value})}).then(r=>r.json()).then(d=>{if(d.success)navigateToNext();else alert(d.message||'Captcha failed.');}).catch(()=>alert('Captcha failed.'));return;}navigateToNext();}
 function navigateToNext(){const cs={{ $stepNumber }},ts={{ $campaignOrTemplate->campaignTemplateSteps->count() }},lc="{{ $link->code }}",ct={{ $campaignOrTemplate->id ?? 'null' }};window.location.href=cs<ts?`/link/${lc}/step/${cs+1}?campaignTemplateId=${ct}`:`/link/${lc}/complete`;}
 setProgress(100);
 const interval=setInterval(()=>{if(timerPaused)return;timeLeft--;countdownEl.textContent=timeLeft;if(countdownSmall)countdownSmall.textContent=timeLeft;if(tsCD)tsCD.textContent=timeLeft;setProgress(100*timeLeft/totalTime);if(timeLeft<=0){clearInterval(interval);btnSpinner.style.display='none';btnText.textContent='[ ✓ DESTINATION READY — PROCEED ]';getLinkBtn.classList.add('active');getLinkBtn.onclick=proceedToNextStep;}},1000);
 document.addEventListener('DOMContentLoaded',function(){function showAdblockModal(){timerPaused=true;const m=document.getElementById('adblock-modal');m.style.display='flex';m.classList.add('show');}if(window.adblockDetected)showAdblockModal();else window.onAdblockDetected(showAdblockModal);if(typeof AdBlockDetector!=='undefined')AdBlockDetector.onDetected(showAdblockModal);setTimeout(function(){if(!window.adsLoaded||!window.googleAdsLoaded)window.triggerAdblockDetected('variable_check');},1500);document.querySelectorAll('.ad-block').forEach(el=>{el.addEventListener('click',function(){const adId=el.dataset.adId,adType=el.dataset.adType;if(!adId||!adType)return;fetch(`/ads/track-click/${adType}/${adId}`,{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','Content-Type':'application/json'},body:JSON.stringify({})}).catch(e=>console.error(e));});});});
 </script>
+@include('partials.shortlink_captcha_js')
 @if(!empty($thirdPartyAdCodes)&&is_array($thirdPartyAdCodes))
     @foreach($thirdPartyAdCodes as $adCode)
         @if(!empty($adCode['code']))

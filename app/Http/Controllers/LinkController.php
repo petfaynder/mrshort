@@ -136,19 +136,22 @@ class LinkController extends Controller
         // Get redirect URL (from interstitial page)
         $redirectTo = $request->input('redirect_to') ?: route('shortlink.redirect', $code);
         
-        // Verify captcha
+        // Verify captcha (passes real visitor IP for Cloudflare Turnstile siteverify)
         $captchaService = app(\App\Services\CaptchaService::class);
         $tokenField = $captchaService->getTokenFieldName();
         $token = $request->input($tokenField);
-        
-        if (!$captchaService->verify($token)) {
+
+        if (!$captchaService->verify($token, $this->getClientIp($request))) {
             if ($request->expectsJson()) {
-                return response()->json(['success' => false, 'message' => 'Captcha verification failed. Please try again.']);
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Security verification failed. Please complete the challenge and try again.',
+                ], 422);
             }
             return redirect($redirectTo)
-                ->with('captcha_error', 'Captcha verification failed. Please try again.');
+                ->with('captcha_error', 'Security verification failed. Please try again.');
         }
-        
+
         // Store verification in session
         session()->put('captcha_verified_' . $code, true);
         
@@ -406,9 +409,18 @@ class LinkController extends Controller
             \Log::warning('recordClickAndRedirect: No valid pending click data found.', ['code' => $code]);
             return Redirect::to($link->original_url);
         }
-        
-        // Prevent duplicate recordings
+
+        // Server-side Turnstile / Captcha enforcement (prevents bots from skipping directly to /complete)
+        $captchaService = app(\App\Services\CaptchaService::class);
+        if ($captchaService->requiresShortlinkVerification($code)) {
+            \Log::warning('recordClickAndRedirect: Blocked unverified captcha completion attempt.', ['code' => $code]);
+            return redirect()->route('shortlink.redirect', $code)
+                ->with('captcha_error', 'Please complete the security verification first.');
+        }
+
+        // Prevent duplicate recordings & consume one-time captcha session flag
         session()->forget('pending_click_' . $code);
+        session()->forget('captcha_verified_' . $code);
         
         // === CLICK REDUCTION SYSTEM ===
         $isSkipped = false;
@@ -599,6 +611,15 @@ class LinkController extends Controller
                 'has_adStepToDisplay' => (bool) $adStepToDisplay,
             ]);
             return redirect('/')->with('error', 'Geçersiz link, kampanya veya adım.');
+        }
+
+        // Server-side enforcement: block jumping to step 2+ without passing step 1 Turnstile/Captcha
+        if ($stepNumber > 1 && app(\App\Services\CaptchaService::class)->requiresShortlinkVerification($link->code)) {
+            return redirect()->route('link.ad_step', [
+                'link' => $link->code,
+                'stepNumber' => 1,
+                'campaignTemplateId' => $campaignTemplate->id,
+            ])->with('captcha_error', 'Please complete the security check before continuing.');
         }
 
         // Zamanlama kontrolü (CampaignTemplate üzerinden)

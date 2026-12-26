@@ -1,18 +1,15 @@
-@props(['form' => null])
+@props(['form' => null, 'theme' => 'auto'])
 
 @php
     $captchaService = app(\App\Services\CaptchaService::class);
-    
-    // Check if captcha should be shown for this specific form
+
     $showCaptcha = false;
-    
-    if (setting('captcha_enabled', false)) {
+
+    if ($captchaService->isEnabled() && $captchaService->isConfigured()) {
         if ($form) {
-            // Check specific form setting
             $formSettingKey = 'captcha_on_' . $form;
-            $showCaptcha = setting($formSettingKey, false);
+            $showCaptcha = filter_var(setting($formSettingKey, false), FILTER_VALIDATE_BOOLEAN);
         } else {
-            // If no form specified, show captcha (backward compatibility)
             $showCaptcha = true;
         }
     }
@@ -21,9 +18,9 @@
 @if($showCaptcha)
     {{-- Captcha Script --}}
     {!! $captchaService->getScript() !!}
-    
+
     {{-- Captcha Widget --}}
     <div class="captcha-container my-4">
-        {!! $captchaService->getWidget() !!}
+        {!! $captchaService->getWidget(['theme' => $theme, 'action' => $form ?? 'form']) !!}
     </div>
 @endif

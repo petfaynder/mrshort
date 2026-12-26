@@ -51,6 +51,17 @@ class SiteSettings extends Page implements HasForms
             'content_theme_gaming_enabled' => true,
             'content_theme_download_enabled' => true,
             'content_theme_video_enabled' => true,
+            'captcha_enabled' => false,
+            'captcha_provider' => 'turnstile',
+            'captcha_turnstile_theme' => config('services.turnstile.theme', 'auto'),
+            'captcha_site_key' => config('services.turnstile.site_key', ''),
+            'captcha_secret_key' => config('services.turnstile.secret_key', ''),
+            'captcha_on_login' => false,
+            'captcha_on_register' => true,
+            'captcha_on_forgot_password' => true,
+            'captcha_on_contact' => true,
+            'captcha_on_shortlink' => true,
+            'captcha_on_home_shortener' => false,
         ];
         
         // Toggle fields that need boolean conversion
@@ -63,6 +74,13 @@ class SiteSettings extends Page implements HasForms
             'content_theme_gaming_enabled',
             'content_theme_download_enabled',
             'content_theme_video_enabled',
+            'captcha_enabled',
+            'captcha_on_login',
+            'captcha_on_register',
+            'captcha_on_forgot_password',
+            'captcha_on_contact',
+            'captcha_on_shortlink',
+            'captcha_on_home_shortener',
         ];
         
         // Initialize with defaults
@@ -425,30 +443,43 @@ class SiteSettings extends Page implements HasForms
 
     protected function getCaptchaTab(): Tab
     {
-        return Tab::make('Captcha')
-            ->icon('heroicon-o-puzzle-piece')
+        return Tab::make('Captcha & Turnstile')
+            ->icon('heroicon-o-shield-check')
             ->schema([
-                Section::make('Captcha Settings')
+                Section::make('Cloudflare Turnstile & Captcha Ayarları')
+                    ->description('Link geçiş sayfalarında (tüm temalar dahil) ve formlarda bot koruması sağlar. Cloudflare Dashboard → Turnstile → Add Widget bölümünden mrshort.io alan adınız için Site Key ve Secret Key oluşturup buraya girebilirsiniz (veya Dokploy ortam değişkenlerinde TURNSTILE_SITE_KEY / TURNSTILE_SECRET_KEY olarak tanımlayabilirsiniz).')
                     ->schema([
                         Toggle::make('captcha_enabled')
-                            ->label('Enable Captcha')
-                            ->reactive(),
+                            ->label('Captcha Korumasını Etkinleştir')
+                            ->live(),
                         Select::make('captcha_provider')
-                            ->label('Provider')
+                            ->label('Sağlayıcı')
                             ->options([
-                                'turnstile' => 'Cloudflare Turnstile',
+                                'turnstile' => 'Cloudflare Turnstile (Önerilen)',
                                 'recaptcha_v2' => 'Google reCAPTCHA v2 (Checkbox)',
                                 'recaptcha_v2_invisible' => 'Google reCAPTCHA v2 (Invisible)',
                                 'recaptcha_v3' => 'Google reCAPTCHA v3 (Score-based)',
                                 'hcaptcha' => 'hCaptcha',
                             ])
-                            ->default('turnstile'),
+                            ->default('turnstile')
+                            ->live(),
+                        Select::make('captcha_turnstile_theme')
+                            ->label('Turnstile Teması')
+                            ->options([
+                                'auto' => 'Otomatik (Sayfa Temasına Göre)',
+                                'dark' => 'Koyu (Dark)',
+                                'light' => 'Açık (Light)',
+                            ])
+                            ->default('auto')
+                            ->visible(fn ($get) => ($get('captcha_provider') ?? 'turnstile') === 'turnstile'),
                         TextInput::make('captcha_site_key')
-                            ->label('Site Key'),
+                            ->label('Site Key')
+                            ->placeholder('0x4AAAAAAA...'),
                         TextInput::make('captcha_secret_key')
                             ->label('Secret Key')
                             ->password()
-                            ->revealable(),
+                            ->revealable()
+                            ->placeholder('0x4AAAAAAA...'),
                         TextInput::make('captcha_v3_min_score')
                             ->label('v3 Min Score')
                             ->numeric()
@@ -456,18 +487,22 @@ class SiteSettings extends Page implements HasForms
                             ->maxValue(1)
                             ->step(0.1)
                             ->default(0.5)
-                            ->helperText('Minimum success score for reCAPTCHA v3'),
+                            ->helperText('Yalnızca reCAPTCHA v3 için minimum başarı puanı')
+                            ->visible(fn ($get) => $get('captcha_provider') === 'recaptcha_v3'),
                     ])->columns(3),
-                Section::make('Form Integrations')
-                    ->description('Which forms should show captcha')
+                Section::make('Aktif Olduğu Sayfalar')
+                    ->description('Turnstile / Captcha doğrulamasının hangi sayfalarda zorunlu olacağını seçin')
                     ->schema([
-                        Toggle::make('captcha_on_login')->label('Login Form')->default(false),
-                        Toggle::make('captcha_on_register')->label('Register Form')->default(true),
-                        Toggle::make('captcha_on_forgot_password')->label('Forgot Password')->default(true),
-                        Toggle::make('captcha_on_contact')->label('Contact Form')->default(true),
-                        Toggle::make('captcha_on_shortlink')->label('Link Transition Page (All Ad Steps)')->default(false),
-                        Toggle::make('captcha_on_home_shortener')->label('Homepage Shortener')->default(true),
-                    ])->columns(3),
+                        Toggle::make('captcha_on_shortlink')
+                            ->label('Link Geçiş Sayfaları (Adım 1 — Sunucu Tarafı Zorunlu)')
+                            ->helperText('Tüm temalar (Varsayılan, Adult, Download, Gaming, Video) üzerinde geçerlidir ve /complete atlamasını engeller.')
+                            ->default(true),
+                        Toggle::make('captcha_on_register')->label('Kayıt Formu')->default(true),
+                        Toggle::make('captcha_on_login')->label('Giriş Formu')->default(false),
+                        Toggle::make('captcha_on_forgot_password')->label('Şifre Sıfırlama')->default(true),
+                        Toggle::make('captcha_on_contact')->label('İletişim Formu')->default(true),
+                        Toggle::make('captcha_on_home_shortener')->label('Anasayfa Kısaltıcı')->default(false),
+                    ])->columns(2),
             ]);
     }
 

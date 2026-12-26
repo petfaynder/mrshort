@@ -29,11 +29,8 @@
     
     @php
         $captchaService = app(\App\Services\CaptchaService::class);
-        $captchaEnabled = setting('captcha_enabled', false);
-        $captchaOnShortlink = setting('captcha_on_shortlink', false);
-        $captchaVerified = session('captcha_verified_' . $link->code);
         $isFirstStep = ($stepNumber ?? 1) === 1;
-        $showCaptcha = $isFirstStep && $captchaEnabled && $captchaOnShortlink && !$captchaVerified;
+        $showCaptcha = $isFirstStep && $captchaService->requiresShortlinkVerification($link->code);
     @endphp
     
     @if($showCaptcha)
@@ -251,12 +248,8 @@
                         </div>
                     </div>
                     
-                    {{-- Captcha --}}
-                    @if($showCaptcha)
-                    <div class="mb-6 flex justify-center">
-                        {!! $captchaService->getWidget() !!}
-                    </div>
-                    @endif
+                    {{-- Cloudflare Turnstile / Captcha --}}
+                    @include('partials.shortlink_captcha', ['widgetTheme' => 'auto'])
                     
                     {{-- Get Link Button (Animated) --}}
                     <button id="get-link-btn" disabled class="w-full bg-gray-300 dark:bg-gray-600 text-gray-500 dark:text-gray-400 font-semibold py-4 px-6 rounded-xl cursor-not-allowed transition-all duration-300 flex items-center justify-center gap-2 text-lg">
@@ -387,50 +380,6 @@
         progressBar.style.width = `${percent}%`;
     }
 
-    function proceedToNextStep() {
-        const requiresCaptcha = {{ $showCaptcha ? 'true' : 'false' }};
-        if (requiresCaptcha) {
-            let captchaResponse = null;
-            const turnstileWidget = document.querySelector('[name="cf-turnstile-response"]');
-            const recaptchaWidget = document.querySelector('[name="g-recaptcha-response"]');
-            const hcaptchaWidget = document.querySelector('[name="h-captcha-response"]');
-            
-            if (turnstileWidget) captchaResponse = turnstileWidget.value;
-            if (recaptchaWidget) captchaResponse = recaptchaWidget.value;
-            if (hcaptchaWidget) captchaResponse = hcaptchaWidget.value;
-            
-            if (!captchaResponse) {
-                alert('Please complete the captcha verification first.');
-                return;
-            }
-            
-            fetch('/go/{{ $link->code }}/captcha', {
-                method: 'POST',
-                headers: {
-                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json'
-                },
-                body: JSON.stringify({
-                    'cf-turnstile-response': turnstileWidget?.value,
-                    'g-recaptcha-response': recaptchaWidget?.value,
-                    'h-captcha-response': hcaptchaWidget?.value
-                })
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) navigateToNext();
-                else alert(data.message || 'Captcha verification failed. Please try again.');
-            })
-            .catch(error => {
-                console.error('Captcha verification error:', error);
-                alert('Captcha verification failed. Please try again.');
-            });
-            return;
-        }
-        navigateToNext();
-    }
-    
     function navigateToNext() {
         const currentStep = {{ $stepNumber }};
         const totalSteps = {{ $campaignOrTemplate->campaignTemplateSteps->count() }};
@@ -513,6 +462,8 @@
         });
     });
 </script>
+
+@include('partials.shortlink_captcha_js')
 
 {{-- Third Party Ad Codes from Site Settings --}}
 @if(!empty($thirdPartyAdCodes) && is_array($thirdPartyAdCodes))
