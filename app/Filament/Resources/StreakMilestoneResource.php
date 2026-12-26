@@ -21,7 +21,7 @@ class StreakMilestoneResource extends Resource
 
     protected static ?string $cluster = Gamification::class;
 
-    protected static ?string $navigationLabel = 'Streak Milestones';
+    protected static ?string $navigationLabel = 'Seri Hedefleri';
 
     protected static ?string $modelLabel = 'Streak Milestone';
 

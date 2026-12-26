@@ -48,21 +48,45 @@ class GoogleController extends Controller
                 }
 
                 Auth::login($user, true); // Remember the user
-                
+                \App\Services\AuditService::logLogin($user->id, $user->email);
+
                 return redirect()->route('dashboard');
             }
 
+            if (setting('close_registration', false)) {
+                return redirect()->route('login')
+                    ->with('error', 'New account registration is currently closed.');
+            }
+
+            $referralCode = Str::random(8);
+            while (User::where('referral_code', $referralCode)->exists()) {
+                $referralCode = Str::random(8);
+            }
+
+            $signupBonus = (float) setting('signup_bonus', 0);
+
             // Create new user
             $user = new User();
-            $user->name = $googleUser->getName();
+            $user->name = $googleUser->getName() ?: explode('@', $googleUser->getEmail())[0];
             $user->email = $googleUser->getEmail();
             $user->google_id = $googleUser->getId();
             $user->avatar = $googleUser->getAvatar();
             $user->password = Hash::make(Str::random(24));
             $user->email_verified_at = now();
+            $user->referral_code = $referralCode;
+            $user->link_earnings = $signupBonus;
+            $user->register_ip = request()->ip();
             $user->save();
 
-            Auth::login($user, true); // Remember the user
+            \App\Services\EmailService::sendWelcomeEmail($user);
+            \App\Services\EmailService::sendAdminNotification('new_user', [
+                'name' => $user->name,
+                'email' => $user->email,
+                'registered_at' => $user->created_at->format('M d, Y H:i'),
+            ]);
+
+            Auth::login($user, true);
+            \App\Services\AuditService::logLogin($user->id, $user->email);
 
             return redirect()->route('dashboard');
             

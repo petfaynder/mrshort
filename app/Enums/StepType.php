@@ -2,7 +2,9 @@
 
 namespace App\Enums;
 
-enum StepType: string
+use Filament\Support\Contracts\HasLabel;
+
+enum StepType: string implements HasLabel
 {
     case Interstitial = 'interstitial';
     case BannerPage = 'banner_page';

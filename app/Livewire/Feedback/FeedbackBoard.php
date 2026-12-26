@@ -46,10 +46,13 @@ class FeedbackBoard extends Component
             $query->where('status', $this->status);
         }
 
-        // Search
+        // Search (properly grouped so it does not bypass status filter)
         if (!empty($this->search)) {
-            $query->where('title', 'like', '%' . $this->search . '%')
-                  ->orWhere('description', 'like', '%' . $this->search . '%');
+            $term = '%' . $this->search . '%';
+            $query->where(function ($q) use ($term) {
+                $q->where('title', 'like', $term)
+                  ->orWhere('description', 'like', $term);
+            });
         }
 
         // Sorting

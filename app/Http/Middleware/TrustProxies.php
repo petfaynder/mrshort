@@ -16,6 +16,12 @@ class TrustProxies extends Middleware
      * @var array<int, string>|string|null
      */
     protected $proxies = [
+        // Local loopback & Docker internal reverse proxies (Traefik / Nginx)
+        '127.0.0.1',
+        '::1',
+        '10.0.0.0/8',
+        '172.16.0.0/12',
+        '192.168.0.0/16',
         // Cloudflare IPv4
         '173.245.48.0/20',
         '103.21.244.0/22',

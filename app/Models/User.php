@@ -21,7 +21,7 @@ use Spatie\Permission\Traits\HasRoles;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 
-class User extends Authenticatable implements FilamentUser
+class User extends Authenticatable implements FilamentUser, MustVerifyEmail
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasFactory, Notifiable, HasApiTokens, HasRoles;
@@ -78,6 +78,8 @@ class User extends Authenticatable implements FilamentUser
         'plan',
         'expiration',
         'register_ip',
+        'monthly_goal',
+        'country_id',
     ];
 
     /**
@@ -180,9 +182,9 @@ class User extends Authenticatable implements FilamentUser
         return $this->hasOne(TeamMember::class);
     }
 
-    public function team()
+    public function team(): \Illuminate\Database\Eloquent\Relations\HasOneThrough
     {
-        return $this->teamMembership?->team;
+        return $this->hasOneThrough(Team::class, TeamMember::class, 'user_id', 'id', 'id', 'team_id');
     }
 
     public function seasonProgress(): HasMany
@@ -299,10 +301,18 @@ class User extends Authenticatable implements FilamentUser
         return false;
     }
 
+    public function getBalanceAttribute(): float
+    {
+        return $this->earnings;
+    }
+
     public function canAccessPanel(Panel $panel): bool
     {
         if ($panel->getId() === 'admin') {
-            return $this->is_admin;
+            return (bool) $this->is_admin
+                && ($this->status ?? 'active') !== 'deactivated'
+                && ($this->status ?? 'active') !== 'banned'
+                && is_null($this->deactivated_at);
         }
 
         return false;

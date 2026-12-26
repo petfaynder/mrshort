@@ -104,7 +104,6 @@ class SiteSettings extends Page implements HasForms
         return $form
             ->schema([
                 Tabs::make('Settings')
-                    ->vertical()
                     ->persistTabInQueryString()
                     ->tabs([
                         $this->getGeneralTab(),

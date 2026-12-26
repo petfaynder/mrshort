@@ -167,7 +167,7 @@ class SeasonResource extends Resource
                     ->icon('heroicon-o-document-duplicate')
                     ->requiresConfirmation()
                     ->action(function (Season $record) {
-                        $newSeason = $record->replicate();
+                        $newSeason = $record->replicate(['rewards_count']);
                         $newSeason->name = $newSeason->name . ' (Copy)';
                         $newSeason->is_active = false;
                         $newSeason->save();

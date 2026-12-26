@@ -16,7 +16,9 @@ class BlogCategoryResource extends Resource
     protected static ?string $model = BlogCategory::class;
     protected static ?string $navigationIcon = 'heroicon-o-folder';
     protected static ?string $navigationGroup = 'İçerik & SEO';
-    protected static ?string $navigationLabel = 'Categories';
+    protected static ?string $navigationLabel = 'Blog Kategorileri';
+    protected static ?string $modelLabel = 'Blog Kategorisi';
+    protected static ?string $pluralModelLabel = 'Blog Kategorileri';
     protected static ?int $navigationSort = 2;
 
     public static function form(Form $form): Form

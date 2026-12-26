@@ -7,15 +7,12 @@ use Filament\Forms\Form;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
-use App\Models\AdCampaign; // Ensure model is imported
 
 class AdCampaignsRelationManager extends RelationManager
 {
     protected static string $relationship = 'adCampaigns';
 
-    protected static ?string $title = 'Ad Campaigns';
+    protected static ?string $title = 'Reklam Kampanyaları';
 
     protected static ?string $icon = 'heroicon-o-megaphone';
 
@@ -23,20 +20,42 @@ class AdCampaignsRelationManager extends RelationManager
     {
         return $form
             ->schema([
+                Forms\Components\Hidden::make('campaign_type')
+                    ->default('user'),
                 Forms\Components\TextInput::make('name')
+                    ->label('Kampanya Adı')
                     ->required()
                     ->maxLength(255),
+                Forms\Components\TextInput::make('targeting_rules.popup_url')
+                    ->label('Hedef URL')
+                    ->url()
+                    ->required(),
                 Forms\Components\TextInput::make('budget')
+                    ->label('Bütçe')
                     ->numeric()
                     ->prefix('$')
+                    ->default(10)
+                    ->required(),
+                Forms\Components\Select::make('payment_status')
+                    ->label('Ödeme Durumu')
+                    ->options([
+                        'paid' => 'Ödendi',
+                        'unpaid' => 'Ödenmedi',
+                    ])
+                    ->default('paid')
                     ->required(),
                 Forms\Components\Select::make('approval_status')
+                    ->label('Onay Durumu')
                     ->options([
-                        'pending' => 'Pending',
-                        'approved' => 'Approved',
-                        'rejected' => 'Rejected',
+                        'pending' => 'Bekliyor',
+                        'approved' => 'Onaylandı',
+                        'rejected' => 'Reddedildi',
                     ])
+                    ->default('approved')
                     ->required(),
+                Forms\Components\Toggle::make('is_active')
+                    ->label('Yayında')
+                    ->default(true),
             ]);
     }
 
@@ -46,26 +65,32 @@ class AdCampaignsRelationManager extends RelationManager
             ->recordTitleAttribute('name')
             ->columns([
                 Tables\Columns\TextColumn::make('name')
+                    ->label('Kampanya')
                     ->searchable()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('budget')
+                    ->label('Bütçe')
                     ->money('USD')
                     ->sortable(),
-                Tables\Columns\BadgeColumn::make('approval_status')
-                    ->colors([
-                        'warning' => 'pending',
-                        'success' => 'approved',
-                        'danger' => 'rejected',
-                    ]),
+                Tables\Columns\TextColumn::make('payment_status')
+                    ->label('Ödeme')
+                    ->badge()
+                    ->color(fn (?string $state): string => $state === 'paid' ? 'success' : 'warning'),
+                Tables\Columns\TextColumn::make('approval_status')
+                    ->label('Onay')
+                    ->badge()
+                    ->color(fn (?string $state): string => match ($state) {
+                        'approved' => 'success',
+                        'rejected' => 'danger',
+                        default => 'warning',
+                    }),
                 Tables\Columns\TextColumn::make('total_clicks')
                     ->numeric()
                     ->sortable()
-                    ->label('Clicks'),
+                    ->label('Tıklama'),
                 Tables\Columns\IconColumn::make('is_active')
+                    ->label('Yayında')
                     ->boolean(),
-            ])
-            ->filters([
-                //
             ])
             ->headerActions([
                 Tables\Actions\CreateAction::make(),

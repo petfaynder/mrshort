@@ -126,6 +126,6 @@ class SiteSettingsSeeder extends Seeder
             );
         }
         
-        $this->command->info('Site settings seeded successfully!');
+        $this->command?->info('Site settings seeded successfully!');
     }
 }

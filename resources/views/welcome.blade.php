@@ -152,6 +152,16 @@
                     this.error = '';
                     this.shortened = '';
                     this.copied = false;
+                    const formEl = this.$el.querySelector('form');
+                    const payload = { url: this.url };
+                    if (formEl) {
+                        const fd = new FormData(formEl);
+                        for (const [k, v] of fd.entries()) {
+                            if (k.includes('captcha') || k.includes('turnstile')) {
+                                payload[k] = v;
+                            }
+                        }
+                    }
                     fetch('{{ route('guest.shorten') }}', {
                         method: 'POST',
                         headers: {
@@ -159,7 +169,7 @@
                             'X-CSRF-TOKEN': '{{ csrf_token() }}',
                             'Accept': 'application/json'
                         },
-                        body: JSON.stringify({ url: this.url })
+                        body: JSON.stringify(payload)
                     })
                     .then(res => res.json())
                     .then(data => {
@@ -193,6 +203,11 @@
                         <span x-show="loading" class="inline-block animate-spin rounded-full h-5 w-5 border-2 border-gray-600 border-t-black"></span>
                     </button>
                 </form>
+                @if(app(\App\Services\CaptchaService::class)->shouldShow('home_shortener'))
+                    <div class="mt-3 flex justify-center lg:justify-start">
+                        <x-captcha form="home_shortener" />
+                    </div>
+                @endif
 
                 <!-- Result Display -->
                 <div x-cloak x-show="shortened" x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0 transform -translate-y-2" x-transition:enter-end="opacity-100 transform translate-y-0"

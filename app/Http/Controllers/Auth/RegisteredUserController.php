@@ -36,17 +36,26 @@ class RegisteredUserController extends Controller
                 ->with('error', 'Registration is currently closed.');
         }
         
-        // Verify captcha if enabled for register form
-        if (setting('captcha_enabled', false) && setting('captcha_on_register', true)) {
-            $captchaService = app(\App\Services\CaptchaService::class);
+        // Verify captcha if enabled and configured for register form
+        $captchaService = app(\App\Services\CaptchaService::class);
+        if ($captchaService->shouldShow('register')) {
             $tokenField = $captchaService->getTokenFieldName();
             $token = $request->input($tokenField);
-            
-            if (!$captchaService->verify($token)) {
+
+            if (!$captchaService->verify($token, $request->ip())) {
                 return redirect()->back()
                     ->withInput()
                     ->withErrors(['captcha' => 'Captcha verification failed. Please try again.']);
             }
+        }
+
+        // Support single 'name' payload fallback when first_name / last_name are not explicitly sent
+        if (!$request->filled('first_name') && $request->filled('name')) {
+            $parts = preg_split('/\s+/', trim((string) $request->input('name')), 2);
+            $request->merge([
+                'first_name' => $parts[0] ?? '',
+                'last_name' => $parts[1] ?? ($parts[0] ?? ''),
+            ]);
         }
         
         // Get reserved usernames from settings
@@ -61,6 +70,7 @@ class RegisteredUserController extends Controller
             'last_name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],
             'password' => ['required', 'confirmed', Rules\Password::min(8)],
+            'terms' => ['sometimes', 'accepted'],
             'referral_code' => ['nullable', 'string', 'exists:users,referral_code'],
             'ref' => ['nullable', 'string', 'exists:users,referral_code'],
         ]);
@@ -83,15 +93,19 @@ class RegisteredUserController extends Controller
         $signupBonus = (float) setting('signup_bonus', 0);
 
         $user = User::create([
-            'name' => $request->first_name . ' ' . $request->last_name,
+            'name' => trim($request->first_name . ' ' . $request->last_name),
+            'first_name' => $request->first_name,
+            'last_name' => $request->last_name,
             'email' => $request->email,
             'password' => Hash::make($request->password),
             'referred_by_user_id' => $referrer ? $referrer->id : null,
             'referral_code' => $newUserReferralCode,
-            'earnings' => $signupBonus, // Signup bonus from settings
+            'link_earnings' => $signupBonus,
+            'register_ip' => $request->ip(),
         ]);
 
         event(new Registered($user));
+        \App\Services\AuditService::logLogin($user->id, $user->email);
 
         // Send welcome email to user
         \App\Services\EmailService::sendWelcomeEmail($user);

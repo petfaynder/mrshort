@@ -314,41 +314,7 @@
 </div>
 
 {{-- Pop-under Ad Script --}}
-@if(isset($userPopupAd) && $userPopupAd)
-<script>
-    (function() {
-        let popunderOpened = false;
-        const popunderUrl = "{{ $userPopupAd['ad_data']['url'] ?? '' }}";
-        const popunderId = {{ $userPopupAd['id'] ?? 0 }};
-        
-        if (popunderUrl) {
-            document.addEventListener('click', function openPopunder(e) {
-                if (popunderOpened) return;
-                const target = e.target;
-                const isInteractiveElement = target.closest('button, a, input, select, textarea');
-                if (isInteractiveElement) return;
-                
-                popunderOpened = true;
-                
-                if (popunderId) {
-                    fetch(`/ads/track-click/popup/${popunderId}?userPopupCampaignId=${popunderId}`, {
-                        method: 'POST',
-                        headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Content-Type': 'application/json' },
-                        body: JSON.stringify({})
-                    }).catch(error => console.error('Popunder tracking error:', error));
-                }
-                
-                const popunderWindow = window.open(popunderUrl, '_blank', 'noopener,noreferrer');
-                if (popunderWindow) {
-                    window.focus();
-                    setTimeout(() => window.focus(), 100);
-                }
-                document.removeEventListener('click', openPopunder);
-            }, { once: false });
-        }
-    })();
-</script>
-@endif
+@include('partials.shortlink_popup_js')
 
 <script>
     // Timer variables

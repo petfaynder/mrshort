@@ -24,7 +24,7 @@
                          src="https://ui-avatars.com/api/?name={{ urlencode(Auth::user()->name) }}&size=40&background=0D8ABC&color=fff"/>
                     <div class="hidden sm:block leading-tight">
                         <p class="font-semibold text-heading-light dark:text-heading-dark text-sm">{{ Auth::user()->name }}</p>
-                        <p class="text-xs text-text-light dark:text-text-dark">Balance: ${{ number_format(Auth::user()->balance, 5) }}</p>
+                        <p class="text-xs text-text-light dark:text-text-dark">Balance: ${{ number_format(Auth::user()->earnings, 5) }}</p>
                     </div>
                 </div>
             </div>
@@ -223,15 +223,21 @@ public class Main {
         </div>
         <div class="space-y-8">
             <div class="bg-white dark:bg-white/10 p-6 rounded-lg">
-                <h2 class="text-lg font-semibold text-heading-light dark:text-heading-dark mb-4">WordPress Plugin</h2>
-                <p class="text-sm text-text-light dark:text-subtext-dark">Automatically shorten links with our plugin to make money from your WordPress site and get detailed statistics.</p>
-                <ul class="list-disc list-inside text-sm text-text-light dark:text-subtext-dark space-y-1 my-4">
-                    <li>Automatic link shortening</li>
-                    <li>Category based filtering</li>
-                    <li>Post type based filtering</li>
-                </ul>
-                <button class="w-full bg-gray-400 dark:bg-gray-600 text-white font-semibold py-2 px-6 rounded-md cursor-not-allowed">Coming Soon</button>
-                <p class="text-xs text-center text-text-light dark:text-subtext-dark mt-2">The plugin is under review. It will be live soon.</p>
+                <h2 class="text-lg font-semibold text-heading-light dark:text-heading-dark mb-2">Full Page Script (Website & WordPress)</h2>
+                <p class="text-sm text-text-light dark:text-subtext-dark mb-4">Drop a single lightweight JavaScript snippet onto your WordPress blog, forum, or download site to automatically monetize outbound links with domain include/exclude rules.</p>
+                <a href="{{ route('user.tools.full-page-script') }}" class="w-full inline-flex items-center justify-center gap-2 bg-primary hover:bg-blue-600 text-white font-semibold py-2.5 px-6 rounded-md transition-colors">
+                    <span class="material-symbols-outlined text-base">code</span>
+                    <span>Open Full Page Script Generator</span>
+                </a>
+            </div>
+
+            <div class="bg-white dark:bg-white/10 p-6 rounded-lg">
+                <h2 class="text-lg font-semibold text-heading-light dark:text-heading-dark mb-2">Quick Link & Browser Bookmarklet</h2>
+                <p class="text-sm text-text-light dark:text-subtext-dark mb-4">Shorten any URL on the fly using a direct URL prefix or a 1-click browser bookmarklet.</p>
+                <a href="{{ route('user.tools.bookmarklet-script') }}" class="w-full inline-flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 px-6 rounded-md transition-colors">
+                    <span class="material-symbols-outlined text-base">bookmark_add</span>
+                    <span>Open Quick Link & Bookmarklet</span>
+                </a>
             </div>
 
             <livewire:user.dead-link-checker />

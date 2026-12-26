@@ -21,7 +21,15 @@ class LinkClick extends Model
         'os',
         'browser',
         'referrer',
+        'is_bot',
+        'recent_click_count',
+        'withdrawal_id',
         'is_skipped', // Click reduction için
+    ];
+
+    protected $casts = [
+        'is_bot' => 'boolean',
+        'is_skipped' => 'boolean',
     ];
 
     protected static function boot()
@@ -102,5 +110,10 @@ class LinkClick extends Model
     public function country(): BelongsTo
     {
         return $this->belongsTo(Country::class);
+    }
+
+    public function countryRelation(): BelongsTo
+    {
+        return $this->belongsTo(Country::class, 'country_id');
     }
 }

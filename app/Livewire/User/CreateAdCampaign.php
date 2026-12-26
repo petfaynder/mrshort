@@ -156,7 +156,7 @@ class CreateAdCampaign extends Component
                         $totalAdvertiserCpmRate += $cpmRate->advertiser_rate;
                     } elseif ($country->cpmTier) {
                         $tierCpmRate = CpmRate::where('cpm_tier_id', $country->cpmTier->id)->first();
-                        $totalAdvertiserCpmRate += $tierCpmRate->advertiser_rate ?? $country->cpmTier->default_advertiser_cpm_rate;
+                        $totalAdvertiserCpmRate += $tierCpmRate->advertiser_rate ?? $country->cpmTier->advertiser_cpm_rate ?? 1.00;
                     } else {
                         $totalAdvertiserCpmRate += $baseAdvertiserCpmRate;
                     }
@@ -223,31 +223,42 @@ class CreateAdCampaign extends Component
             }
         }
 
+        $effectiveBudget = ((float) $this->budget > 0)
+            ? round((float) $this->budget, 2)
+            : round((float) $this->calculated_cost, 2);
+
         $targetingRules = [
-            'countries' => $this->selectedCountries,
-            'age_ranges' => $this->selectedAgeRanges,
-            'devices' => $this->selectedDevices,
-            'os' => $this->selectedOs,
+            'countries' => array_values($this->selectedCountries),
+            'age_ranges' => array_values($this->selectedAgeRanges),
+            'devices' => array_values($this->selectedDevices),
+            'os' => array_values($this->selectedOs),
+            'popup_url' => $this->popup_url,
+            'is_popup_campaign' => true,
+            'popup_title' => $this->name,
+            'popup_content' => 'This is a user pop-up ad.',
+            'desired_clicks' => (int) $this->desired_clicks,
+            'paid_amount' => round((float) $this->calculated_cost, 2),
         ];
 
         $campaign = AdCampaign::create([
             'user_id' => $user->id,
             'name' => $this->name,
             'campaign_type' => $this->campaign_type,
-            'is_active' => false, // Initially false
+            'is_active' => false, // Initially false until admin approves
+            'approval_status' => 'pending',
             'targeting_rules' => $targetingRules,
             'daily_budget' => $this->daily_budget,
-            'budget' => $this->budget,
+            'budget' => $effectiveBudget,
             'run_until_budget_depleted' => $this->run_until_budget_depleted,
             'bidding_strategy' => $this->bidding_strategy,
             'total_impressions' => 0,
             'total_clicks' => 0,
             'start_date' => $this->start_date,
-            'end_date' => $this->run_until_budget_depleted ? null : $this->end_date, // Bakiye bitene kadar devam ediyorsa bitiş tarihi null
-            'daily_click_limit' => $this->daily_click_limit,
+            'end_date' => $this->run_until_budget_depleted ? null : $this->end_date,
+            'daily_click_limit' => $this->daily_click_limit ?: null,
             'estimated_traffic' => $this->estimated_traffic,
             'available_traffic' => $this->available_traffic,
-            'payment_status' => 'unpaid', // Set initial status
+            'payment_status' => 'unpaid',
             'payment_provider' => $this->payment_method,
             'is_telegram_promotion' => $this->isTelegramPromotion,
         ]);
@@ -266,7 +277,6 @@ class CreateAdCampaign extends Component
                 return redirect($paymentUrl);
             } catch (\Exception $e) {
                 $this->addError('payment_method', 'Failed to initiate crypto payment: ' . $e->getMessage());
-                // Optionally delete campaign or mark as failed
                 $campaign->update(['payment_status' => 'failed']);
                 return;
             }
@@ -281,36 +291,6 @@ class CreateAdCampaign extends Component
                 return;
             }
         }
-
-        // Pop-up reklam içeriğini doğrudan AdCampaign modelinde saklayalım.
-        // Bunun için ad_campaigns tablosuna 'popup_ad_data' (json) ve 'is_popup_campaign' (boolean)
-        // gibi sütunlar eklenmesi gerekecektir.
-        // Şimdilik bu kısmı yorum satırı yapıp, daha sonra migrasyon ile sütunları ekleyeceğiz.
-        // $campaign->update([
-        //     'is_popup_campaign' => true,
-        //     'popup_ad_data' => [
-        //         'title' => $this->name,
-        //         'content' => 'Bu bir kullanıcı pop-up reklamıdır.',
-        //         'url' => $this->popup_url,
-        //     ],
-        // ]);
-        // Geçici olarak, pop-up URL'sini AdCampaign'in targeting_rules'ına ekleyebiliriz
-        // veya AdCampaign modeline yeni bir sütun ekleyebiliriz.
-        // Kullanıcının isteği doğrultusunda, AdCampaign'in kendisi bir pop-up kampanyası olarak işaretlenecek
-        // ve pop-up verileri doğrudan AdCampaign'de saklanacaktır.
-        // Bu, daha sonra CampaignTemplateResource'da bu pop-up'ları seçmek için kullanılacaktır.
-
-        // Şimdilik, AdCampaign'in targeting_rules'ına pop-up URL'sini ekleyelim.
-        // Ancak bu ideal bir çözüm değil, yeni bir migrasyon ile özel sütunlar eklemek daha doğru olacaktır.
-        $campaign->update([
-            'targeting_rules' => array_merge($targetingRules, [
-                'popup_url' => $this->popup_url,
-                'is_popup_campaign' => true, // Bu kampanyanın bir pop-up kampanyası olduğunu işaretle
-                'popup_title' => $this->name,
-                'popup_content' => 'This is a user pop-up ad.',
-                'desired_clicks' => $this->desired_clicks, // Store desired clicks for edit page
-            ]),
-        ]);
 
         session()->flash('success', '🎉 Your ad campaign has been created and payment has been taken from your balance. Awaiting admin approval!');
 

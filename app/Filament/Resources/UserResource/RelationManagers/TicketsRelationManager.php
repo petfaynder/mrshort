@@ -2,18 +2,18 @@
 
 namespace App\Filament\Resources\UserResource\RelationManagers;
 
+use App\Models\Ticket;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
 use Filament\Tables\Table;
-use App\Models\Ticket;
 
 class TicketsRelationManager extends RelationManager
 {
     protected static string $relationship = 'tickets';
 
-    protected static ?string $title = 'Support Tickets';
+    protected static ?string $title = 'Destek Talepleri';
 
     protected static ?string $icon = 'heroicon-o-ticket';
 
@@ -22,22 +22,43 @@ class TicketsRelationManager extends RelationManager
         return $form
             ->schema([
                 Forms\Components\TextInput::make('subject')
+                    ->label('Konu')
                     ->required()
                     ->maxLength(255),
-                Forms\Components\Select::make('status')
+                Forms\Components\Select::make('category')
+                    ->label('Kategori')
                     ->options([
-                        'open' => 'Open',
-                        'answered' => 'Answered',
-                        'closed' => 'Closed',
+                        'payment' => 'Ödeme',
+                        'technical' => 'Teknik',
+                        'account' => 'Hesap',
+                        'general' => 'Genel',
                     ])
+                    ->default('general')
+                    ->required(),
+                Forms\Components\Select::make('status')
+                    ->label('Durum')
+                    ->options([
+                        'open' => 'Açık',
+                        'in_progress' => 'İşlemde',
+                        'resolved' => 'Çözüldü',
+                        'closed' => 'Kapatıldı',
+                    ])
+                    ->default('open')
                     ->required(),
                 Forms\Components\Select::make('priority')
+                    ->label('Öncelik')
                     ->options([
-                        'low' => 'Low',
-                        'medium' => 'Medium',
-                        'high' => 'High',
+                        'low' => 'Düşük',
+                        'medium' => 'Orta',
+                        'high' => 'Yüksek',
                     ])
+                    ->default('medium')
                     ->required(),
+                Forms\Components\Textarea::make('message')
+                    ->label('Mesaj')
+                    ->required()
+                    ->rows(4)
+                    ->columnSpanFull(),
             ]);
     }
 
@@ -47,42 +68,40 @@ class TicketsRelationManager extends RelationManager
             ->recordTitleAttribute('subject')
             ->columns([
                 Tables\Columns\TextColumn::make('subject')
+                    ->label('Konu')
                     ->searchable()
-                    ->limit(30),
-                Tables\Columns\BadgeColumn::make('status')
-                    ->colors([
-                        'danger' => 'open',
-                        'warning' => 'answered',
-                        'success' => 'closed',
-                    ]),
-                Tables\Columns\BadgeColumn::make('priority')
-                    ->colors([
-                        'secondary' => 'low',
-                        'warning' => 'medium',
-                        'danger' => 'high',
-                    ]),
+                    ->limit(35),
+                Tables\Columns\TextColumn::make('status')
+                    ->label('Durum')
+                    ->badge()
+                    ->color(fn (string $state): string => match ($state) {
+                        'open' => 'danger',
+                        'in_progress' => 'warning',
+                        'resolved' => 'success',
+                        default => 'gray',
+                    }),
+                Tables\Columns\TextColumn::make('priority')
+                    ->label('Öncelik')
+                    ->badge()
+                    ->color(fn (string $state): string => match ($state) {
+                        'high' => 'danger',
+                        'medium' => 'warning',
+                        default => 'gray',
+                    }),
                 Tables\Columns\TextColumn::make('created_at')
-                    ->dateTime()
+                    ->label('Tarih')
+                    ->dateTime('d M Y, H:i')
                     ->sortable(),
-                Tables\Columns\TextColumn::make('updated_at')
-                    ->label('Last Update')
-                    ->dateTime()
-                    ->sortable(),
-            ])
-            ->filters([
-                //
             ])
             ->headerActions([
                 Tables\Actions\CreateAction::make(),
             ])
             ->actions([
-                Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
                 Tables\Actions\Action::make('view_ticket')
-                    ->label('View')
-                    ->icon('heroicon-o-eye')
-                    ->url(fn (Ticket $record): string => route('filament.admin.resources.tickets.edit', $record))
-                    ->openUrlInNewTab(),
+                    ->label('Yanıtla')
+                    ->icon('heroicon-o-chat-bubble-left-right')
+                    ->url(fn (Ticket $record): string => route('filament.admin.resources.tickets.edit', $record)),
+                Tables\Actions\DeleteAction::make(),
             ])
             ->bulkActions([
                 Tables\Actions\DeleteBulkAction::make(),

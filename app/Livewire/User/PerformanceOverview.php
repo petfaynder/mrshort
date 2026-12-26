@@ -65,11 +65,12 @@ class PerformanceOverview extends Component
         // Goal Logic
         $this->monthlyGoal = $user->monthly_goal ?? 100;
 
-        // Publisher earnings for this month (accurate: from link_clicks)
-        $publisherEarnings = LinkClick::whereIn('link_id', $linkIds)
+        // Publisher earnings for this month (accurate: from link_clicks + VIP/Telegram bonuses)
+        $publisherEarnings = (float) (LinkClick::whereIn('link_id', $linkIds)
             ->where('is_skipped', false)
             ->whereBetween('created_at', [$startDate, $endDate])
-            ->sum('cpm_rate') / 1000;
+            ->selectRaw('COALESCE(SUM((cpm_rate / 1000) + COALESCE(bonus_amount, 0)), 0) as total')
+            ->value('total') ?? 0);
 
         // Goal progress uses only publisher earnings for this month.
         // Referral earnings don't have daily granularity, so they are shown separately

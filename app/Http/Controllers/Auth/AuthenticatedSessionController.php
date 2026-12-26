@@ -32,7 +32,7 @@ class AuthenticatedSessionController extends Controller
         // Log successful login
         AuditService::logLogin(Auth::id(), Auth::user()->email);
 
-        return redirect()->intended(route('dashboard', absolute: false))->with('status', 'Giriş yapıldı!');
+        return redirect()->intended(route('dashboard', absolute: false))->with('status', 'Signed in successfully!');
     }
 
     /**

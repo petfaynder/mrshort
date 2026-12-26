@@ -14,19 +14,21 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class ReportsResource extends Resource
 {
-    protected static ?string $model = null;
+    protected static ?string $model = \App\Models\LinkClick::class;
+
+    protected static ?string $slug = 'reports';
 
     protected static ?string $navigationIcon = 'heroicon-o-chart-bar';
 
     protected static ?string $navigationGroup = 'Yayıncılar & Linkler';
-    
+
     protected static ?string $navigationLabel = 'Tıklama Raporları';
-    
+
     protected static ?string $modelLabel = 'Rapor';
-    
+
     protected static ?string $pluralModelLabel = 'Raporlar';
-    
-    protected static ?int $navigationSort = 1;
+
+    protected static ?int $navigationSort = 4;
 
     public static function form(Form $form): Form
     {

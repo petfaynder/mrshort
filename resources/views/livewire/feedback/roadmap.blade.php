@@ -44,6 +44,34 @@
             </div>
         </div>
 
+        {{-- Live Roadmap Columns --}}
+        @if(($plannedPosts ?? collect())->isNotEmpty() || ($inProgressPosts ?? collect())->isNotEmpty() || ($completedPosts ?? collect())->isNotEmpty())
+        <div class="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6">
+            @foreach([
+                ['title' => 'Planned', 'color' => 'blue', 'items' => $plannedPosts ?? collect()],
+                ['title' => 'In Progress', 'color' => 'amber', 'items' => $inProgressPosts ?? collect()],
+                ['title' => 'Shipped', 'color' => 'emerald', 'items' => $completedPosts ?? collect()],
+            ] as $col)
+                <div class="bg-card-light dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark p-5">
+                    <h3 class="font-bold text-heading-light dark:text-heading-dark mb-4 flex items-center justify-between">
+                        <span>{{ $col['title'] }}</span>
+                        <span class="text-xs px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800">{{ $col['items']->count() }}</span>
+                    </h3>
+                    <div class="space-y-3">
+                        @forelse($col['items'] as $item)
+                            <a href="{{ route('feedback.show', $item->slug) }}" class="block p-3 rounded-lg bg-background-light dark:bg-background-dark border border-border-light dark:border-border-dark hover:border-primary transition-colors">
+                                <p class="text-sm font-semibold text-heading-light dark:text-heading-dark">{{ $item->title }}</p>
+                                <p class="text-xs text-text-light dark:text-text-dark mt-1">{{ $item->vote_count }} votes</p>
+                            </a>
+                        @empty
+                            <p class="text-xs text-text-light dark:text-text-dark">No items in this stage right now.</p>
+                        @endforelse
+                    </div>
+                </div>
+            @endforeach
+        </div>
+        @endif
+
         <!-- How It Works -->
         <div class="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6">
             <div class="bg-card-light dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark p-6 text-center">

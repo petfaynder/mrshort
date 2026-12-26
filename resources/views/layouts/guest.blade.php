@@ -130,8 +130,8 @@
                 <div class="decorative-shape-6"></div>
             </div>
 
-            <h2 class="text-neutral-dark-gray text-6xl font-extrabold leading-tight font-sans z-10 text-center">
-                Changing the way <br> the world writes
+            <h2 class="text-neutral-dark-gray text-5xl font-extrabold leading-tight font-sans z-10 text-center">
+                Monetize Every Link. <br> Maximize Every Click.
             </h2>
         </div>
     </body>

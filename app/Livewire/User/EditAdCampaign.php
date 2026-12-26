@@ -145,7 +145,7 @@ class EditAdCampaign extends Component
                         $totalAdvertiserCpmRate += $cpmRate->advertiser_rate;
                     } elseif ($country->cpmTier) {
                         $tierCpmRate = CpmRate::where('cpm_tier_id', $country->cpmTier->id)->first();
-                        $totalAdvertiserCpmRate += $tierCpmRate->advertiser_rate ?? $country->cpmTier->default_advertiser_cpm_rate;
+                        $totalAdvertiserCpmRate += $tierCpmRate->advertiser_rate ?? $country->cpmTier->advertiser_cpm_rate ?? 1.00;
                     } else {
                         $totalAdvertiserCpmRate += $baseAdvertiserCpmRate;
                     }
@@ -175,35 +175,61 @@ class EditAdCampaign extends Component
 
     public function updateCampaign()
     {
+        // Lock desired_clicks to the originally purchased package to prevent free click inflation
+        $existingRules = is_array($this->adCampaign->targeting_rules) ? $this->adCampaign->targeting_rules : [];
+        $lockedDesiredClicks = (int) ($existingRules['desired_clicks'] ?? $this->adCampaign->estimated_traffic ?? 1000);
+        $this->desired_clicks = $lockedDesiredClicks;
+
         $this->validate();
 
-        $targetingRules = [
-            'countries' => $this->selectedCountries,
-            'age_ranges' => $this->selectedAgeRanges,
-            'devices' => $this->selectedDevices,
-            'os' => $this->selectedOs,
-        ];
+        if (setting('url_safety_enabled', false)) {
+            $safetyErrors = app(\App\Services\LinkValidationService::class)->checkUrlSafety($this->popup_url);
+            if (!empty($safetyErrors)) {
+                $this->addError('popup_url', implode(' ', $safetyErrors));
+                $this->showConfirmModal = false;
+                return;
+            }
+        }
+
+        // Prevent converting a non-Telegram campaign into a Telegram promotion without paying the +25% Telegram premium
+        $telegramService = app(\App\Services\TelegramBonusService::class);
+        if (!$this->adCampaign->is_telegram_promotion && $telegramService->isTelegramPromotionUrl($this->popup_url)) {
+            $this->addError('popup_url', 'Telegram promotion URLs require a Telegram Promotion campaign (+25% tier). Please create a new Telegram campaign.');
+            $this->showConfirmModal = false;
+            return;
+        }
 
         $needsAdminApproval = false;
         $wasRejected = $this->adCampaign->approval_status === 'rejected';
-        
+
         // Re-submit for approval if URL changed OR if campaign was rejected
         if ($this->popup_url !== $this->originalPopupUrl || $wasRejected) {
             $needsAdminApproval = true;
         }
 
+        $updatedTargetingRules = array_merge($existingRules, [
+            'countries' => array_values($this->selectedCountries),
+            'age_ranges' => array_values($this->selectedAgeRanges),
+            'devices' => array_values($this->selectedDevices),
+            'os' => array_values($this->selectedOs),
+            'popup_url' => $this->popup_url,
+            'is_popup_campaign' => true,
+            'popup_title' => $this->name,
+            'popup_content' => 'This is a user pop-up ad.',
+            'desired_clicks' => $lockedDesiredClicks,
+        ]);
+
         $updateData = [
             'name' => $this->name,
             'campaign_type' => $this->campaign_type,
-            'is_active' => $needsAdminApproval ? false : $this->is_active,
-            'targeting_rules' => $targetingRules,
+            'is_active' => $needsAdminApproval ? false : $this->adCampaign->is_active,
+            'targeting_rules' => $updatedTargetingRules,
             'daily_budget' => $this->daily_budget,
-            'budget' => $this->budget,
             'run_until_budget_depleted' => $this->run_until_budget_depleted,
             'bidding_strategy' => $this->bidding_strategy,
             'start_date' => $this->start_date,
             'end_date' => $this->run_until_budget_depleted ? null : $this->end_date,
-            'daily_click_limit' => $this->daily_click_limit,
+            'daily_click_limit' => $this->daily_click_limit ?: null,
             'estimated_traffic' => $this->estimated_traffic,
             'available_traffic' => $this->available_traffic,
         ];
@@ -216,16 +242,6 @@ class EditAdCampaign extends Component
         }
 
         $this->adCampaign->update($updateData);
-
-        // Update the popup URL in AdCampaign's targeting_rules
-        $updatedTargetingRules = array_merge($targetingRules, [
-            'popup_url' => $this->popup_url,
-            'is_popup_campaign' => true,
-            'popup_title' => $this->name,
-            'popup_content' => 'This is a user pop-up ad.',
-            'desired_clicks' => $this->desired_clicks, // Preserve desired clicks
-        ]);
-        $this->adCampaign->update(['targeting_rules' => $updatedTargetingRules]);
 
         if ($wasRejected) {
             session()->flash('success', 'Your campaign has been re-submitted for approval.');

@@ -50,6 +50,22 @@
                             </div>
                         </div>
                     @endif
+
+                    @if ($paymentMethod === 'crypto')
+                        <div>
+                            <x-input-label for="cryptoWallet" :value="__('USDT (TRC20) / BTC Wallet Address')" />
+                            <x-text-input wire:model="cryptoWallet" id="cryptoWallet" class="block mt-1 w-full" type="text" placeholder="T..." />
+                            <x-input-error :messages="$errors->get('cryptoWallet')" class="mt-2" />
+                        </div>
+                    @endif
+
+                    @if ($paymentMethod === 'papara')
+                        <div>
+                            <x-input-label for="paparaNumber" :value="__('Papara Account Number')" />
+                            <x-text-input wire:model="paparaNumber" id="paparaNumber" class="block mt-1 w-full" type="text" placeholder="1234567890" />
+                            <x-input-error :messages="$errors->get('paparaNumber')" class="mt-2" />
+                        </div>
+                    @endif
                 </div>
 
                 <div class="mt-6 flex justify-end">
@@ -110,8 +126,8 @@
 
                 <div>
                     <x-input-label for="password_confirmation" :value="__('Confirm Password')" />
-                    <x-text-input wire:model="newPasswordConfirmation" id="password_confirmation" name="password_confirmation" type="password" class="mt-1 block w-full" autocomplete="new-password" />
-                    <x-input-error :messages="$errors->get('newPasswordConfirmation')" class="mt-2" />
+                    <x-text-input wire:model="newPassword_confirmation" id="password_confirmation" name="password_confirmation" type="password" class="mt-1 block w-full" autocomplete="new-password" />
+                    <x-input-error :messages="$errors->get('newPassword_confirmation')" class="mt-2" />
                 </div>
 
                 <div class="flex items-center gap-4">
@@ -337,18 +353,18 @@
              @include('profile.partials.delete-user-form', ['user' => Auth::user()])
         </div>
     </div>
-</div>
 
-{{-- Toast Notifications --}}
-@if (session()->has('message'))
-    <x-toast-notification type="success">{{ session('message') }}</x-toast-notification>
-@endif
-@if (session()->has('success'))
-    <x-toast-notification type="success">{{ session('success') }}</x-toast-notification>
-@endif
-@if (session()->has('error'))
-    <x-toast-notification type="error">{{ session('error') }}</x-toast-notification>
-@endif
-@if (session()->has('info'))
-    <x-toast-notification type="info">{{ session('info') }}</x-toast-notification>
-@endif
+    {{-- Toast Notifications (inside single Livewire root) --}}
+    @if (session()->has('message'))
+        <x-toast-notification type="success">{{ session('message') }}</x-toast-notification>
+    @endif
+    @if (session()->has('success'))
+        <x-toast-notification type="success">{{ session('success') }}</x-toast-notification>
+    @endif
+    @if (session()->has('error'))
+        <x-toast-notification type="error">{{ session('error') }}</x-toast-notification>
+    @endif
+    @if (session()->has('info'))
+        <x-toast-notification type="info">{{ session('info') }}</x-toast-notification>
+    @endif
+</div>

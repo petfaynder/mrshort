@@ -19,6 +19,12 @@ class DomainResource extends Resource
 
     protected static ?string $navigationGroup = 'Sistem & Ayarlar';
 
+    protected static ?string $navigationLabel = 'Kısa Link Alan Adları';
+
+    protected static ?string $modelLabel = 'Alan Adı';
+
+    protected static ?string $pluralModelLabel = 'Alan Adları';
+
     protected static ?int $navigationSort = 5;
 
     public static function form(Form $form): Form

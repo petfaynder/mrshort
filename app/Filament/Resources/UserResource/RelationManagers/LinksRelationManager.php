@@ -27,7 +27,9 @@ class LinksRelationManager extends RelationManager
                     ->url()
                     ->maxLength(2000),
                 Forms\Components\TextInput::make('code')
-                    ->label('Short Code')
+                    ->label('Kısa Kod (Boşsa otomatik)')
+                    ->alphaDash()
+                    ->nullable()
                     ->unique(ignoreRecord: true),
                 Forms\Components\TextInput::make('title')
                     ->maxLength(255),

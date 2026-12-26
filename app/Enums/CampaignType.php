@@ -2,7 +2,9 @@
 
 namespace App\Enums;
 
-enum CampaignType: string
+use Filament\Support\Contracts\HasLabel;
+
+enum CampaignType: string implements HasLabel
 {
     case Admin = 'admin';
     case User = 'user';

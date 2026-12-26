@@ -17,6 +17,10 @@ class FeedbackPostResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-chat-bubble-left-right';
     protected static ?string $navigationGroup = 'Destek & Topluluk';
+    protected static ?string $navigationLabel = 'Geri Bildirimler';
+    protected static ?string $modelLabel = 'Geri Bildirim';
+    protected static ?string $pluralModelLabel = 'Geri Bildirimler';
+    protected static ?int $navigationSort = 3;
 
     public static function form(Form $form): Form
     {

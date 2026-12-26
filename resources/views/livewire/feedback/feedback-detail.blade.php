@@ -49,11 +49,11 @@
                         <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Submitted By</span>
                         <div class="mt-1 flex items-center gap-2">
                              <div class="h-6 w-6 rounded-full bg-gray-200 flex items-center justify-center text-xs font-bold text-gray-600">
-                                {{ substr($post->user->name, 0, 1) }}
+                                {{ substr($post->user?->name ?? 'C', 0, 1) }}
                              </div>
-                             <span class="text-sm text-gray-900 dark:text-white">{{ $post->user->name }}</span>
+                             <span class="text-sm text-gray-900 dark:text-white">{{ $post->user?->name ?? 'Community Member' }}</span>
                         </div>
-                        <div class="text-xs text-gray-400 mt-0.5">{{ $post->created_at->diffForHumans() }}</div>
+                        <div class="text-xs text-gray-400 mt-0.5">{{ $post->created_at?->diffForHumans() }}</div>
                      </div>
                 </div>
             </div>
@@ -68,14 +68,19 @@
                     </div>
                 </div>
 
-                <!-- Admin Response (Placeholder logic) -->
+                <!-- Admin Official Response -->
                 @if($post->comments->where('is_official_response', true)->count() > 0)
-                    <div class="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-6 border border-blue-100 dark:border-blue-800">
-                        <div class="flex items-center gap-2 mb-2 text-blue-700 dark:text-blue-400 font-semibold">
+                    <div class="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-6 border border-blue-100 dark:border-blue-800 space-y-3">
+                        <div class="flex items-center gap-2 text-blue-700 dark:text-blue-400 font-semibold">
                             <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                             Official Response
                         </div>
-                         <!-- Logic for official response loop/display -->
+                        @foreach($post->comments->where('is_official_response', true) as $official)
+                            <div class="text-sm text-blue-900 dark:text-blue-100">
+                                {{ $official->body }}
+                                <div class="text-xs text-blue-600/80 dark:text-blue-300/70 mt-1">— {{ $official->user?->name ?? 'MrShort Team' }}, {{ $official->created_at?->diffForHumans() }}</div>
+                            </div>
+                        @endforeach
                     </div>
                 @endif
 
@@ -92,14 +97,14 @@
                                 <div class="flex gap-4">
                                     <div class="flex-shrink-0">
                                          <div class="h-10 w-10 rounded-full bg-gray-200 flex items-center justify-center font-bold text-gray-600">
-                                            {{ substr($comment->user->name, 0, 1) }}
+                                            {{ substr($comment->user?->name ?? 'U', 0, 1) }}
                                          </div>
                                     </div>
                                     <div class="flex-1">
                                         <div class="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-4">
                                             <div class="flex items-center justify-between mb-2">
-                                                <span class="font-medium text-gray-900 dark:text-white">{{ $comment->user->name }}</span>
-                                                <span class="text-xs text-gray-500">{{ $comment->created_at->diffForHumans() }}</span>
+                                                <span class="font-medium text-gray-900 dark:text-white">{{ $comment->user?->name ?? 'Community User' }}</span>
+                                                <span class="text-xs text-gray-500">{{ $comment->created_at?->diffForHumans() }}</span>
                                             </div>
                                             <div class="text-gray-700 dark:text-gray-300 text-sm">
                                                 {{ $comment->body }}

@@ -23,6 +23,9 @@ until php artisan migrate --force; do
     sleep 3
 done
 
+# Ensure baseline system defaults exist (idempotent; never overwrites existing settings)
+php artisan app:ensure-defaults || true
+
 # Refresh caches (skip route:cache due to closure routes in web.php)
 php artisan optimize:clear || true
 php artisan config:cache || true

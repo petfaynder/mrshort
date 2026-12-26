@@ -9,12 +9,26 @@ class CpmTier extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['name', 'default_publisher_cpm_rate', 'default_advertiser_cpm_rate'];
+    protected $fillable = [
+        'name',
+        'publisher_cpm_rate',
+        'advertiser_cpm_rate',
+    ];
 
     protected $casts = [
-        'default_publisher_cpm_rate' => 'decimal:4',
-        'default_advertiser_cpm_rate' => 'decimal:4',
+        'publisher_cpm_rate' => 'decimal:4',
+        'advertiser_cpm_rate' => 'decimal:4',
     ];
+
+    public function getDefaultPublisherCpmRateAttribute(): float
+    {
+        return (float) ($this->publisher_cpm_rate ?? 0);
+    }
+
+    public function getDefaultAdvertiserCpmRateAttribute(): float
+    {
+        return (float) ($this->advertiser_cpm_rate ?? 0);
+    }
 
     public function countries()
     {

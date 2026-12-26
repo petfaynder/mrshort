@@ -43,14 +43,15 @@ class ManageCountryCpmRates extends Page implements HasForms
     public function mount(): void
     {
         $this->countries = Country::orderBy('name')->get();
-        
-        // Initialize country rates data
+        $ratesByCountry = CpmRate::whereNotNull('country_id')->get()->keyBy('country_id');
+
+        // Initialize country rates data in O(1) memory lookup (0 N+1 queries)
         foreach ($this->countries as $country) {
-            $cpmRate = CpmRate::where('country_id', $country->id)->first();
+            $cpmRate = $ratesByCountry->get($country->id);
             $this->data['country_rates'][$country->id]['publisher_rate'] = $cpmRate->publisher_rate ?? 0.0000;
             $this->data['country_rates'][$country->id]['advertiser_rate'] = $cpmRate->advertiser_rate ?? 0.0000;
         }
-        
+
         // Load active campaign if exists
         $this->activeCampaign = app(CpmCampaignService::class)->getActiveCampaign();
     }

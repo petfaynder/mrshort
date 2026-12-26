@@ -32,6 +32,29 @@ class WithdrawalRequestResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'id';
 
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()
+            ->with(['user'])
+            ->withCount([
+                'clicks',
+                'clicks as bot_clicks_count' => fn (Builder $q) => $q->where('is_bot', true),
+            ])
+            ->addSelect([
+                'unique_ips_count' => \App\Models\LinkClick::query()
+                    ->selectRaw('COUNT(DISTINCT ip_address)')
+                    ->whereColumn('withdrawal_id', 'withdrawal_requests.id'),
+            ]);
+    }
+
+    public static function bustCaches(): void
+    {
+        cache()->forget('admin_nav_pending_withdrawals');
+        cache()->forget('admin_nav_flagged_withdrawals_color');
+        cache()->forget('admin_withdrawal_stats_overview');
+        cache()->forget('admin_exec_stats_v2');
+    }
+
     public static function getGloballySearchableAttributes(): array
     {
         return ['id', 'payment_method', 'user.name', 'user.email'];
@@ -72,8 +95,7 @@ class WithdrawalRequestResource extends Resource
                             ->relationship('user', 'name')
                             ->label('Kullanıcı')
                             ->required()
-                            ->searchable()
-                            ->preload(),
+                            ->searchable(),
                         Forms\Components\TextInput::make('amount')
                             ->label('Tutar')
                             ->numeric()
@@ -89,7 +111,8 @@ class WithdrawalRequestResource extends Resource
                             ])
                             ->required(),
                         Forms\Components\TextInput::make('payment_method')
-                            ->label('Ödeme Yöntemi'),
+                            ->label('Ödeme Yöntemi')
+                            ->required(),
                     ])->columns(2),
 
                 Forms\Components\Section::make('💳 Ödeme Hesabı Detayları')
@@ -162,39 +185,38 @@ class WithdrawalRequestResource extends Resource
                         'approved' => 'primary',
                         'completed' => 'success',
                         'cancelled' => 'danger',
-                        default => 'secondary',
+                        default => 'gray',
                     })
                     ->sortable(),
-                
-                // Trafik İstatistikleri
+
+                // Trafik İstatistikleri (preloaded via withCount & subquery — 0 N+1 queries)
                 Tables\Columns\TextColumn::make('clicks_count')
                     ->label('Tıklama')
-                    ->counts('clicks')
                     ->sortable()
                     ->badge()
                     ->color('gray'),
-                    
+
                 Tables\Columns\TextColumn::make('bot_percentage')
                     ->label('Bot %')
-                    ->getStateUsing(function (WithdrawalRequest $record): string {
-                        $total = $record->clicks()->count();
-                        if ($total === 0) return '-';
-                        $bots = $record->clicks()->where('is_bot', true)->count();
+                    ->state(function (WithdrawalRequest $record): string {
+                        $total = (int) ($record->clicks_count ?? 0);
+                        if ($total === 0) {
+                            return '-';
+                        }
+                        $bots = (int) ($record->bot_clicks_count ?? 0);
                         return round($bots / $total * 100, 1) . '%';
                     })
                     ->badge()
-                    ->color(fn (string $state): string => match(true) {
+                    ->color(fn (string $state): string => match (true) {
                         $state === '-' => 'gray',
                         (float) rtrim($state, '%') > 20 => 'danger',
                         (float) rtrim($state, '%') > 10 => 'warning',
                         default => 'success',
                     }),
-                    
+
                 Tables\Columns\TextColumn::make('unique_ips')
                     ->label('Unique IP')
-                    ->getStateUsing(function (WithdrawalRequest $record): int {
-                        return $record->clicks()->distinct('ip_address')->count('ip_address');
-                    })
+                    ->state(fn (WithdrawalRequest $record): int => (int) ($record->unique_ips_count ?? 0))
                     ->numeric(),
                     
                 Tables\Columns\TextColumn::make('fraud_score')
@@ -266,10 +288,10 @@ class WithdrawalRequestResource extends Resource
                     ->color('success')
                     ->action(function (WithdrawalRequest $record): void {
                         $record->update(['status' => 'approved']);
-                        
-                        // Send email notification to user
+                        self::bustCaches();
+                        \App\Services\AuditService::logWithdrawalApproval(auth()->id(), $record->id, (float) $record->amount);
                         \App\Services\EmailService::sendWithdrawalStatusEmail($record, 'approved');
-                        
+
                         \Filament\Notifications\Notification::make()
                             ->title('Talep onaylandı')
                             ->success()
@@ -277,8 +299,8 @@ class WithdrawalRequestResource extends Resource
                     })
                     ->requiresConfirmation()
                     ->modalHeading('Talebi Onayla')
-                    ->modalDescription(fn (WithdrawalRequest $record): string => 
-                        $record->is_flagged 
+                    ->modalDescription(fn (WithdrawalRequest $record): string =>
+                        $record->is_flagged
                             ? "⚠️ DİKKAT: Bu talep işaretli! Neden: {$record->flag_reason}. Yine de onaylamak istiyor musunuz?"
                             : 'Bu para çekme talebini onaylamak istediğinizden emin misiniz?'
                     )
@@ -289,10 +311,9 @@ class WithdrawalRequestResource extends Resource
                     ->color('success')
                     ->action(function (WithdrawalRequest $record): void {
                         $record->update(['status' => 'completed']);
-                        
-                        // Send email notification to user
+                        self::bustCaches();
                         \App\Services\EmailService::sendWithdrawalStatusEmail($record, 'completed');
-                        
+
                         \Filament\Notifications\Notification::make()
                             ->title('Ödeme tamamlandı')
                             ->success()

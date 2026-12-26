@@ -62,6 +62,11 @@ class AdminDashboardStats extends Component
         $this->loadStats();
     }
 
+    public function boot(): void
+    {
+        abort_unless(auth()->check() && auth()->user()->is_admin, 403);
+    }
+
     public function mount()
     {
         $this->loadStats();

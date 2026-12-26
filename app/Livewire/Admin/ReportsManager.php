@@ -46,6 +46,11 @@ class ReportsManager extends Component implements HasForms, HasTable
 
     protected $queryString = ['startDate', 'endDate', 'selectedPreset', 'userId', 'userEmail'];
 
+    public function boot(): void
+    {
+        abort_unless(Auth::check() && Auth::user()->is_admin, 403);
+    }
+
     public function mount(): void
     {
         // Initialize data array with defaults
@@ -137,9 +142,9 @@ class ReportsManager extends Component implements HasForms, HasTable
                 TextColumn::make('ip_address')
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('country.name')
-                    ->label('Country')
-                    ->searchable()
+                TextColumn::make('countryRelation.name')
+                    ->label('Ülke')
+                    ->placeholder(fn (LinkClick $record): string => $record->country ?: 'Bilinmiyor')
                     ->sortable(),
                 TextColumn::make('cpm_rate')
                     ->numeric()
@@ -172,22 +177,20 @@ class ReportsManager extends Component implements HasForms, HasTable
                 SelectFilter::make('user')
                     ->relationship('link.user', 'name')
                     ->searchable()
-                    ->preload()
-                    ->label('Filter by User'),
+                    ->label('Yayıncı'),
                 SelectFilter::make('country')
-                    ->relationship('country', 'name')
+                    ->relationship('countryRelation', 'name')
                     ->searchable()
-                    ->preload()
-                    ->label('Filter by Country'),
+                    ->label('Ülke'),
                 SelectFilter::make('device_type')
-                    ->options(LinkClick::distinct()->pluck('device_type', 'device_type')->toArray())
-                    ->label('Filter by Device Type'),
+                    ->options(fn () => cache()->remember('admin_rep_devices', 180, fn () => LinkClick::whereNotNull('device_type')->where('device_type', '!=', '')->distinct()->pluck('device_type', 'device_type')->toArray()))
+                    ->label('Cihaz Türü'),
                 SelectFilter::make('os')
-                    ->options(LinkClick::distinct()->pluck('os', 'os')->toArray())
-                    ->label('Filter by OS'),
+                    ->options(fn () => cache()->remember('admin_rep_os', 180, fn () => LinkClick::whereNotNull('os')->where('os', '!=', '')->distinct()->pluck('os', 'os')->toArray()))
+                    ->label('İşletim Sistemi'),
                 SelectFilter::make('browser')
-                    ->options(LinkClick::distinct()->pluck('browser', 'browser')->toArray())
-                    ->label('Filter by Browser'),
+                    ->options(fn () => cache()->remember('admin_rep_browsers', 180, fn () => LinkClick::whereNotNull('browser')->where('browser', '!=', '')->distinct()->pluck('browser', 'browser')->toArray()))
+                    ->label('Tarayıcı'),
                 SelectFilter::make('is_bot')
                     ->options([
                         true => 'Bot',
@@ -350,7 +353,7 @@ class ReportsManager extends Component implements HasForms, HasTable
     {
         $paginator = $this->getBaseQuery()
             ->join('links', 'link_clicks.link_id', '=', 'links.id')
-            ->selectRaw('link_clicks.link_id, links.original_url, links.code, count(*) as total_clicks, sum(0.001) as earnings')
+            ->selectRaw('link_clicks.link_id, links.original_url, links.code, count(*) as total_clicks, COALESCE(SUM(CASE WHEN link_clicks.is_skipped = 0 THEN (link_clicks.cpm_rate / 1000) + COALESCE(link_clicks.bonus_amount, 0) ELSE 0 END), 0) as earnings')
             ->groupBy('link_clicks.link_id', 'links.original_url', 'links.code')
             ->orderByDesc('total_clicks')
             ->paginate(25, ['*'], 'linksPage');
@@ -373,15 +376,16 @@ class ReportsManager extends Component implements HasForms, HasTable
     public function clicksByCountryChartData(): array
     {
         $clicksByCountry = $this->getBaseQuery()
-                                    ->with('country:id,name,iso_code') // Limit columns mapped from Country relation
-                                    ->selectRaw('country_id, count(*) as total')
-                                    ->groupBy('country_id')
-                                    ->has('country')
-                                    ->orderByDesc('total')
-                                    ->get();
+            ->with('countryRelation:id,name,iso_code')
+            ->whereNotNull('country_id')
+            ->selectRaw('country_id, count(*) as total')
+            ->groupBy('country_id')
+            ->orderByDesc('total')
+            ->get()
+            ->filter(fn ($row) => $row->countryRelation !== null);
 
-        $labels = $clicksByCountry->pluck('country')->map(fn($country) => $country->name ?? 'Bilinmiyor')->toArray();
-        $data = $clicksByCountry->pluck('total')->toArray();
+        $labels = $clicksByCountry->map(fn ($row) => strtoupper($row->countryRelation->iso_code))->values()->toArray();
+        $data = $clicksByCountry->pluck('total')->values()->toArray();
 
         return [
             'labels' => $labels,

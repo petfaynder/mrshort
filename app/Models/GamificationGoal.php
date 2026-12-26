@@ -21,6 +21,7 @@ class GamificationGoal extends Model
         'reward_id',
         'points',
         'coins',
+        'goal_type_config',
     ];
 
     protected $casts = [

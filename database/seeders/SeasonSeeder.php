@@ -11,6 +11,10 @@ class SeasonSeeder extends Seeder
 {
     public function run(): void
     {
+        if (Season::count() > 0) {
+            return;
+        }
+
         // Create a sample season
         $season = Season::create([
             'name' => 'Sezon 1: Kış Şampiyonları',

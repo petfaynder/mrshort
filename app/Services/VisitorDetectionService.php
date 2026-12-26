@@ -53,6 +53,21 @@ class VisitorDetectionService
                 return $countryCode;
             }
         }
+
+        // Fallback to GeoIPService when CF-IPCountry header is absent
+        try {
+            $ip = $request->ip();
+            if ($ip && !in_array($ip, ['127.0.0.1', '::1'], true)) {
+                $geo = app(\App\Services\GeoIPService::class)->getCountryInfo($ip);
+                if (!empty($geo['iso_code'])) {
+                    $iso = strtoupper($geo['iso_code']);
+                    session(['visitor_country' => $iso]);
+                    return $iso;
+                }
+            }
+        } catch (\Throwable $e) {
+            // Ignore GeoIP fallback failure
+        }
         
         return null; // Tespit edilemedi
     }
@@ -128,46 +143,70 @@ class VisitorDetectionService
     }
     
     /**
-     * Ülke eşleşmesi kontrolü
+     * Ziyaretçi AdCampaign targeting_rules dizisine uyuyor mu kontrol et (büyük/küçük harf duyarsız)
+     */
+    public static function matchesRules(array $visitorInfo, array $rules): bool
+    {
+        if (!self::matchesCountry($visitorInfo['country'] ?? null, $rules['countries'] ?? null)) {
+            return false;
+        }
+
+        if (!self::matchesDevice($visitorInfo['device'] ?? 'Desktop', $rules['devices'] ?? null)) {
+            return false;
+        }
+
+        if (!self::matchesOS($visitorInfo['os'] ?? 'Other', $rules['os'] ?? null)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Ülke eşleşmesi kontrolü (case-insensitive + ALL wildcard)
      */
     protected static function matchesCountry(?string $visitorCountry, ?array $targetCountries): bool
     {
-        // Hedefleme boşsa veya "ALL" içeriyorsa herkes uyar
-        if (empty($targetCountries) || in_array('ALL', $targetCountries)) {
+        if (empty($targetCountries)) {
             return true;
         }
-        
-        // Ziyaretçi ülkesi tespit edilemezse geç (veya reddet - policy kararı)
-        if ($visitorCountry === null) {
+
+        $normalizedTargets = array_map(fn ($c) => strtoupper(trim((string) $c)), $targetCountries);
+
+        if (in_array('ALL', $normalizedTargets, true)) {
+            return true;
+        }
+
+        if ($visitorCountry === null || $visitorCountry === '') {
             return true; // Tespit edilemezse izin ver
         }
-        
-        return in_array($visitorCountry, $targetCountries);
+
+        return in_array(strtoupper(trim($visitorCountry)), $normalizedTargets, true);
     }
     
     /**
-     * Cihaz eşleşmesi kontrolü
+     * Cihaz eşleşmesi kontrolü (case-insensitive)
      */
     protected static function matchesDevice(string $visitorDevice, ?array $targetDevices): bool
     {
-        // Hedefleme boşsa herkes uyar
         if (empty($targetDevices)) {
             return true;
         }
-        
-        return in_array($visitorDevice, $targetDevices);
+
+        $normalizedTargets = array_map(fn ($d) => strtolower(trim((string) $d)), $targetDevices);
+        return in_array(strtolower(trim($visitorDevice)), $normalizedTargets, true);
     }
     
     /**
-     * OS eşleşmesi kontrolü
+     * OS eşleşmesi kontrolü (case-insensitive)
      */
     protected static function matchesOS(string $visitorOS, ?array $targetOS): bool
     {
-        // Hedefleme boşsa herkes uyar
         if (empty($targetOS)) {
             return true;
         }
-        
-        return in_array($visitorOS, $targetOS);
+
+        $normalizedTargets = array_map(fn ($o) => strtolower(trim((string) $o)), $targetOS);
+        return in_array(strtolower(trim($visitorOS)), $normalizedTargets, true);
     }
 }

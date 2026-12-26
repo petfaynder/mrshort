@@ -18,6 +18,10 @@ class FeedbackCreate extends Component
 
     public function save()
     {
+        if (!auth()->check()) {
+            return redirect()->route('login');
+        }
+
         $this->validate();
 
         $slug = Str::slug($this->title);

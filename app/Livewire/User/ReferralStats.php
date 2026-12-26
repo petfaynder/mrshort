@@ -21,7 +21,8 @@ class ReferralStats extends Component
     public function loadStats()
     {
         $user = Auth::user();
-        
+        $this->commissionRate = (float) setting('referral_commission_rate', 15);
+
         // Total referrals - all users referred by this user
         $this->totalReferrals = User::where('referred_by_user_id', $user->id)->count();
         

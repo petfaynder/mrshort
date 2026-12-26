@@ -14,37 +14,53 @@ class ListLinkClicks extends ListRecords
 
     protected function getHeaderActions(): array
     {
-        return []; // No create button — clicks are log data
+        return [];
     }
 
     public function getTabs(): array
     {
+        $counts = cache()->remember('admin_link_click_tab_counts', 120, function () {
+            $agg = LinkClick::query()
+                ->selectRaw('
+                    COUNT(*) as all_cnt,
+                    SUM(CASE WHEN cpm_rate > 0 AND is_skipped = 0 AND (is_bot = 0 OR is_bot IS NULL) THEN 1 ELSE 0 END) as paid_cnt,
+                    SUM(CASE WHEN is_skipped = 1 THEN 1 ELSE 0 END) as sampled_cnt,
+                    SUM(CASE WHEN cpm_rate <= 0 AND is_skipped = 0 AND (is_bot = 0 OR is_bot IS NULL) THEN 1 ELSE 0 END) as unpaid_cnt,
+                    SUM(CASE WHEN is_bot = 1 THEN 1 ELSE 0 END) as bot_cnt
+                ')
+                ->first();
+
+            return [
+                'all' => (int) ($agg->all_cnt ?? 0),
+                'paid' => (int) ($agg->paid_cnt ?? 0),
+                'sampled' => (int) ($agg->sampled_cnt ?? 0),
+                'unpaid' => (int) ($agg->unpaid_cnt ?? 0),
+                'bots' => (int) ($agg->bot_cnt ?? 0),
+            ];
+        });
+
         return [
-            'all' => Tab::make('All Clicks')
-                ->badge(fn () => LinkClick::count())
+            'all' => Tab::make('Tümü')
+                ->badge($counts['all'])
                 ->badgeColor('gray'),
 
-            'paid' => Tab::make('Paid')
-                ->badge(fn () => LinkClick::where('cpm_rate', '>', 0)->where('is_skipped', false)->count())
+            'paid' => Tab::make('Ödenen')
+                ->badge($counts['paid'])
                 ->badgeColor('success')
-                ->modifyQueryUsing(fn (Builder $query) => $query->where('cpm_rate', '>', 0)->where('is_skipped', false)),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('cpm_rate', '>', 0)->where('is_skipped', false)->where(fn ($q) => $q->where('is_bot', false)->orWhereNull('is_bot'))),
 
-            'sampled_out' => Tab::make('Sampled Out')
-                ->badge(fn () => LinkClick::where('is_skipped', true)->count())
+            'sampled_out' => Tab::make('Örnekleme Dışı')
+                ->badge($counts['sampled'])
                 ->badgeColor('warning')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('is_skipped', true)),
 
-            'unpaid' => Tab::make('Unpaid')
-                ->badge(fn () => LinkClick::where('cpm_rate', '<=', 0)->where('is_skipped', false)->where(function ($q) {
-                    $q->where('is_bot', false)->orWhereNull('is_bot');
-                })->count())
+            'unpaid' => Tab::make('Ödenmeyen')
+                ->badge($counts['unpaid'])
                 ->badgeColor('danger')
-                ->modifyQueryUsing(fn (Builder $query) => $query->where('cpm_rate', '<=', 0)->where('is_skipped', false)->where(function ($q) {
-                    $q->where('is_bot', false)->orWhereNull('is_bot');
-                })),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('cpm_rate', '<=', 0)->where('is_skipped', false)->where(fn ($q) => $q->where('is_bot', false)->orWhereNull('is_bot'))),
 
-            'bots' => Tab::make('Bots')
-                ->badge(fn () => LinkClick::where('is_bot', true)->count())
+            'bots' => Tab::make('Bot Trafiği')
+                ->badge($counts['bots'])
                 ->badgeColor('gray')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('is_bot', true)),
         ];

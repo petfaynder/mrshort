@@ -102,9 +102,14 @@
                 <h4 class="text-white font-bold text-lg mb-6" style="font-family: 'Inter', 'Space Grotesk', sans-serif;">Statistics</h4>
                 <ul class="space-y-4 text-base text-gray-400" style="font-family: 'Inter', 'Space Grotesk', sans-serif;">
                     @php
-                        $realUsers = \App\Models\User::count();
-                        $realLinks = \App\Models\Link::count();
-                        $realClicks = \App\Models\LinkClick::count();
+                        $footerCounts = cache()->remember('public_footer_stats_v1', 300, fn () => [
+                            'users' => \App\Models\User::count(),
+                            'links' => \App\Models\Link::count(),
+                            'clicks' => \App\Models\LinkClick::count(),
+                        ]);
+                        $realUsers = $footerCounts['users'];
+                        $realLinks = $footerCounts['links'];
+                        $realClicks = $footerCounts['clicks'];
                         $fakeUsers = (int) setting('fake_users_base', 0);
                         $fakeLinks = (int) setting('fake_links_base', 0);
                         $fakeClicks = (int) setting('fake_clicks_base', 0);

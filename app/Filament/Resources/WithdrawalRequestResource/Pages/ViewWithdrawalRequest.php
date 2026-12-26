@@ -20,9 +20,35 @@ class ViewWithdrawalRequest extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            Actions\Action::make('approve')
+                ->label('Talebi Onayla')
+                ->icon('heroicon-o-check-circle')
+                ->color('success')
+                ->requiresConfirmation()
+                ->visible(fn () => $this->record->status === 'pending')
+                ->action(function () {
+                    $this->record->update(['status' => 'approved']);
+                    WithdrawalRequestResource::bustCaches();
+                    \App\Services\AuditService::logWithdrawalApproval(auth()->id(), $this->record->id, (float) $this->record->amount);
+                    \App\Services\EmailService::sendWithdrawalStatusEmail($this->record, 'approved');
+                    \Filament\Notifications\Notification::make()->title('Talep onaylandı')->success()->send();
+                }),
+            Actions\Action::make('complete')
+                ->label('Ödemeyi Tamamla')
+                ->icon('heroicon-o-check-badge')
+                ->color('success')
+                ->requiresConfirmation()
+                ->visible(fn () => $this->record->status === 'approved')
+                ->action(function () {
+                    $this->record->update(['status' => 'completed']);
+                    WithdrawalRequestResource::bustCaches();
+                    \App\Services\EmailService::sendWithdrawalStatusEmail($this->record, 'completed');
+                    \Filament\Notifications\Notification::make()->title('Ödeme tamamlandı')->success()->send();
+                }),
             Actions\Action::make('recalculate')
-                ->label('Fraud Skoru Yeniden Hesapla')
+                ->label('Risk Skorunu Yenile')
                 ->icon('heroicon-o-arrow-path')
+                ->color('gray')
                 ->action(function () {
                     $result = $this->record->calculateAndSaveFraudScore();
                     \Filament\Notifications\Notification::make()
@@ -32,7 +58,7 @@ class ViewWithdrawalRequest extends ViewRecord
                         ->send();
                     $this->refreshFormData(['fraud_score', 'is_flagged', 'flag_reason']);
                 }),
-            Actions\EditAction::make(),
+            Actions\EditAction::make()->label('Düzenle'),
         ];
     }
 
@@ -71,7 +97,7 @@ class ViewWithdrawalRequest extends ViewRecord
                                             'approved' => 'primary',
                                             'completed' => 'success',
                                             'cancelled' => 'danger',
-                                            default => 'secondary',
+                                            default => 'gray',
                                         }),
                                 ]),
                                 Group::make([
@@ -112,8 +138,29 @@ class ViewWithdrawalRequest extends ViewRecord
                                     ->label('Ödeme Yöntemi')
                                     ->default('Belirtilmemiş'),
                                 TextEntry::make('user.earnings')
-                                    ->label('Toplam Kazanç')
+                                    ->label('Mevcut Kalan Bakiye')
                                     ->money('USD'),
+                                TextEntry::make('formatted_payment_details')
+                                    ->label('💳 Ödeme Gönderilecek Hesap / Cüzdan Bilgileri')
+                                    ->state(function (): string {
+                                        $details = $this->record->payment_details;
+                                        if (is_string($details)) {
+                                            $decoded = json_decode($details, true);
+                                            if (is_array($decoded)) {
+                                                $details = $decoded;
+                                            }
+                                        }
+                                        if (is_array($details) && !empty($details)) {
+                                            return collect($details)
+                                                ->filter(fn ($v) => filled($v))
+                                                ->map(fn ($v, $k) => strtoupper(str_replace('_', ' ', (string) $k)) . ': ' . $v)
+                                                ->implode('  |  ');
+                                        }
+                                        return (string) ($this->record->user?->payment_account ?: 'Hesap detayı girilmemiş');
+                                    })
+                                    ->copyable()
+                                    ->weight(FontWeight::SemiBold)
+                                    ->columnSpanFull(),
                             ]),
                     ])->collapsible(),
 

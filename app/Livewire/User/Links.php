@@ -55,7 +55,11 @@ class Links extends Component
     public function updatedSelectAll($value)
     {
         if ($value) {
-            $this->selectedLinks = $this->getLinksQuery()->pluck('id')->map(fn($id) => (string) $id)->toArray();
+            $this->selectedLinks = $this->getLinksQuery()
+                ->forPage($this->getPage(), 10)
+                ->pluck('id')
+                ->map(fn ($id) => (string) $id)
+                ->toArray();
         } else {
             $this->selectedLinks = [];
         }
@@ -199,23 +203,61 @@ class Links extends Component
 
     public function updateLink()
     {
+        if (!$this->editingLink || $this->editingLink->user_id !== Auth::id()) {
+            abort(403);
+        }
+
+        $minAlias = max(3, (int) setting('alias_min_length', 4));
+        $maxAlias = max($minAlias, (int) setting('alias_max_length', 20));
+
         $this->validate([
-            'newOriginalUrl' => 'required|url',
+            'newOriginalUrl' => 'required|url|max:2048',
+            'newShortLink' => [
+                'required',
+                'string',
+                'alpha_dash',
+                "min:{$minAlias}",
+                "max:{$maxAlias}",
+                \Illuminate\Validation\Rule::unique('links', 'code')->ignore($this->editingLink->id),
+            ],
             'newTitle' => 'nullable|string|max:255',
             'newExpiresAt' => 'nullable|date',
         ]);
 
-        if ($this->editingLink) {
-            $this->editingLink->update([
-                'original_url' => $this->newOriginalUrl,
-                'code' => $this->newShortLink,
-                'title' => $this->newTitle,
-                'expires_at' => $this->newExpiresAt,
-            ]);
+        $reserved = array_merge(
+            ['admin', 'api', 'auth', 'login', 'register', 'logout', 'dashboard', 'user', 'blog', 'feedback', 'page', 'stats', 'link', 'go', 'guest', 'dmca', 'payout-rates', 'cpm-calculator', 'alternatives', 'monetize', 'privacy-policy', 'terms-of-service', 'cookie-policy', 'api-documentation'],
+            array_filter(array_map('trim', explode(',', strtolower((string) setting('reserved_aliases', '')))))
+        );
 
-            $this->cancelEdit();
-            session()->flash('message', 'Link successfully updated.');
+        if (in_array(strtolower(trim((string) $this->newShortLink)), $reserved, true)) {
+            $this->addError('newShortLink', 'This custom alias is reserved and cannot be used.');
+            return;
         }
+
+        $validator = app(\App\Services\LinkValidationService::class);
+        $urlErrors = $validator->validate($this->newOriginalUrl);
+        if (!empty($urlErrors)) {
+            $this->addError('newOriginalUrl', $urlErrors[0]);
+            return;
+        }
+
+        if (setting('url_safety_enabled', false)) {
+            $safetyErrors = $validator->checkUrlSafety($this->newOriginalUrl);
+            if (!empty($safetyErrors)) {
+                $this->addError('newOriginalUrl', $safetyErrors[0]);
+                return;
+            }
+        }
+
+        $this->editingLink->update([
+            'original_url' => $this->newOriginalUrl,
+            'code' => trim((string) $this->newShortLink),
+            'title' => $this->newTitle,
+            'expires_at' => $this->newExpiresAt ?: null,
+        ]);
+
+        $this->cancelEdit();
+        session()->flash('message', 'Link successfully updated.');
     }
 
     public function cancelEdit()

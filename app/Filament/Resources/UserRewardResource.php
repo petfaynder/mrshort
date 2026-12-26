@@ -45,7 +45,7 @@ class UserRewardResource extends Resource
                     ->label('Ödül'),
                 Forms\Components\Toggle::make('is_claimed')
                     ->label('Talep Edildi Mi?')
-                    ->required(),
+                    ->default(false),
                 Forms\Components\DateTimePicker::make('claimed_at')
                     ->label('Talep Edilme Tarihi'),
             ]);

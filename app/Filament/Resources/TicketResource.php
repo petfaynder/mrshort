@@ -3,40 +3,43 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\TicketResource\Pages;
-use App\Filament\Resources\TicketResource\RelationManagers;
 use App\Models\Ticket;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
-
 
 class TicketResource extends Resource
 {
     protected static ?string $model = Ticket::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-ticket';
-    
+
     protected static ?string $navigationGroup = 'Destek & Topluluk';
-    
+
     protected static ?string $navigationLabel = 'Destek Talepleri';
-    
+
     protected static ?string $modelLabel = 'Destek Talebi';
-    
+
     protected static ?string $pluralModelLabel = 'Destek Talepleri';
-    
+
     protected static ?int $navigationSort = 1;
 
     protected static ?string $recordTitleAttribute = 'subject';
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->with(['user']);
+    }
 
     public static function getGloballySearchableAttributes(): array
     {
         return ['subject', 'user.name', 'user.email'];
     }
-    
+
     public static function getNavigationBadge(): ?string
     {
         return cache()->remember('admin_nav_open_tickets', 60, function () {
@@ -44,7 +47,7 @@ class TicketResource extends Resource
             return $count > 0 ? (string) $count : null;
         });
     }
-    
+
     public static function getNavigationBadgeColor(): ?string
     {
         return 'danger';
@@ -58,125 +61,156 @@ class TicketResource extends Resource
                     ->columns(2)
                     ->schema([
                         Forms\Components\Select::make('user_id')
-                            ->relationship('user', 'name') // Kullanıcı adını göster
-                            ->label('User')
+                            ->relationship('user', 'name')
+                            ->label('Kullanıcı')
+                            ->searchable()
                             ->required()
-                            ->disabled(), // Kullanıcı değiştirilemez
+                            ->disabledOn('edit'),
                         Forms\Components\TextInput::make('subject')
                             ->required()
-                            ->label('Subject')
+                            ->label('Konu')
                             ->maxLength(191)
-                            ->disabled(), // Konu değiştirilemez
+                            ->disabledOn('edit'),
                         Forms\Components\Select::make('category')
                             ->options([
-                                'payment' => 'Payment',
-                                'technical' => 'Technical',
-                                'account' => 'Account',
-                                'general' => 'General',
+                                'payment' => 'Ödeme',
+                                'technical' => 'Teknik',
+                                'account' => 'Hesap',
+                                'general' => 'Genel',
                             ])
-                            ->label('Category')
+                            ->default('general')
+                            ->label('Kategori')
                             ->required(),
                         Forms\Components\Select::make('priority')
                             ->options([
-                                'low' => 'Low',
-                                'medium' => 'Medium',
-                                'high' => 'High',
+                                'low' => 'Düşük',
+                                'medium' => 'Orta',
+                                'high' => 'Yüksek',
                             ])
-                            ->label('Priority')
+                            ->default('medium')
+                            ->label('Öncelik')
                             ->required(),
                     ]),
+
                 Forms\Components\Textarea::make('message')
                     ->required()
-                    ->label('Message')
+                    ->label('Mesaj İçeriği')
+                    ->rows(4)
                     ->columnSpanFull()
-                    ->disabled()
-                    ->hidden(), // Mesaj artık conversation view içinde gösteriliyor, burada gizle
+                    ->visibleOn('create'),
 
                 Forms\Components\Select::make('status')
                     ->options([
-                        'open' => 'Open',
-                        'in_progress' => 'In Progress',
-                        'closed' => 'Closed',
-                        'resolved' => 'Resolved',
+                        'open' => 'Açık',
+                        'in_progress' => 'İşlemde',
+                        'resolved' => 'Çözüldü',
+                        'closed' => 'Kapatıldı',
                     ])
-                    ->label('Status')
+                    ->default('open')
+                    ->label('Durum')
                     ->required(),
 
-                Forms\Components\Section::make('Conversation')
-                    ->description('View message history and send replies')
+                Forms\Components\Section::make('Yazışma Geçmişi')
+                    ->description('Mesaj geçmişini görüntüleyin ve yanıt gönderin')
+                    ->visibleOn('edit')
                     ->schema([
                         Forms\Components\View::make('filament.components.ticket-conversation')
-                            ->viewData(fn (Ticket $record) => ['record' => $record->load('replies.user')])
+                            ->viewData(fn (?Ticket $record) => ['record' => $record?->load('replies.user')])
                             ->columnSpanFull(),
 
                         Forms\Components\Textarea::make('admin_reply')
-                            ->label('Your Reply')
-                            ->placeholder('Write your reply here...')
+                            ->label('Yönetici Yanıtı')
+                            ->placeholder('Kullanıcıya yanıtınızı buraya yazın...')
                             ->rows(4)
-                            ->hidden(fn (Ticket $record) => $record->status === 'closed' || $record->status === 'resolved')
+                            ->hidden(fn (?Ticket $record) => !$record || in_array($record->status, ['closed', 'resolved'], true))
                             ->columnSpanFull(),
 
                         Forms\Components\Actions::make([
                             \Filament\Forms\Components\Actions\Action::make('send_reply')
-                                ->label('Send Reply')
+                                ->label('Yanıt Gönder')
                                 ->icon('heroicon-o-paper-airplane')
                                 ->color('success')
-                                ->action(function (Ticket $record, array $data, \Filament\Resources\Pages\EditRecord $livewire) {
-                                    $adminReply = $livewire->data['admin_reply'] ?? null;
+                                ->action(function (?Ticket $record, \Filament\Resources\Pages\EditRecord $livewire) {
+                                    if (!$record) {
+                                        return;
+                                    }
 
-                                    if ($adminReply) {
-                                        $record->replies()->create([
-                                            'user_id' => auth()->id(),
-                                            'message' => $adminReply,
-                                        ]);
+                                    $adminReply = trim((string) ($livewire->data['admin_reply'] ?? ''));
 
-                                        if ($record->status === 'open') {
-                                            $record->status = 'in_progress';
-                                            $record->save();
-                                        }
-
-                                        $livewire->data['admin_reply'] = null;
-                                        $livewire->record = $record->load('replies.user');
-
-                                        \Filament\Notifications\Notification::make()
-                                            ->title('Reply sent successfully!')
-                                            ->success()
-                                            ->send();
-                                    } else {
-                                         \Filament\Notifications\Notification::make()
-                                            ->title('Reply cannot be empty')
+                                    if ($adminReply === '') {
+                                        Notification::make()
+                                            ->title('Yanıt alanı boş bırakılamaz')
                                             ->danger()
                                             ->send();
+                                        return;
                                     }
+
+                                    $record->replies()->create([
+                                        'user_id' => auth()->id(),
+                                        'message' => $adminReply,
+                                    ]);
+
+                                    if ($record->status === 'open') {
+                                        $record->status = 'in_progress';
+                                        $record->save();
+                                    }
+
+                                    // Sync Livewire form state so Save Changes does not overwrite status back to 'open'
+                                    $livewire->data['status'] = $record->status;
+                                    $livewire->data['admin_reply'] = null;
+                                    $livewire->record = $record->load('replies.user');
+
+                                    if ($record->user) {
+                                        $record->user->update([
+                                            'has_admin_message' => true,
+                                            'admin_message_ticket_id' => $record->id,
+                                        ]);
+
+                                        Notification::make()
+                                            ->title('Destek Talebinize Yanıt Verildi')
+                                            ->body("\"{$record->subject}\" başlıklı talebinize yeni bir yanıt gönderildi.")
+                                            ->info()
+                                            ->sendToDatabase($record->user);
+                                    }
+
+                                    cache()->forget('admin_nav_open_tickets');
+                                    cache()->forget('admin_exec_stats_v2');
+
+                                    Notification::make()
+                                        ->title('Yanıt başarıyla gönderildi!')
+                                        ->success()
+                                        ->send();
                                 })
-                                ->hidden(fn (Ticket $record) => $record->status === 'closed' || $record->status === 'resolved'),
+                                ->hidden(fn (?Ticket $record) => !$record || in_array($record->status, ['closed', 'resolved'], true)),
                         ]),
                     ])
                     ->collapsible()
                     ->columnSpanFull(),
             ]);
-   }
+    }
 
     public static function table(Table $table): Table
     {
         return $table
+            ->defaultSort('created_at', 'desc')
             ->columns([
-                Tables\Columns\TextColumn::make('user.name') // Kullanıcı adını göster
-                    ->label('User')
+                Tables\Columns\TextColumn::make('user.name')
+                    ->label('Kullanıcı')
                     ->searchable()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('subject')
-                    ->label('Subject')
+                    ->label('Konu')
                     ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->limit(45),
                 Tables\Columns\TextColumn::make('status')
-                    ->label('Status')
+                    ->label('Durum')
                     ->badge()
                     ->formatStateUsing(fn (string $state): string => match ($state) {
-                        'open' => 'Open',
-                        'in_progress' => 'In Progress',
-                        'closed' => 'Closed',
-                        'resolved' => 'Resolved',
+                        'open' => 'Açık',
+                        'in_progress' => 'İşlemde',
+                        'closed' => 'Kapatıldı',
+                        'resolved' => 'Çözüldü',
                         default => $state,
                     })
                     ->color(fn (string $state): string => match ($state) {
@@ -186,25 +220,23 @@ class TicketResource extends Resource
                         'resolved' => 'success',
                         default => 'gray',
                     })
-                    ->searchable()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('category')
-                    ->label('Category')
+                    ->label('Kategori')
                     ->formatStateUsing(fn (string $state): string => match ($state) {
-                        'payment' => 'Payment',
-                        'technical' => 'Technical',
-                        'account' => 'Account',
-                        'general' => 'General',
+                        'payment' => 'Ödeme',
+                        'technical' => 'Teknik',
+                        'account' => 'Hesap',
+                        'general' => 'Genel',
                         default => $state,
                     })
-                    ->searchable()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('priority')
-                    ->label('Priority')
+                    ->label('Öncelik')
                     ->formatStateUsing(fn (string $state): string => match ($state) {
-                        'low' => 'Low',
-                        'medium' => 'Medium',
-                        'high' => 'High',
+                        'low' => 'Düşük',
+                        'medium' => 'Orta',
+                        'high' => 'Yüksek',
                         default => $state,
                     })
                     ->color(fn (string $state): string => match ($state) {
@@ -214,55 +246,53 @@ class TicketResource extends Resource
                         default => 'gray',
                     })
                     ->badge()
-                    ->searchable()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('created_at')
-                    ->label('Created At')
-                    ->dateTime()
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
-                Tables\Columns\TextColumn::make('updated_at')
-                    ->label('Updated At')
-                    ->dateTime()
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->label('Oluşturulma')
+                    ->dateTime('d M Y, H:i')
+                    ->sortable(),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('status')
                     ->options([
-                        'open' => 'Open',
-                        'in_progress' => 'In Progress',
-                        'closed' => 'Closed',
-                        'resolved' => 'Resolved',
+                        'open' => 'Açık',
+                        'in_progress' => 'İşlemde',
+                        'resolved' => 'Çözüldü',
+                        'closed' => 'Kapatıldı',
                     ])
-                    ->label('Status'),
+                    ->label('Durum'),
                 Tables\Filters\SelectFilter::make('category')
                     ->options([
-                        'payment' => 'Payment',
-                        'technical' => 'Technical',
-                        'account' => 'Account',
-                        'general' => 'General',
+                        'payment' => 'Ödeme',
+                        'technical' => 'Teknik',
+                        'account' => 'Hesap',
+                        'general' => 'Genel',
                     ])
-                    ->label('Category'),
+                    ->label('Kategori'),
                 Tables\Filters\SelectFilter::make('priority')
                     ->options([
-                        'low' => 'Low',
-                        'medium' => 'Medium',
-                        'high' => 'High',
+                        'low' => 'Düşük',
+                        'medium' => 'Orta',
+                        'high' => 'Yüksek',
                     ])
-                    ->label('Priority'),
+                    ->label('Öncelik'),
             ])
             ->actions([
                 Tables\Actions\EditAction::make()
-                    ->label('Reply')
+                    ->label('Yanıtla')
                     ->icon('heroicon-o-chat-bubble-left-right'),
                 Tables\Actions\Action::make('resolve')
-                    ->label('Quick Resolve')
+                    ->label('Hızlı Çözümle')
                     ->icon('heroicon-o-check')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->action(fn (Ticket $record) => $record->update(['status' => 'resolved']))
-                    ->visible(fn (Ticket $record) => !in_array($record->status, ['resolved', 'closed'])),
+                    ->action(function (Ticket $record) {
+                        $record->update(['status' => 'resolved']);
+                        cache()->forget('admin_nav_open_tickets');
+                        cache()->forget('admin_exec_stats_v2');
+                        Notification::make()->title('Talep çözüldü olarak işaretlendi')->success()->send();
+                    })
+                    ->visible(fn (Ticket $record) => !in_array($record->status, ['resolved', 'closed'], true)),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
@@ -273,9 +303,7 @@ class TicketResource extends Resource
 
     public static function getRelations(): array
     {
-        return [
-            //
-        ];
+        return [];
     }
 
     public static function getPages(): array
@@ -287,5 +315,3 @@ class TicketResource extends Resource
         ];
     }
 }
-
-

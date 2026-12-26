@@ -20,7 +20,7 @@ class DailySpinPrizeResource extends Resource
 
     protected static ?string $cluster = Gamification::class;
 
-    protected static ?string $navigationLabel = 'Daily Spin';
+    protected static ?string $navigationLabel = 'Günlük Çark';
 
     protected static ?string $modelLabel = 'Spin Ödülü';
 

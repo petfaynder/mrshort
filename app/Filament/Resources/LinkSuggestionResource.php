@@ -19,11 +19,11 @@ class LinkSuggestionResource extends Resource
 
     protected static ?string $navigationGroup = 'İçerik & SEO';
 
-    protected static ?string $navigationLabel = 'Link Suggestions';
+    protected static ?string $navigationLabel = 'Link Önerileri';
 
-    protected static ?string $modelLabel = 'Suggestion';
+    protected static ?string $modelLabel = 'Link Önerisi';
 
-    protected static ?string $pluralModelLabel = 'Link Suggestions';
+    protected static ?string $pluralModelLabel = 'Link Önerileri';
 
     protected static ?int $navigationSort = 5;
 

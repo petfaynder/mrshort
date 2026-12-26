@@ -70,8 +70,8 @@ class BlogPostResource extends Resource
                         Forms\Components\Section::make('Status')
                             ->schema([
                                 Forms\Components\Toggle::make('is_published')
-                                    ->label('Published')
-                                    ->reactive(),
+                                    ->label('Yayında')
+                                    ->live(),
                                 Forms\Components\DateTimePicker::make('published_at')
                                     ->label('Publish Date')
                                     ->default(now())
@@ -116,7 +116,8 @@ class BlogPostResource extends Resource
         return $table
             ->columns([
                 Tables\Columns\ImageColumn::make('featured_image')
-                    ->label('Image'),
+                    ->label('Görsel')
+                    ->state(fn (BlogPost $record): ?string => $record->featured_image_url),
                 Tables\Columns\TextColumn::make('title')
                     ->searchable()
                     ->sortable()

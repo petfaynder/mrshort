@@ -5,6 +5,7 @@ export default {
     content: [
         './app/Filament/**/*.php',
         './resources/views/filament/**/*.blade.php',
+        './resources/views/livewire/admin/**/*.blade.php',
         './vendor/filament/**/*.blade.php',
     ],
     theme: {

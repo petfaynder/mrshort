@@ -13,7 +13,7 @@
                     <img alt="User avatar" class="w-8 h-8 rounded-full" src="https://ui-avatars.com/api/?name={{ urlencode(Auth::user()->name) }}&size=40&background=0D8ABC&color=fff"/>
                     <div>
                         <p class="text-sm font-semibold text-[#111827] dark:text-[#F9FAFB]">{{ Auth::user()->name }}</p>
-                        <p class="text-xs text-[#6B7280] dark:text-[#9CA3AF]">Balance: ${{ number_format(Auth::user()->balance, 2) }}</p>
+                        <p class="text-xs text-[#6B7280] dark:text-[#9CA3AF]">Balance: ${{ number_format(Auth::user()->earnings, 2) }}</p>
                     </div>
                 </div>
             </div>

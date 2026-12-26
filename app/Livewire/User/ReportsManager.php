@@ -11,6 +11,7 @@ class ReportsManager extends Component
 {
     protected $layout = 'components.user-dashboard-layout'; // Layout'u belirt
 
+    #[\Livewire\Attributes\Locked]
     public $targetUserId;
 
     public $startDate;
@@ -39,12 +40,19 @@ class ReportsManager extends Component
 
     public function mount($user = null)
     {
-        // If a user is passed (e.g. from admin panel), use that user's ID
-        // Otherwise fall back to the currently authenticated user
+        if (!Auth::check()) {
+            abort(403);
+        }
+
+        // If a user is passed (e.g. from admin panel), verify caller is admin or that exact user
         if ($user) {
-            $this->targetUserId = $user instanceof \App\Models\User ? $user->id : (int) $user;
+            $requestedId = $user instanceof \App\Models\User ? (int) $user->id : (int) $user;
+            if ($requestedId !== (int) Auth::id() && !Auth::user()->is_admin) {
+                abort(403);
+            }
+            $this->targetUserId = $requestedId;
         } else {
-            $this->targetUserId = Auth::id();
+            $this->targetUserId = (int) Auth::id();
         }
 
         $this->setDatesFromPreset();
@@ -91,7 +99,14 @@ class ReportsManager extends Component
 
     public function generateReport()
     {
-        $userId = $this->targetUserId;
+        if (!Auth::check()) {
+            abort(403);
+        }
+
+        $userId = (int) ($this->targetUserId ?: Auth::id());
+        if ($userId !== (int) Auth::id() && !Auth::user()->is_admin) {
+            abort(403);
+        }
 
         // ── Build base query builder (NOT executed, cloned per dimension) ───────
         $baseQuery = LinkClick::whereHas('link', function ($q) use ($userId) {
@@ -105,26 +120,26 @@ class ReportsManager extends Component
 
         // ── Aggregate scalars — no rows loaded into PHP ────────────────────────
         $this->totalClicks   = (clone $baseQuery)->count();
-        $this->totalEarnings = (clone $baseQuery)->sum('cpm_rate') / 1000;
+        $this->totalEarnings = (float) ((clone $baseQuery)->selectRaw('COALESCE(SUM((cpm_rate / 1000) + COALESCE(bonus_amount, 0)), 0) as total')->value('total') ?? 0);
 
         // ── Country distribution ───────────────────────────────────────────────
         $countryRows = (clone $baseQuery)
             ->selectRaw('country_id, COUNT(*) as total')
             ->groupBy('country_id')
             ->orderByDesc('total')
-            ->with('country')
+            ->with('countryRelation')
             ->get();
 
-        $validCountryRows = $countryRows->filter(fn($r) => $r->country !== null);
+        $validCountryRows = $countryRows->filter(fn($r) => $r->countryRelation !== null);
 
         $this->clicksByCountryChartData = [
-            'labels' => $validCountryRows->pluck('country.iso_code')->values()->toArray(),
+            'labels' => $validCountryRows->pluck('countryRelation.iso_code')->values()->toArray(),
             'data'   => $validCountryRows->pluck('total')->values()->toArray(),
         ];
 
         $this->heatmapData = $countryRows->map(function ($r) {
-            if ($r->country && $r->country->latitude && $r->country->longitude) {
-                return ['lat' => $r->country->latitude, 'lng' => $r->country->longitude, 'count' => (int) $r->total];
+            if ($r->countryRelation && $r->countryRelation->latitude && $r->countryRelation->longitude) {
+                return ['lat' => $r->countryRelation->latitude, 'lng' => $r->countryRelation->longitude, 'count' => (int) $r->total];
             }
             return null;
         })->filter()->values()->toArray();

@@ -25,19 +25,7 @@ class MysteryBoxes extends Component
 
     public function openBox($boxId)
     {
-        $box = UserMysteryBox::where('id', $boxId)
-            ->where('user_id', Auth::id())
-            ->where('is_opened', false)
-            ->first();
-
-        if (!$box) {
-            return;
-        }
-
-        $this->openingBox = $box;
-
-        // Small delay for animation
-        $this->dispatch('box-opening', boxId: $boxId);
+        $this->confirmOpen($boxId);
     }
 
     public function confirmOpen($boxId)

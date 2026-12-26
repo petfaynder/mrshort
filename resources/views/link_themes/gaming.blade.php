@@ -238,9 +238,7 @@ footer{background:var(--header-bg);border-top:1px solid var(--border);}
     </div>
   </footer>
 </div>
-@if(isset($userPopupAd) && $userPopupAd)
-<script>(function(){let p=false;const u="{{ $userPopupAd['ad_data']['url'] ?? '' }}",id={{ $userPopupAd['id'] ?? 0 }};if(u){document.addEventListener('click',function o(e){if(p)return;if(e.target.closest('button,a,input,select,textarea'))return;p=true;if(id){fetch(`/ads/track-click/popup/${id}?userPopupCampaignId=${id}`,{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','Content-Type':'application/json'},body:JSON.stringify({})}).catch(e=>console.error(e));}const w=window.open(u,'_blank','noopener,noreferrer');if(w){window.focus();setTimeout(()=>window.focus(),100);}document.removeEventListener('click',o);},{once:false});}})()</script>
-@endif
+@include('partials.shortlink_popup_js')
 <script>
 const countdownEl=document.getElementById('timer-countdown'),countdownSmall=document.getElementById('timer-countdown-small'),tsCD=document.getElementById('ts-countdown'),progressCircle=document.getElementById('timer-progress'),progressCircleSmall=document.getElementById('timer-progress-small'),progressBar=document.getElementById('progress-bar'),getLinkBtn=document.getElementById('get-link-btn'),btnSpinner=document.getElementById('btn-spinner'),btnText=document.getElementById('btn-text');
 const totalTime={{ $adStep->wait_time ?? 10 }};let timeLeft=totalTime,timerPaused=false;

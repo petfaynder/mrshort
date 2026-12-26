@@ -22,14 +22,19 @@ class LinkClickResource extends Resource
     protected static ?string $navigationIcon = 'heroicon-o-cursor-arrow-rays';
     
     protected static ?string $navigationGroup = 'Yayıncılar & Linkler';
-    
-    protected static ?string $navigationLabel = 'Statistics Table';
-    
-    protected static ?string $modelLabel = 'Click';
-    
-    protected static ?string $pluralModelLabel = 'Statistics Table';
-    
-    protected static ?int $navigationSort = 2;
+
+    protected static ?string $navigationLabel = 'Tıklama İstatistikleri';
+
+    protected static ?string $modelLabel = 'Tıklama';
+
+    protected static ?string $pluralModelLabel = 'Tıklama İstatistikleri';
+
+    protected static ?int $navigationSort = 3;
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->with(['link.user']);
+    }
 
     public static function form(Form $form): Form
     {
@@ -155,20 +160,16 @@ class LinkClickResource extends Resource
                     })
                     ->color(fn (LinkClick $record): string => ($record->cpm_rate > 0 && !$record->is_skipped) ? 'success' : 'gray'),
 
-                // Owner Earn (site's cut — if we have advertiser rate)
+                // Owner Earn (site's cut — cached country CPM lookup, zero N+1)
                 Tables\Columns\TextColumn::make('owner_earn')
-                    ->label('Owner Earn')
+                    ->label('Platform Payı')
                     ->state(function (LinkClick $record): string {
-                        if ($record->is_skipped || $record->cpm_rate <= 0) return '$0.0000';
-                        // Try to get advertiser rate from the country's CPM rate
-                        $advertiserRate = 0;
-                        if ($record->country_id) {
-                            $cpmRate = \App\Models\CpmRate::where('country_id', $record->country_id)->first();
-                            if ($cpmRate) {
-                                $advertiserRate = $cpmRate->advertiser_rate;
-                            }
+                        if ($record->is_skipped || $record->cpm_rate <= 0) {
+                            return '$0.0000';
                         }
-                        $ownerEarn = max(0, ($advertiserRate - $record->cpm_rate)) / 1000;
+                        $advMap = cache()->remember('admin_country_adv_rates_map', 300, fn () => \App\Models\CpmRate::whereNotNull('country_id')->pluck('advertiser_rate', 'country_id')->toArray());
+                        $advertiserRate = (float) ($advMap[$record->country_id] ?? 0);
+                        $ownerEarn = max(0, ($advertiserRate - (float) $record->cpm_rate)) / 1000;
                         return '$' . number_format($ownerEarn, 4);
                     })
                     ->color('info')
@@ -250,44 +251,37 @@ class LinkClickResource extends Resource
                 SelectFilter::make('user')
                     ->relationship('link.user', 'name')
                     ->searchable()
-                    ->preload()
-                    ->label('User'),
+                    ->label('Yayıncı'),
 
                 SelectFilter::make('link_id')
                     ->relationship('link', 'code')
                     ->searchable()
-                    ->preload()
-                    ->label('Link Code'),
+                    ->label('Kısa Kod'),
 
                 SelectFilter::make('country')
-                    ->label('Country')
-                    ->options(function () {
-                        return LinkClick::whereNotNull('country')
-                            ->where('country', '!=', '')
-                            ->distinct()
-                            ->pluck('country', 'country')
-                            ->toArray();
-                    })
+                    ->label('Ülke')
+                    ->options(fn () => cache()->remember('admin_click_filter_countries', 180, fn () => LinkClick::whereNotNull('country')
+                        ->where('country', '!=', '')
+                        ->distinct()
+                        ->pluck('country', 'country')
+                        ->toArray()))
                     ->searchable(),
 
                 SelectFilter::make('device_type')
-                    ->label('Device')
-                    ->options(function () {
-                        return LinkClick::whereNotNull('device_type')
-                            ->distinct()
-                            ->pluck('device_type', 'device_type')
-                            ->toArray();
-                    }),
+                    ->label('Cihaz')
+                    ->options(fn () => cache()->remember('admin_click_filter_devices', 180, fn () => LinkClick::whereNotNull('device_type')
+                        ->where('device_type', '!=', '')
+                        ->distinct()
+                        ->pluck('device_type', 'device_type')
+                        ->toArray())),
 
                 SelectFilter::make('os')
-                    ->label('OS')
-                    ->options(function () {
-                        return LinkClick::whereNotNull('os')
-                            ->where('os', '!=', '')
-                            ->distinct()
-                            ->pluck('os', 'os')
-                            ->toArray();
-                    })
+                    ->label('İşletim Sistemi')
+                    ->options(fn () => cache()->remember('admin_click_filter_os', 180, fn () => LinkClick::whereNotNull('os')
+                        ->where('os', '!=', '')
+                        ->distinct()
+                        ->pluck('os', 'os')
+                        ->toArray()))
                     ->searchable(),
 
                 TernaryFilter::make('is_bot')

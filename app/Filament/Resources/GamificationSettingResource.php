@@ -44,7 +44,7 @@ class GamificationSettingResource extends Resource
                     ->required()
                     ->maxLength(255)
                     ->label('Ayar Değeri')
-                    ->hint(fn (string $state, Forms\Get $get) => $get('setting_key') === 'points_to_currency_rate' ? 'Örn: 0.01 (1 puan = 0.01 birim para)' : null)
+                    ->hint(fn (?string $state, Forms\Get $get) => $get('setting_key') === 'points_to_currency_rate' ? 'Örn: 0.01 (1 puan = 0.01 birim para)' : null)
                     ->numeric(fn (Forms\Get $get) => $get('setting_key') === 'points_to_currency_rate'),
                 Forms\Components\Textarea::make('description')
                     ->maxLength(65535)

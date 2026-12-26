@@ -45,7 +45,7 @@ class UserInventoryResource extends Resource
                     ->label('Ödül'),
                 Forms\Components\Toggle::make('is_active')
                     ->label('Aktif Mi?')
-                    ->required(),
+                    ->default(true),
                 Forms\Components\DateTimePicker::make('expires_at')
                     ->label('Son Kullanma Tarihi')
                     ->nullable(),

@@ -4,7 +4,6 @@ namespace App\Models;
 
 use App\Services\FraudScoreService;
 use Illuminate\Database\Eloquent\Model;
-use App\Models\LinkClick;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -27,54 +26,50 @@ class WithdrawalRequest extends Model
         'payment_details' => 'array',
     ];
 
-    /**
-     * Get the user that owns the withdrawal request.
-     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
-    /**
-     * Get the clicks associated with the withdrawal request.
-     */
     public function clicks(): HasMany
     {
         return $this->hasMany(LinkClick::class, 'withdrawal_id');
     }
 
-    /**
-     * Fraud score hesapla ve kaydet
-     */
     public function calculateAndSaveFraudScore(): array
     {
         $service = app(FraudScoreService::class);
         $result = $service->calculate($this);
-        
+
         $this->fraud_score = $result['score'];
         $this->is_flagged = $result['is_flagged'];
         $this->flag_reason = $result['flag_reason'];
         $this->save();
-        
+
         return $result;
     }
 
-    /**
-     * Risk seviyesi al
-     */
     public function getRiskLevel(): array
     {
         return app(FraudScoreService::class)->getRiskLevel($this->fraud_score ?? 0);
     }
 
     /**
-     * Trafik istatistikleri özeti
+     * O(1) SQL aggregate traffic statistics (never loads all click rows into PHP memory).
      */
     public function getTrafficStats(): array
     {
-        $clicks = $this->clicks;
-        $total = $clicks->count();
-        
+        $agg = $this->clicks()
+            ->selectRaw('
+                COUNT(*) as total_clicks,
+                SUM(CASE WHEN is_bot = 1 THEN 1 ELSE 0 END) as bot_clicks,
+                COUNT(DISTINCT ip_address) as unique_ips,
+                COUNT(DISTINCT country_id) as unique_countries
+            ')
+            ->first();
+
+        $total = (int) ($agg->total_clicks ?? 0);
+
         if ($total === 0) {
             return [
                 'total_clicks' => 0,
@@ -89,40 +84,36 @@ class WithdrawalRequest extends Model
                 'top_referrers' => [],
             ];
         }
-        
-        $botClicks = $clicks->where('is_bot', true)->count();
-        
+
+        $botClicks = (int) ($agg->bot_clicks ?? 0);
+
+        $groupDimension = function (string $column, int $limit) use ($total): array {
+            return $this->clicks()
+                ->selectRaw("{$column} as dim_key, COUNT(*) as cnt")
+                ->groupBy('dim_key')
+                ->orderByDesc('cnt')
+                ->limit($limit)
+                ->get()
+                ->mapWithKeys(fn ($row) => [
+                    (string) ($row->dim_key ?: 'Bilinmiyor') => [
+                        'count' => (int) $row->cnt,
+                        'percentage' => round(((int) $row->cnt) / $total * 100, 1),
+                    ],
+                ])
+                ->toArray();
+        };
+
         return [
             'total_clicks' => $total,
             'bot_clicks' => $botClicks,
             'bot_percentage' => round($botClicks / $total * 100, 1),
-            'unique_ips' => $clicks->unique('ip_address')->count(),
-            'unique_countries' => $clicks->unique('country_id')->count(),
-            'top_devices' => $clicks->groupBy('device_type')
-                ->map(fn($g) => ['count' => $g->count(), 'percentage' => round($g->count() / $total * 100, 1)])
-                ->sortByDesc('count')
-                ->take(5)
-                ->toArray(),
-            'top_browsers' => $clicks->groupBy('browser')
-                ->map(fn($g) => ['count' => $g->count(), 'percentage' => round($g->count() / $total * 100, 1)])
-                ->sortByDesc('count')
-                ->take(5)
-                ->toArray(),
-            'top_os' => $clicks->groupBy('os')
-                ->map(fn($g) => ['count' => $g->count(), 'percentage' => round($g->count() / $total * 100, 1)])
-                ->sortByDesc('count')
-                ->take(5)
-                ->toArray(),
-            'top_countries' => $clicks->groupBy('country_id')
-                ->map(fn($g) => ['count' => $g->count(), 'percentage' => round($g->count() / $total * 100, 1)])
-                ->sortByDesc('count')
-                ->take(10)
-                ->toArray(),
-            'top_referrers' => $clicks->groupBy('referrer')
-                ->map(fn($g) => ['count' => $g->count(), 'percentage' => round($g->count() / $total * 100, 1)])
-                ->sortByDesc('count')
-                ->take(10)
-                ->toArray(),
+            'unique_ips' => (int) ($agg->unique_ips ?? 0),
+            'unique_countries' => (int) ($agg->unique_countries ?? 0),
+            'top_devices' => $groupDimension('device_type', 5),
+            'top_browsers' => $groupDimension('browser', 6),
+            'top_os' => $groupDimension('os', 6),
+            'top_countries' => $groupDimension('country', 10),
+            'top_referrers' => $groupDimension('referrer', 10),
         ];
     }
 }

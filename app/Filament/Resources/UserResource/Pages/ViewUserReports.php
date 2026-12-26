@@ -67,22 +67,27 @@ class ViewUserReports extends Page
                 ->modalDescription('This will create a high-priority support ticket visible to the user.'),
 
             Action::make('deactivate_user')
-                ->label('Suspend User')
+                ->label('Kullanıcıyı Askıya Al')
                 ->icon('heroicon-o-no-symbol')
                 ->color('danger')
                 ->requiresConfirmation()
-                ->modalHeading('Suspend this user?')
-                ->modalDescription('This will deactivate the user account. They will not be able to log in.')
+                ->modalHeading('Bu kullanıcı askıya alınsın mı?')
+                ->modalDescription('Kullanıcı hesabı dondurulacak ve sisteme giriş yapamayacaktır.')
                 ->action(function (): void {
-                    if ($this->user) {
-                        $this->user->update(['is_active' => false]);
+                    if ($this->user && $this->user->id !== auth()->id()) {
+                        $this->user->update([
+                            'status' => 'deactivated',
+                            'deactivation_reason' => 'Trafik raporu incelemesi sonucu askıya alındı.',
+                            'deactivated_at' => now(),
+                        ]);
+                        \App\Services\AuditService::logUserDeactivation(auth()->id(), $this->user->id, 'Trafik raporu incelemesi');
                         \Filament\Notifications\Notification::make()
-                            ->title('User suspended')
+                            ->title('Kullanıcı askıya alındı')
                             ->warning()
                             ->send();
                     }
                 })
-                ->visible(fn () => $this->user?->is_active ?? false),
+                ->visible(fn () => $this->user && $this->user->id !== auth()->id() && !in_array($this->user->status, ['deactivated', 'banned'], true)),
         ];
     }
 }

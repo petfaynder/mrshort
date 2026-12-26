@@ -14,15 +14,17 @@ class Settings extends Component
     public $email;
     public $currentPassword;
     public $newPassword;
-    public $newPasswordConfirmation;
+    public $newPassword_confirmation;
     public $paymentMethod;
     public $paymentAccount; // Stores JSON or string depending on method
-    
+
     // Dynamic Payment Fields
     public $paypalEmail;
     public $iban;
     public $accountHolderName;
     public $bankName;
+    public $cryptoWallet;
+    public $paparaNumber;
     
     public $themePreference;
     public $allowAnalytics;
@@ -46,10 +48,18 @@ class Settings extends Component
         if ($this->paymentMethod === 'paypal') {
             $this->paypalEmail = $user->payment_account;
         } elseif ($this->paymentMethod === 'bank_transfer') {
-            $details = json_decode($user->payment_account, true);
-            $this->iban = $details['iban'] ?? '';
-            $this->accountHolderName = $details['account_holder_name'] ?? '';
-            $this->bankName = $details['bank_name'] ?? '';
+            $details = is_string($user->payment_account) ? json_decode($user->payment_account, true) : null;
+            if (is_array($details)) {
+                $this->iban = $details['iban'] ?? '';
+                $this->accountHolderName = $details['account_holder_name'] ?? '';
+                $this->bankName = $details['bank_name'] ?? '';
+            } else {
+                $this->iban = (string) ($user->payment_account ?? '');
+            }
+        } elseif ($this->paymentMethod === 'crypto') {
+            $this->cryptoWallet = $user->payment_account;
+        } elseif ($this->paymentMethod === 'papara') {
+            $this->paparaNumber = $user->payment_account;
         }
 
         $this->themePreference = $user->theme_preference ?? 'dark';
@@ -148,22 +158,26 @@ class Settings extends Component
             'password' => bcrypt($this->newPassword),
         ]);
 
-        $this->reset(['currentPassword', 'newPassword', 'newPasswordConfirmation']);
+        $this->reset(['currentPassword', 'newPassword', 'newPassword_confirmation']);
         session()->flash('success', 'Password successfully updated.');
     }
 
     public function updatePaymentSettings()
     {
         $rules = [
-            'paymentMethod' => ['required', 'string', 'max:255'],
+            'paymentMethod' => ['required', 'in:paypal,bank_transfer,crypto,papara'],
         ];
 
         if ($this->paymentMethod === 'paypal') {
-            $rules['paypalEmail'] = ['required', 'email'];
+            $rules['paypalEmail'] = ['required', 'email', 'max:255'];
         } elseif ($this->paymentMethod === 'bank_transfer') {
-            $rules['iban'] = ['required', 'string'];
-            $rules['accountHolderName'] = ['required', 'string'];
-            $rules['bankName'] = ['required', 'string'];
+            $rules['iban'] = ['required', 'string', 'max:64'];
+            $rules['accountHolderName'] = ['required', 'string', 'max:255'];
+            $rules['bankName'] = ['required', 'string', 'max:255'];
+        } elseif ($this->paymentMethod === 'crypto') {
+            $rules['cryptoWallet'] = ['required', 'string', 'min:10', 'max:255'];
+        } elseif ($this->paymentMethod === 'papara') {
+            $rules['paparaNumber'] = ['required', 'string', 'min:6', 'max:64'];
         }
 
         $this->validate($rules);
@@ -171,13 +185,17 @@ class Settings extends Component
         $paymentAccountValue = null;
 
         if ($this->paymentMethod === 'paypal') {
-            $paymentAccountValue = $this->paypalEmail;
+            $paymentAccountValue = trim((string) $this->paypalEmail);
         } elseif ($this->paymentMethod === 'bank_transfer') {
             $paymentAccountValue = json_encode([
-                'iban' => $this->iban,
-                'account_holder_name' => $this->accountHolderName,
-                'bank_name' => $this->bankName,
+                'iban' => trim((string) $this->iban),
+                'account_holder_name' => trim((string) $this->accountHolderName),
+                'bank_name' => trim((string) $this->bankName),
             ]);
+        } elseif ($this->paymentMethod === 'crypto') {
+            $paymentAccountValue = trim((string) $this->cryptoWallet);
+        } elseif ($this->paymentMethod === 'papara') {
+            $paymentAccountValue = trim((string) $this->paparaNumber);
         }
 
         Auth::user()->update([
@@ -185,6 +203,7 @@ class Settings extends Component
             'payment_account' => $paymentAccountValue,
         ]);
 
+        session()->flash('success', 'Payment settings updated successfully.');
         $this->dispatch('settings-updated', message: 'Payment settings updated successfully.');
     }
 
@@ -204,6 +223,7 @@ class Settings extends Component
             'allow_personalized_ads' => $this->allowPersonalizedAds,
         ]);
 
+        session()->flash('success', 'Privacy settings updated successfully.');
         $this->dispatch('settings-updated', message: 'Privacy settings updated successfully.');
     }
 

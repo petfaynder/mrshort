@@ -32,7 +32,7 @@ class TrafficAndEarningsChartWidget extends ChartWidget
     protected function getData(): array
     {
         $days = (int) ($this->filter ?? 14);
-        $cacheKey = "admin_traffic_earnings_chart_{$days}";
+        $cacheKey = "admin_traffic_earnings_chart_v2_{$days}";
 
         return Cache::remember($cacheKey, 120, function () use ($days) {
             $startDate = Carbon::today()->subDays($days - 1);
@@ -48,6 +48,7 @@ class TrafficAndEarningsChartWidget extends ChartWidget
             $labels = [];
             $clicks = [];
             $validClicks = [];
+            $earnings = [];
 
             for ($i = 0; $i < $days; $i++) {
                 $date = $startDate->copy()->addDays($i);
@@ -57,6 +58,7 @@ class TrafficAndEarningsChartWidget extends ChartWidget
                 $labels[] = $date->format('d M');
                 $clicks[] = (int) ($row->total_clicks ?? 0);
                 $validClicks[] = (int) ($row->valid_clicks ?? 0);
+                $earnings[] = round((float) ($row->earnings ?? 0), 4);
             }
 
             return [
@@ -68,6 +70,7 @@ class TrafficAndEarningsChartWidget extends ChartWidget
                         'backgroundColor' => 'rgba(99, 102, 241, 0.14)',
                         'fill' => true,
                         'tension' => 0.35,
+                        'yAxisID' => 'y',
                     ],
                     [
                         'label' => 'Geçerli (Ödenen) Tıklama',
@@ -76,11 +79,42 @@ class TrafficAndEarningsChartWidget extends ChartWidget
                         'backgroundColor' => 'rgba(16, 185, 129, 0.10)',
                         'fill' => true,
                         'tension' => 0.35,
+                        'yAxisID' => 'y',
+                    ],
+                    [
+                        'label' => 'Yayıncı Kazancı ($)',
+                        'data' => $earnings,
+                        'borderColor' => '#f59e0b',
+                        'backgroundColor' => 'rgba(245, 158, 11, 0.08)',
+                        'fill' => false,
+                        'tension' => 0.35,
+                        'yAxisID' => 'y1',
                     ],
                 ],
                 'labels' => $labels,
             ];
         });
+    }
+
+    protected function getOptions(): array
+    {
+        return [
+            'scales' => [
+                'y' => [
+                    'type' => 'linear',
+                    'display' => true,
+                    'position' => 'left',
+                ],
+                'y1' => [
+                    'type' => 'linear',
+                    'display' => true,
+                    'position' => 'right',
+                    'grid' => [
+                        'drawOnChartArea' => false,
+                    ],
+                ],
+            ],
+        ];
     }
 
     protected function getType(): string

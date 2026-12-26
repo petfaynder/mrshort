@@ -320,9 +320,12 @@
                         </div>
                         <div>
                             <label class="mb-1 block text-sm font-medium text-gray-600 dark:text-gray-300" for="short-link">Short Link</label>
-                            <div class="relative">
-                                <input wire:model="newShortLink" class="form-input w-full rounded-lg border border-gray-300 bg-gray-50 pl-20 text-sm text-gray-900 focus:border-primary focus:ring-primary dark:border-gray-700 dark:bg-gray-900 dark:text-white @error('newShortLink') border-red-500 @enderror" id="short-link" type="text"/>
-                                <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-sm text-gray-500 dark:text-gray-400">short.ly/</span>
+                            @php
+                                $activeDomainHost = activeDomain()?->domain ?? parse_url(config('app.url', 'https://mrshort.io'), PHP_URL_HOST) ?? 'mrshort.io';
+                            @endphp
+                            <div class="flex rounded-lg border border-gray-300 bg-gray-50 dark:border-gray-700 dark:bg-gray-900 overflow-hidden focus-within:border-primary focus-within:ring-1 focus-within:ring-primary @error('newShortLink') border-red-500 @enderror">
+                                <span class="flex items-center px-3 text-sm text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-800 border-r border-gray-300 dark:border-gray-700 select-none">{{ $activeDomainHost }}/</span>
+                                <input wire:model="newShortLink" class="form-input w-full border-0 bg-transparent text-sm text-gray-900 focus:ring-0 dark:text-white" id="short-link" type="text"/>
                             </div>
                             @error('newShortLink') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
                         </div>

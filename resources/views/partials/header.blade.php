@@ -12,7 +12,7 @@
                 <div class="ml-10 flex items-baseline space-x-6">
                     <a class="text-gray-300 hover:text-white px-3 py-2 rounded-md text-base font-medium transition-colors" style="font-family: 'Inter', 'Space Grotesk', sans-serif;" href="{{ route('payout.rates') }}">Payout Rates</a>
                     <a class="text-gray-300 hover:text-white px-3 py-2 rounded-md text-base font-medium transition-colors" style="font-family: 'Inter', 'Space Grotesk', sans-serif;" href="{{ route('api.documentation') }}">API</a>
-                    @if(setting('blog_enabled', false))
+                    @if(setting('blog_enabled', true))
                     <a class="text-gray-300 hover:text-white px-3 py-2 rounded-md text-base font-medium transition-colors" style="font-family: 'Inter', 'Space Grotesk', sans-serif;" href="{{ route('blog.index') }}">Blog</a>
                     @endif
                 </div>
@@ -55,7 +55,7 @@
                 <span class="material-symbols-outlined text-bright-magenta">api</span>
                 <span class="font-medium text-base">API Documentation</span>
             </a>
-            @if(setting('blog_enabled', false))
+            @if(setting('blog_enabled', true))
             <a @click="mobileMenuOpen = false" href="{{ route('blog.index') }}" class="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-300 hover:text-white hover:bg-gray-800/50 transition-all duration-200" style="font-family: 'Inter', 'Space Grotesk', sans-serif;">
                 <span class="material-symbols-outlined text-electric-blue">article</span>
                 <span class="font-medium text-base">Blog</span>
@@ -86,3 +86,15 @@
 <style>
     [x-cloak] { display: none !important; }
 </style>
+<script>
+    // Auto-load Alpine.js on standalone public pages that do not mount Livewire
+    document.addEventListener('DOMContentLoaded', function () {
+        if (!window.Alpine && !window.Livewire && !document.querySelector('script[data-alpine-fallback]')) {
+            const s = document.createElement('script');
+            s.src = 'https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js';
+            s.defer = true;
+            s.setAttribute('data-alpine-fallback', '1');
+            document.head.appendChild(s);
+        }
+    });
+</script>

@@ -74,7 +74,7 @@ class GamificationGoalResource extends Resource
                     ->label('Kategori'),
                 Forms\Components\Toggle::make('is_active')
                     ->label('Aktif Mi?')
-                    ->required(),
+                    ->default(true),
                 Forms\Components\Select::make('reward_id')
                     ->relationship('reward', 'name')
                     ->label('Ödül'),

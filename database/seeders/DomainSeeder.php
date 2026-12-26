@@ -33,6 +33,6 @@ class DomainSeeder extends Seeder
             ]
         );
         
-        $this->command->info('Default domain created: ' . $protocol . '://' . $domain);
+        $this->command?->info('Default domain created: ' . $protocol . '://' . $domain);
     }
 }

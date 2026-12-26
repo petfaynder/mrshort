@@ -41,13 +41,13 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
-        // Verify captcha if enabled for login form
-        if (setting('captcha_enabled', false) && setting('captcha_on_login', false)) {
-            $captchaService = app(\App\Services\CaptchaService::class);
+        // Verify captcha if enabled and configured for login form
+        $captchaService = app(\App\Services\CaptchaService::class);
+        if ($captchaService->shouldShow('login')) {
             $tokenField = $captchaService->getTokenFieldName();
             $token = $this->input($tokenField);
-            
-            if (!$captchaService->verify($token)) {
+
+            if (!$captchaService->verify($token, $this->ip())) {
                 RateLimiter::hit($this->throttleKey());
                 throw ValidationException::withMessages([
                     'captcha' => 'Captcha verification failed. Please try again.',

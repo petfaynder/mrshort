@@ -44,14 +44,11 @@ class Withdrawals extends Component
 
         // Pre-fill payment details from user settings if available
         if ($user->payment_method) {
-            // Map saved payment method to select options (assuming values match or are similar)
-            // Options in view: 'PayPal', 'Bank Transfer'
-            // Saved values might be lowercase or snake_case
             $methodMap = [
                 'paypal' => 'PayPal',
                 'bank_transfer' => 'Bank Transfer',
-                'crypto' => 'Crypto', // Assuming you might add this later
-                'papara' => 'Papara', // Assuming you might add this later
+                'crypto' => 'Crypto',
+                'papara' => 'Papara',
             ];
 
             $this->payment_method = $methodMap[$user->payment_method] ?? $user->payment_method;
@@ -59,10 +56,18 @@ class Withdrawals extends Component
             if ($this->payment_method === 'PayPal') {
                 $this->paypal_email = $user->payment_account;
             } elseif ($this->payment_method === 'Bank Transfer') {
-                // If payment_account stores IBAN, or JSON
-                // Assuming simple string for now based on previous context, but user might have put full details in string.
-                // For better UX, we might need to parse or just put it in IBAN for now if it looks like one.
-                $this->iban = $user->payment_account;
+                $decoded = is_string($user->payment_account) ? json_decode($user->payment_account, true) : null;
+                if (is_array($decoded)) {
+                    $this->iban = $decoded['iban'] ?? '';
+                    $this->account_holder_name = $decoded['account_holder_name'] ?? '';
+                    $this->bank_name = $decoded['bank_name'] ?? '';
+                } else {
+                    $this->iban = (string) ($user->payment_account ?? '');
+                }
+            } elseif ($this->payment_method === 'Crypto') {
+                $this->crypto_wallet = $user->payment_account;
+            } elseif ($this->payment_method === 'Papara') {
+                $this->papara_number = $user->payment_account;
             }
         }
 
@@ -124,14 +129,15 @@ class Withdrawals extends Component
         }
 
         // Wrap the entire operation in a transaction for true atomicity
-        $success = \Illuminate\Support\Facades\DB::transaction(function () use ($user, $paymentDetails) {
+        $withdrawalRecord = null;
+        $success = \Illuminate\Support\Facades\DB::transaction(function () use ($user, $paymentDetails, &$withdrawalRecord) {
             // 1. Atomically check & deduct balance (link_earnings + referral_earnings)
             if (!$user->deductEarnings((float) $this->withdrawal_amount)) {
                 return false; // Insufficient balance — transaction rolls back
             }
 
             // 2. Only create the record if balance was successfully deducted
-            WithdrawalRequest::create([
+            $withdrawalRecord = WithdrawalRequest::create([
                 'user_id'         => $user->id,
                 'amount'          => $this->withdrawal_amount,
                 'payment_method'  => $this->payment_method,
@@ -142,10 +148,30 @@ class Withdrawals extends Component
             return true;
         });
 
-        if (!$success) {
+        if (!$success || !$withdrawalRecord) {
             $this->addError('withdrawal_amount', 'Insufficient balance. Please refresh and try again.');
             return;
         }
+
+        try {
+            $withdrawalRecord->calculateAndSaveFraudScore();
+        } catch (\Throwable $e) {
+            \Log::warning('Fraud score calculation skipped: ' . $e->getMessage());
+        }
+
+        \App\Services\AuditService::logWithdrawalRequest($user->id, (float) $this->withdrawal_amount, $this->payment_method);
+        cache()->forget('admin_nav_pending_withdrawals');
+        cache()->forget('admin_nav_flagged_withdrawals_color');
+        cache()->forget('admin_withdrawal_stats_overview');
+        cache()->forget('admin_exec_stats_v2');
+
+        \App\Services\EmailService::sendAdminNotification('new_withdrawal', [
+            'user_name' => $user->name,
+            'user_email' => $user->email,
+            'amount' => number_format((float) $this->withdrawal_amount, 2),
+            'method' => $this->payment_method,
+            'requested_at' => now()->format('M d, Y H:i'),
+        ]);
 
         session()->flash('success', 'Withdrawal request submitted successfully.');
 
@@ -154,7 +180,8 @@ class Withdrawals extends Component
 
     public function cancelWithdrawal($id)
     {
-        \Illuminate\Support\Facades\DB::transaction(function () use ($id) {
+        $cancelled = false;
+        \Illuminate\Support\Facades\DB::transaction(function () use ($id, &$cancelled) {
             $withdrawal = WithdrawalRequest::where('id', $id)
                 ->where('user_id', Auth::id())
                 ->where('status', 'pending')
@@ -166,8 +193,24 @@ class Withdrawals extends Component
                 $withdrawal->save();
 
                 Auth::user()->refundEarnings((float) $withdrawal->amount);
+                $cancelled = true;
             }
         });
+
+        if ($cancelled) {
+            $this->available_balance = Auth::user()->fresh()->earnings;
+            $this->calculateStatistics();
+            cache()->forget('admin_nav_pending_withdrawals');
+            cache()->forget('admin_withdrawal_stats_overview');
+            cache()->forget('admin_exec_stats_v2');
+            session()->flash('success', 'Withdrawal request cancelled and refunded to your balance.');
+        }
+    }
+
+    public function clearFilters(): void
+    {
+        $this->reset(['search', 'status', 'method', 'date_range']);
+        $this->resetPage();
     }
 
     public function render()
@@ -180,7 +223,10 @@ class Withdrawals extends Component
                 $query->where('status', $this->status);
             })
             ->when($this->method, function ($query) {
-                $query->where('payment_method', $this->method); // 'method' property maps to 'payment_method' column
+                $query->where('payment_method', $this->method);
+            })
+            ->when($this->date_range, function ($query) {
+                $query->whereDate('created_at', $this->date_range);
             })
             ->latest()
             ->paginate(10);

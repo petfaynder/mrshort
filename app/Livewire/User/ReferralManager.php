@@ -4,6 +4,7 @@ namespace App\Livewire\User;
 
 use Livewire\Component;
 use Illuminate\Support\Facades\Auth;
+use App\Models\ReferralTransaction;
 use App\Models\User;
 
 class ReferralManager extends Component
@@ -18,12 +19,21 @@ class ReferralManager extends Component
     public $search = '';
     public $statusFilter = '';
     public bool $referralsEnabled = true;
+    public array $earningsPerReferral = [];
 
     public function mount()
     {
-        $this->referralsEnabled = setting('enable_referrals', true);
-        
+        $this->referralsEnabled = (bool) setting('enable_referrals', true);
+
         $user = Auth::user();
+        if (empty($user->referral_code)) {
+            $code = \Illuminate\Support\Str::random(8);
+            while (User::where('referral_code', $code)->exists()) {
+                $code = \Illuminate\Support\Str::random(8);
+            }
+            $user->update(['referral_code' => $code]);
+        }
+
         $this->referralLink = route('register', ['referral_code' => $user->referral_code]);
         $this->loadReferrals();
     }
@@ -40,6 +50,11 @@ class ReferralManager extends Component
 
     public function sortByColumn($column)
     {
+        $allowed = ['created_at', 'name', 'earnings'];
+        if (!in_array($column, $allowed, true)) {
+            return;
+        }
+
         if ($this->sortBy === $column) {
             $this->sortDirection = $this->sortDirection === 'asc' ? 'desc' : 'asc';
         } else {
@@ -57,36 +72,53 @@ class ReferralManager extends Component
     private function loadReferrals()
     {
         $user = Auth::user();
+        $allowedSort = in_array($this->sortBy, ['created_at', 'name', 'earnings'], true) ? $this->sortBy : 'created_at';
+        $allowedDir = strtolower((string) $this->sortDirection) === 'asc' ? 'asc' : 'desc';
+
         $query = User::where('referred_by_user_id', $user->id);
 
-        // Search filter
         if (!empty($this->search)) {
             $query->where('name', 'like', '%' . $this->search . '%');
         }
 
-        // Status filter
         if ($this->statusFilter === 'active') {
             $query->whereHas('links');
         } elseif ($this->statusFilter === 'inactive') {
             $query->whereDoesntHave('links');
         }
 
-        // Sorting
-        if ($this->sortBy !== 'earnings') {
-            $query->orderBy($this->sortBy, $this->sortDirection);
+        if ($allowedSort !== 'earnings') {
+            $query->orderBy($allowedSort, $allowedDir);
         }
 
-        $this->referredUsers = $query->get();
-        $this->totalReferralEarnings = $user->referral_earnings ?? 0;
+        $users = $query->get();
+
+        // Single grouped query for lifetime commission earned from each referred user
+        $this->earningsPerReferral = ReferralTransaction::where('referrer_id', $user->id)
+            ->selectRaw('referred_user_id, COALESCE(SUM(amount), 0) as total_commission')
+            ->groupBy('referred_user_id')
+            ->pluck('total_commission', 'referred_user_id')
+            ->map(fn ($v) => (float) $v)
+            ->toArray();
+
+        if ($allowedSort === 'earnings') {
+            $users = $allowedDir === 'asc'
+                ? $users->sortBy(fn (User $u) => $this->getReferralEarningForUser($u))->values()
+                : $users->sortByDesc(fn (User $u) => $this->getReferralEarningForUser($u))->values();
+        }
+
+        $this->referredUsers = $users;
+        $this->totalReferralEarnings = (float) ($user->referral_earnings ?? 0);
     }
 
-    // This method calculates the earnings the current user made FROM the referred user.
-    // Uses dynamic commission rate from site settings.
-    public function getReferralEarningForUser(User $referredUser)
+    public function getReferralEarningForUser(User $referredUser): float
     {
-        $totalEarningsOfReferred = ($referredUser->link_earnings ?? 0) + ($referredUser->referral_earnings ?? 0);
-        $commissionRate = setting('referral_commission_rate', 15) / 100; // Convert percentage to decimal
-        return $totalEarningsOfReferred * $commissionRate;
+        if (array_key_exists($referredUser->id, $this->earningsPerReferral)) {
+            return (float) $this->earningsPerReferral[$referredUser->id];
+        }
+
+        return (float) ReferralTransaction::where('referrer_id', Auth::id())
+            ->where('referred_user_id', $referredUser->id)
+            ->sum('amount');
     }
 }
-

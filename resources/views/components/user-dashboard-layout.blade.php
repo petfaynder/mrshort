@@ -88,10 +88,6 @@
         /* Body scroll lock */
         body.sidebar-open { overflow: hidden; }
     </style>
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-    <script src="https://cdn.jsdelivr.net/npm/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
-    
     {{-- Custom Member Head Code from Settings --}}
     {!! setting('member_head_code', '') !!}
 </head>
@@ -106,7 +102,7 @@
         <form method="POST" action="{{ route('admin.stop-impersonation') }}" class="inline">
             @csrf
             <button type="submit" class="bg-white text-amber-600 px-3 py-0.5 rounded-md font-semibold hover:bg-amber-100 transition-colors text-sm cursor-pointer">
-                ← Admin Paneline Dön
+                ← Return to Admin Panel
             </button>
         </form>
     </div>
@@ -266,9 +262,9 @@
                     <ul x-cloak x-show="open" x-collapse class="mt-0.5 ml-4 space-y-0.5 border-l-2 border-gray-200 dark:border-gray-700 pl-2">
                         <li>
                             <a class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm hover:bg-gray-100 dark:hover:bg-gray-800 text-text-light dark:text-text-dark"
-                               href="https://help.mrshort.io" target="_blank" @click="sidebarOpen = false">
+                               href="{{ route('api.documentation') }}" target="_blank" @click="sidebarOpen = false">
                                 <span class="material-symbols-outlined text-base">menu_book</span>
-                                <span>Knowledge Base</span>
+                                <span>API & Docs</span>
                                 <span class="material-symbols-outlined text-xs ml-auto opacity-40">open_in_new</span>
                             </a>
                         </li>
@@ -331,10 +327,33 @@
                     <span class="material-symbols-outlined">menu</span>
                 </button>
 
-                {{-- Title --}}
+                {{-- Dynamic Page Title --}}
+                @php
+                    $currentPageTitle = match (true) {
+                        request()->routeIs('user.links.*') => 'Manage Links',
+                        request()->routeIs('user.hidden-links.*') => 'Hidden Links',
+                        request()->routeIs('user.withdrawals') => 'Withdrawals & Payouts',
+                        request()->routeIs('user.tools*') => 'Developer Tools',
+                        request()->routeIs('user.ads.*') => 'Ad Campaigns',
+                        request()->routeIs('user.referrals') => 'Referral Program',
+                        request()->routeIs('user.reports') => 'Traffic & Earnings Reports',
+                        request()->routeIs('user.settings') => 'Account Settings',
+                        request()->routeIs('user.contact') => 'Support Center',
+                        request()->routeIs('user.daily-spin') => 'Daily Spin Wheel',
+                        request()->routeIs('user.mystery-boxes') => 'Mystery Boxes',
+                        request()->routeIs('user.competition') => 'Weekly Competitions',
+                        request()->routeIs('user.battle-pass') => 'Season Battle Pass',
+                        request()->routeIs('user.teams') => 'Publisher Teams',
+                        request()->routeIs('user.vip') => 'VIP Tier Status',
+                        request()->routeIs('user.achievements') => 'Achievements',
+                        request()->routeIs('user.leaderboard') => 'Leaderboard',
+                        request()->routeIs('user.inventory') => 'Rewards Inventory',
+                        request()->routeIs('stats') => 'Link Analytics',
+                        default => 'Dashboard Overview',
+                    };
+                @endphp
                 <div class="min-w-0">
-                    <h2 class="text-base lg:text-2xl font-bold text-heading-light dark:text-heading-dark leading-tight truncate">Dashboard Overview</h2>
-                    <p class="text-xs text-text-light dark:text-text-dark hidden md:block">Welcome back, let's see your progress!</p>
+                    <h2 class="text-base lg:text-2xl font-bold text-heading-light dark:text-heading-dark leading-tight truncate">{{ $currentPageTitle }}</h2>
                 </div>
             </div>
 
@@ -345,16 +364,16 @@
                 {{-- User Avatar + Info --}}
                 <div class="flex items-center gap-2">
                     <img alt="User avatar"
-                         class="w-8 h-8 lg:w-10 lg:h-10 rounded-full flex-shrink-0 ring-2 ring-primary/20"
-                         src="https://ui-avatars.com/api/?name={{ urlencode(Auth::user()->name) }}&size=40&background=0D8ABC&color=fff"/>
+                         class="w-8 h-8 lg:w-10 lg:h-10 rounded-full flex-shrink-0 ring-2 ring-primary/20 object-cover"
+                         src="{{ Auth::user()->avatar ?: 'https://ui-avatars.com/api/?name=' . urlencode(Auth::user()->name) . '&size=40&background=0D8ABC&color=fff' }}"/>
                     <div class="hidden sm:block leading-tight">
                         <p class="font-semibold text-heading-light dark:text-heading-dark text-sm">{{ Auth::user()->name }}</p>
-                        <p class="text-xs text-text-light dark:text-text-dark">Balance: ${{ number_format(Auth::user()->balance, 5) }}</p>
+                        <p class="text-xs text-text-light dark:text-text-dark">Balance: ${{ number_format(Auth::user()->earnings, 5) }}</p>
                     </div>
                 </div>
 
                 {{-- Admin Panel Button --}}
-                @if(auth()->user() && auth()->user()->hasRole('admin'))
+                @if(auth()->user() && (auth()->user()->is_admin || auth()->user()->hasRole('admin')))
                     <a href="{{ route('filament.admin.pages.dashboard') }}"
                        class="hidden sm:inline-flex items-center px-3 py-1.5 bg-primary text-white rounded-lg hover:bg-blue-700 text-xs font-bold transition-colors gap-1">
                         <span class="material-symbols-outlined text-sm">admin_panel_settings</span>

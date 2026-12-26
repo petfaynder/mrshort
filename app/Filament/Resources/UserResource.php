@@ -202,6 +202,7 @@ class UserResource extends Resource
                                     Forms\Components\Toggle::make('is_admin')
                                         ->label('Sistem Yöneticisi (Admin) Mi?')
                                         ->inline(false)
+                                        ->disabled(fn (?User $record): bool => $record !== null && $record->id === auth()->id())
                                         ->default(false),
                                     TextInput::make('referral_code')
                                         ->label('Referral Code (Davet Kodu)')
@@ -280,18 +281,19 @@ class UserResource extends Resource
                     ->label('Plan')
                     ->sortable()
                     ->badge()
-                    ->color(fn (string $state): string => match ($state) {
+                    ->color(fn (?string $state): string => match ($state) {
                         'free' => 'gray',
                         'pro' => 'primary',
                         'vip' => 'warning',
-                        default => 'secondary',
+                        default => 'gray',
                     }),
                 Tables\Columns\TextColumn::make('earnings')
                     ->label('Bakiye')
                     ->getStateUsing(fn (User $record): float => $record->earnings)
                     ->money('USD')
                     ->sortable(query: function (Builder $query, string $direction): Builder {
-                        return $query->orderByRaw("(COALESCE(link_earnings, 0) + COALESCE(referral_earnings, 0)) {$direction}");
+                        $dir = strtolower($direction) === 'asc' ? 'ASC' : 'DESC';
+                        return $query->orderByRaw("(COALESCE(link_earnings, 0) + COALESCE(referral_earnings, 0)) {$dir}");
                     }),
                 Tables\Columns\IconColumn::make('is_admin')
                     ->label('Admin')
@@ -339,34 +341,38 @@ class UserResource extends Resource
                     ->label('Kullanıcı Olarak Gir')
                     ->icon('heroicon-o-arrow-right-on-rectangle')
                     ->color('info')
+                    ->visible(fn (User $record): bool => $record->id !== auth()->id())
                     ->requiresConfirmation()
                     ->modalHeading('Kullanıcı Oturumuna Geç')
                     ->modalDescription(fn (User $record): string => "{$record->name} ({$record->email}) hesabına geçiş yapmak istediğinize emin misiniz?")
                     ->action(function (User $record) {
+                        \App\Services\AuditService::logImpersonation(auth()->id(), $record->id, $record->email);
                         session()->put('impersonating_from_admin_id', auth()->id());
                         \Illuminate\Support\Facades\Auth::login($record);
                         return redirect()->route('dashboard');
                     }),
                 Tables\Actions\Action::make('deleteAccount')
-                    ->label('Delete Account')
+                    ->label('Hesabı Sil')
                     ->icon('heroicon-o-trash')
                     ->color('danger')
+                    ->visible(fn (User $record): bool => $record->id !== auth()->id())
                     ->action(function (User $record, $livewire): void {
                         $record->delete();
                         \Filament\Notifications\Notification::make()
-                            ->title('Account Deleted')
-                            ->body('User account has been permanently deleted.')
+                            ->title('Hesap Silindi')
+                            ->body('Kullanıcı hesabı kalıcı olarak silindi.')
                             ->success()
                             ->send();
                         $livewire->resetTable();
                     })
                     ->requiresConfirmation()
-                    ->modalHeading('Delete Account')
-                    ->modalDescription('Are you sure you want to permanently delete this user account? This action cannot be undone.'),
+                    ->modalHeading('Hesabı Kalıcı Olarak Sil')
+                    ->modalDescription('Bu kullanıcı hesabını kalıcı olarak silmek istediğinize emin misiniz? Bu işlem geri alınamaz.'),
                 Tables\Actions\Action::make('deactivateAccount')
-                    ->label('Deactivate')
+                    ->label('Dondur')
                     ->icon('heroicon-o-x-circle')
                     ->color('warning')
+                    ->visible(fn (User $record): bool => $record->id !== auth()->id() && $record->status !== 'deactivated' && $record->status !== 'banned')
                     ->form([
                         Select::make('reason')
                             ->label('Deactivation Reason')
@@ -407,17 +413,18 @@ class UserResource extends Resource
                             'deactivation_reason' => $fullReason,
                             'deactivated_at' => now(),
                         ]);
-                        
+
+                        \App\Services\AuditService::logUserDeactivation(auth()->id(), $record->id, $fullReason);
+
                         \Filament\Notifications\Notification::make()
-                            ->title('Account Deactivated')
-                            ->body("User account has been deactivated. Reason: {$fullReason}")
+                            ->title('Hesap Donduruldu')
+                            ->body("Kullanıcı hesabı devre dışı bırakıldı. Gerekçe: {$fullReason}")
                             ->success()
                             ->send();
                         $livewire->resetTable();
                     })
-                    ->modalHeading('Deactivate Account')
-                    ->modalDescription('Select a reason for deactivating this account. The user will see this reason when they try to log in.')
-                    ->visible(fn (User $record): bool => $record->status !== 'deactivated' && $record->status !== 'banned'),
+                    ->modalHeading('Hesabı Devre Dışı Bırak')
+                    ->modalDescription('Hesabı dondurma gerekçesini seçin. Kullanıcı giriş yaptığında bu gerekçeyi görecektir.'),
                 Tables\Actions\Action::make('reactivateAccount')
                     ->label('Reactivate')
                     ->icon('heroicon-o-check-circle')
@@ -456,26 +463,28 @@ class UserResource extends Resource
                     ->action(function (User $record, array $data): void {
                         $ticket = \App\Models\Ticket::create([
                             'user_id' => $record->id,
-                            'subject' => '[Admin Message] ' . $data['subject'],
-                            'message' => $data['message'],
-                            'status' => 'open',
+                            'subject' => '[Yönetici Mesajı] ' . $data['subject'],
+                            'message' => 'Yönetici tarafından başlatılan bildirim mesajı.',
+                            'status' => 'in_progress',
                             'category' => 'general',
                             'priority' => 'high',
                         ]);
-                        
+
                         $ticket->replies()->create([
                             'user_id' => auth()->id(),
                             'message' => $data['message'],
                         ]);
-                        
+
                         $record->update([
                             'has_admin_message' => true,
                             'admin_message_ticket_id' => $ticket->id,
                         ]);
-                        
+
+                        cache()->forget('admin_nav_open_tickets');
+
                         \Filament\Notifications\Notification::make()
-                            ->title('Message Sent')
-                            ->body("Ticket created for {$record->name}.")
+                            ->title('Mesaj Gönderildi')
+                            ->body("{$record->name} için destek mesajı oluşturuldu.")
                             ->success()
                             ->send();
                     })
@@ -488,7 +497,10 @@ class UserResource extends Resource
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
+                    Tables\Actions\DeleteBulkAction::make()
+                        ->action(function (\Illuminate\Database\Eloquent\Collection $records): void {
+                            $records->reject(fn (User $u) => $u->id === auth()->id())->each->delete();
+                        }),
                 ]),
             ]);
     }

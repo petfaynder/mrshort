@@ -53,9 +53,10 @@ class PaymentController extends Controller
 
             // Notify Admin or User if needed
             Log::info("Campaign #{$campaign->id} paid via Cryptomus.");
-        } elseif (in_array($status, ['fail', 'cancel', 'system_fail'])) {
+        } elseif (in_array($status, ['fail', 'cancel', 'system_fail', 'refund_process'])) {
              $campaign->update([
                 'payment_status' => 'failed',
+                'is_active' => false,
             ]);
         }
 
@@ -102,15 +103,10 @@ class PaymentController extends Controller
             $campaign->update([
                 'payment_status' => 'failed',
                 'payment_provider' => 'gumroad',
+                'is_active' => false,
             ]);
             Log::warning("Campaign #{$campaign->id} payment issue via Gumroad: refunded=$refunded, disputed=$disputed, chargebacked=$chargebacked");
             return response()->json(['status' => 'ok']);
-        }
-
-        // Validate the webhook (optional - verify via API)
-        if (!$this->gumroadService->validateWebhook($data)) {
-            Log::warning('Gumroad webhook validation failed', $data);
-            // Continue anyway for now, but log the warning
         }
 
         // Update campaign as paid

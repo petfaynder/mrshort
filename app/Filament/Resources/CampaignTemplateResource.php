@@ -37,6 +37,8 @@ use Filament\Forms\Components\Hidden;
 use Illuminate\Support\Collection;
 use Illuminate\Database\Eloquent\Model; // Import Model for default closure
 
+use Illuminate\Support\Str;
+
 class CampaignTemplateResource extends Resource
 {
     protected static ?string $model = CampaignTemplate::class;
@@ -45,7 +47,13 @@ class CampaignTemplateResource extends Resource
 
     protected static ?string $navigationGroup = 'Finans & Reklam';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?string $navigationLabel = 'Reklam Şablonları';
+
+    protected static ?string $modelLabel = 'Reklam Şablonu';
+
+    protected static ?string $pluralModelLabel = 'Reklam Şablonları';
+
+    protected static ?int $navigationSort = 2;
 
     public static function form(Form $form): Form
     {
@@ -226,9 +234,9 @@ class CampaignTemplateResource extends Resource
                                 Repeater::make('campaign_schedule')
                                     ->label('')
                                     ->schema([
-                                        Hidden::make('day_of_week'), // Gün adını tutmak için
+                                        Hidden::make('day_of_week'),
                                         CheckboxList::make('hours')
-                                            ->label(fn (array $state): string => match ($state['day_of_week'] ?? null) { // Safely access day_of_week
+                                            ->label(fn (Get $get): string => match ($get('day_of_week')) {
                                                 'Mon' => 'Pazartesi',
                                                 'Tue' => 'Salı',
                                                 'Wed' => 'Çarşamba',
@@ -236,44 +244,22 @@ class CampaignTemplateResource extends Resource
                                                 'Fri' => 'Cuma',
                                                 'Sat' => 'Cumartesi',
                                                 'Sun' => 'Pazar',
-                                                default => 'Gün Seçin'
+                                                default => 'Gün Seçimi',
                                             })
-                                            ->options(function () {
-                                                return collect(range(0, 23))->mapWithKeys(fn ($hour) => [sprintf('%02d', $hour) => sprintf('%02d', $hour)]);
-                                            })
+                                            ->options(fn () => collect(range(0, 23))->mapWithKeys(fn ($hour) => [sprintf('%02d', $hour) => sprintf('%02d', $hour)]))
                                             ->columns(8)
-                                            ->gridDirection('row')
-                                            ->afterStateHydrated(function (Forms\Components\CheckboxList $component, Get $get, Set $set) {
-                                                // Eğer schedule boşsa varsayılan olarak tüm saatleri seç
-                                                if (empty($get('hours'))) {
-                                                    $set('hours', collect(range(0, 23))->map(fn ($hour) => sprintf('%02d', $hour))->toArray());
-                                                }
-                                            }),
+                                            ->gridDirection('row'),
                                     ])
-                                    ->defaultItems(7) // Haftanın 7 günü için varsayılan
-                                    ->minItems(7)
-                                    ->maxItems(7)
+                                    ->default(function (): array {
+                                        $allHours = collect(range(0, 23))->map(fn ($hour) => sprintf('%02d', $hour))->toArray();
+                                        return collect(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
+                                            ->map(fn (string $day) => ['day_of_week' => $day, 'hours' => $allHours])
+                                            ->toArray();
+                                    })
                                     ->addable(false)
                                     ->deletable(false)
-                                    ->mutateRelationshipDataBeforeCreateUsing(function (array $data): array {
-                                        // İlk oluşturmada gün adlarını otomatik doldur
-                                        $days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-                                        static $dayIndex = 0;
-                                        $data['day_of_week'] = $days[$dayIndex % 7];
-                                        $dayIndex++;
-                                        return $data;
-                                    })
-                                    ->mutateRelationshipDataBeforeFillUsing(function (array $data): array {
-                                        // Mevcut veriyi doldururken gün adını kullan
-                                        if (!isset($data['day_of_week'])) {
-                                            $days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-                                            static $fillIndex = 0;
-                                            $data['day_of_week'] = $days[$fillIndex % 7];
-                                            $fillIndex++;
-                                        }
-                                        return $data;
-                                    })
-                                    ->itemLabel(fn (array $state): ?string => match ($state['day_of_week']) {
+                                    ->reorderable(false)
+                                    ->itemLabel(fn (array $state): ?string => match ($state['day_of_week'] ?? null) {
                                         'Mon' => 'Pazartesi',
                                         'Tue' => 'Salı',
                                         'Wed' => 'Çarşamba',
@@ -281,7 +267,7 @@ class CampaignTemplateResource extends Resource
                                         'Fri' => 'Cuma',
                                         'Sat' => 'Cumartesi',
                                         'Sun' => 'Pazar',
-                                        default => 'Gün'
+                                        default => 'Gün',
                                     }),
                             ])
                             ->columns(1),
@@ -298,15 +284,9 @@ class CampaignTemplateResource extends Resource
                                     ->label('Adım Sırası')
                                     ->numeric()
                                     ->required()
-                                    ->default(function (Forms\Get $get, ?Model $record) {
-                                        // For new items, count existing related steps
-                                        if ($record && $record->campaignTemplateSteps) {
-                                            return $record->campaignTemplateSteps->count() + 1;
-                                        }
-                                        // Fallback for initial creation or if no record
-                                        return 1;
-                                    })
-                                    ->live() // Make it live to trigger re-render on update
+                                    ->default(1)
+                                    ->live()
+                                    ->dehydrated()
                                     ->disabled(),
                                 
                                 Select::make('step_type')
@@ -341,7 +321,12 @@ class CampaignTemplateResource extends Resource
                                     ->schema([
                                         Select::make('ad_type')
                                             ->label('Reklam Türü')
-                                            ->options(AdType::class)
+                                            ->options([
+                                                AdType::Banner->value => AdType::Banner->getLabel(),
+                                                AdType::Popup->value => AdType::Popup->getLabel(),
+                                                AdType::Html->value => AdType::Html->getLabel(),
+                                                AdType::ThirdParty->value => AdType::ThirdParty->getLabel(),
+                                            ])
                                             ->required()
                                             ->live()
                                             ->afterStateUpdated(function (Set $set) {
@@ -388,10 +373,15 @@ class CampaignTemplateResource extends Resource
                                                     TextInput::make('ad_data.url')
                                                         ->label('Pop-under URL')
                                                         ->url()
-                                                        ->required()
+                                                        ->nullable()
+                                                        ->required(fn (Get $get): bool => !filled($get('ad_data.js_code')))
                                                         ->helperText('Kullanıcı sayfaya tıkladığında arka planda açılacak URL.'),
-                                                    Placeholder::make('popup_js_info')
-                                                        ->content(new HtmlString('<p class="text-sm text-amber-600 dark:text-amber-400">⚠️ Üçüncü parti pop-under JS kodları Site Settings → Advertising bölümünden sayfa bazlı olarak eklenmektedir.</p>')),
+                                                    Textarea::make('ad_data.js_code')
+                                                        ->label('Özel Pop-up / Pop-under JS Kodu (Opsiyonel)')
+                                                        ->rows(4)
+                                                        ->nullable()
+                                                        ->extraAttributes(['class' => 'font-mono text-sm'])
+                                                        ->helperText('URL yerine doğrudan pop-under JS ağ kodu çalıştırmak isterseniz buraya ekleyebilirsiniz.'),
                                                 ],
                                                 AdType::Html->value => [
                                                     Textarea::make('ad_data.content')
@@ -421,23 +411,14 @@ class CampaignTemplateResource extends Resource
                                     ->defaultItems(1)
                                     ->minItems(1)
                                     ->collapsible()
-                                    ->itemLabel(fn (array $state): ?string => AdType::tryFrom($state['ad_type'])?->getLabel() ?? null),
+                                    ->itemLabel(fn (array $state): ?string => filled($state['ad_type'] ?? null) ? AdType::tryFrom((string) $state['ad_type'])?->getLabel() : 'Yeni Reklam'),
                             ])
                             ->columns(1)
                             ->defaultItems(1)
                             ->minItems(1)
                             ->collapsible()
-                            ->itemLabel(fn (array $state): ?string => 'Adım ' . ($state['step_number'] ?? '')) // Re-introduced, relying on live step_number
-                            ->orderColumn('step_number')
-                            ->mutateRelationshipDataBeforeCreateUsing(function (array $data, Get $get, ?Model $record): array {
-                                // Explicitly set step_number on creation to ensure correct sequencing
-                                if ($record && $record->campaignTemplateSteps) {
-                                    $data['step_number'] = $record->campaignTemplateSteps->count() + 1;
-                                } else {
-                                    $data['step_number'] = 1; // Fallback for initial creation
-                                }
-                                return $data;
-                            }),
+                            ->itemLabel(fn (array $state): ?string => 'Adım ' . ($state['step_number'] ?? ''))
+                            ->orderColumn('step_number'),
                     ]),
 
                 Section::make('📊 Trafik Bilgileri')
@@ -568,7 +549,31 @@ class CampaignTemplateResource extends Resource
             ->actions([
                 Tables\Actions\EditAction::make(),
                 Tables\Actions\ReplicateAction::make()
-                    ->label('Şablonu Kopyala'),
+                    ->label('Şablonu Kopyala')
+                    ->excludeAttributes(['slug', 'campaign_template_steps_count'])
+                    ->beforeReplicaSaved(function (CampaignTemplate $replica): void {
+                        $replica->name = $replica->name . ' (Kopya)';
+                        $replica->slug = Str::slug($replica->name) . '-' . Str::lower(Str::random(4));
+                    })
+                    ->after(function (CampaignTemplate $record, CampaignTemplate $replica): void {
+                        $record->loadMissing('campaignTemplateSteps.campaignTemplateAds');
+                        foreach ($record->campaignTemplateSteps as $step) {
+                            $clonedStep = $replica->campaignTemplateSteps()->create([
+                                'step_number' => $step->step_number,
+                                'step_type' => $step->step_type,
+                                'wait_time' => $step->wait_time,
+                                'show_popup' => $step->show_popup,
+                                'show_linked_popup' => $step->show_linked_popup,
+                            ]);
+                            foreach ($step->campaignTemplateAds as $ad) {
+                                $clonedStep->campaignTemplateAds()->create([
+                                    'ad_type' => $ad->ad_type,
+                                    'ad_data' => $ad->ad_data,
+                                ]);
+                            }
+                        }
+                        cache()->forget('admin_nav_active_campaign_templates');
+                    }),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
@@ -597,16 +602,16 @@ class CampaignTemplateResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        // Tablo henüz oluşturulmadıysa badge gösterme
-        if (!\Schema::hasTable('campaign_templates')) {
-            return null;
-        }
-
-        try {
-            return static::getModel()::where('is_active', true)->count();
-        } catch (\Exception $e) {
-            return null;
-        }
+        return cache()->remember('admin_nav_active_campaign_templates', 120, function () {
+            if (!\Schema::hasTable('campaign_templates')) {
+                return null;
+            }
+            try {
+                return (string) static::getModel()::where('is_active', true)->count();
+            } catch (\Exception $e) {
+                return null;
+            }
+        });
     }
 }
 

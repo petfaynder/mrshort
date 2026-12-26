@@ -77,24 +77,30 @@ class Inventory extends Component
         $points = (int) $this->pointsToConvert;
 
         if ($points <= 0 || $user->gamification_points < $points) {
-            Notification::make()
-                ->title('Invalid or insufficient points amount.')
-                ->danger()
-                ->send();
+            session()->flash('error', 'Invalid or insufficient points amount.');
             $this->cancelConversion();
             return;
         }
 
-        $convertedAmount = $points * $this->conversionRate;
+        $convertedAmount = round($points * $this->conversionRate, 4);
 
-        $user->gamification_points -= $points;
-        $user->earnings += $convertedAmount;
-        $user->save();
+        $converted = \Illuminate\Support\Facades\DB::transaction(function () use ($user, $points, $convertedAmount) {
+            $locked = \App\Models\User::where('id', $user->id)->lockForUpdate()->first();
+            if (!$locked || $locked->gamification_points < $points) {
+                return false;
+            }
+            $locked->decrement('gamification_points', $points);
+            $locked->increment('link_earnings', $convertedAmount);
+            return true;
+        });
 
-        Notification::make()
-            ->title($points . ' points successfully converted to ' . number_format($convertedAmount, 2) . ' currency units!')
-            ->success()
-            ->send();
+        if (!$converted) {
+            session()->flash('error', 'Insufficient points available.');
+            $this->cancelConversion();
+            return;
+        }
+
+        session()->flash('success', number_format($points) . ' points converted to $' . number_format($convertedAmount, 2) . ' balance!');
 
         $this->cancelConversion();
         $this->dispatch('refresh-user-dashboard');
@@ -151,7 +157,10 @@ class Inventory extends Component
 
     public function selectItem($itemId)
     {
-        $this->selectedItem = UserInventory::with('reward')->find($itemId);
+        $this->selectedItem = Auth::user()->inventory()->with('reward')->find($itemId);
+        if (!$this->selectedItem) {
+            return;
+        }
         $this->showItemModal = true;
     }
 
@@ -163,20 +172,20 @@ class Inventory extends Component
 
     public function useReward($itemId)
     {
-        $inventoryItem = UserInventory::find($itemId);
+        $inventoryItem = Auth::user()->inventory()->with('reward')->find($itemId);
 
         if (!$inventoryItem) {
-            Notification::make()->title('Item not found!')->danger()->send();
+            session()->flash('error', 'Item not found.');
             return;
         }
 
         if ($inventoryItem->is_active) {
-            Notification::make()->title('This item is already active!')->warning()->send();
+            session()->flash('error', 'This item is already active.');
             return;
         }
-        
+
         if ($inventoryItem->expires_at && $inventoryItem->expires_at <= now()) {
-            Notification::make()->title('This item has expired!')->danger()->send();
+            session()->flash('error', 'This item has expired.');
             return;
         }
 
@@ -188,7 +197,7 @@ class Inventory extends Component
         }
         $inventoryItem->save();
 
-        Notification::make()->title('"' . $inventoryItem->reward->name . '" successfully activated!')->success()->send();
+        session()->flash('success', '"' . ($inventoryItem->reward->name ?? 'Reward') . '" successfully activated!');
 
         $this->loadInventory();
         $this->closeModal();

@@ -17,7 +17,17 @@ class DatabaseSeeder extends Seeder
             CountrySeeder::class,
             CpmTierSeeder::class,
             CpmRateSeeder::class,
+            DefaultCampaignTemplateSeeder::class,
+            DomainSeeder::class,
+            VipLevelSeeder::class,
+            DailySpinSeeder::class,
+            MysteryBoxSeeder::class,
+            SeasonSeeder::class,
+            CompetitionSeeder::class,
+            DailyChallengesSeeder::class,
+            StreakSeeder::class,
             GamificationSeeder::class,
+            LinkSuggestionSeeder::class,
             LeaderboardSeeder::class,
         ]);
 

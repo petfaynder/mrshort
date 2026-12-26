@@ -7,13 +7,12 @@ use Filament\Forms\Form;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Model;
 
 class TeamMembersRelationManager extends RelationManager
 {
     protected static string $relationship = 'members';
 
-    protected static ?string $title = 'Team Members';
+    protected static ?string $title = 'Takım Üyeleri';
 
     protected static ?string $icon = 'heroicon-o-users';
 
@@ -24,12 +23,16 @@ class TeamMembersRelationManager extends RelationManager
                 Forms\Components\Select::make('user_id')
                     ->relationship('user', 'name')
                     ->searchable()
-                    ->preload()
                     ->required()
-                    ->label('User'),
-                Forms\Components\TextInput::make('role')
+                    ->label('Kullanıcı'),
+                Forms\Components\Select::make('role')
+                    ->label('Rol')
+                    ->options([
+                        'leader' => 'Lider',
+                        'officer' => 'Yetkili',
+                        'member' => 'Üye',
+                    ])
                     ->required()
-                    ->maxLength(255)
                     ->default('member'),
             ]);
     }
@@ -37,13 +40,14 @@ class TeamMembersRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
-            ->recordTitleAttribute('user.name')
+            ->recordTitleAttribute('id')
             ->columns([
                 Tables\Columns\TextColumn::make('user.name')
-                    ->label('Member')
+                    ->label('Üye')
                     ->searchable()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('role')
+                    ->label('Rol')
                     ->badge()
                     ->color(fn (string $state): string => match ($state) {
                         'leader' => 'danger',
@@ -52,23 +56,24 @@ class TeamMembersRelationManager extends RelationManager
                         default => 'gray',
                     })
                     ->sortable(),
-                Tables\Columns\TextColumn::make('joined_at')
-                    ->dateTime()
+                Tables\Columns\TextColumn::make('created_at')
+                    ->label('Katılım Tarihi')
+                    ->dateTime('d M Y, H:i')
                     ->sortable(),
             ])
-            ->filters([
-                //
-            ])
             ->headerActions([
-                Tables\Actions\CreateAction::make(),
+                Tables\Actions\CreateAction::make()
+                    ->after(fn () => $this->getOwnerRecord()->updateMemberCount()),
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+                Tables\Actions\DeleteAction::make()
+                    ->after(fn () => $this->getOwnerRecord()->updateMemberCount()),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
+                    Tables\Actions\DeleteBulkAction::make()
+                        ->after(fn () => $this->getOwnerRecord()->updateMemberCount()),
                 ]),
             ]);
     }

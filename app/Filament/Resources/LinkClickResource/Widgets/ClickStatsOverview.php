@@ -10,52 +10,54 @@ class ClickStatsOverview extends StatsOverviewWidget
 {
     protected function getStats(): array
     {
-        $totalClicks = LinkClick::count();
+        $metrics = cache()->remember('admin_click_stats_overview_v2', 120, function () {
+            $agg = LinkClick::query()
+                ->selectRaw('
+                    COUNT(*) as total_clicks,
+                    SUM(CASE WHEN cpm_rate > 0 AND is_skipped = 0 AND (is_bot = 0 OR is_bot IS NULL) THEN 1 ELSE 0 END) as paid_clicks,
+                    SUM(CASE WHEN is_skipped = 1 THEN 1 ELSE 0 END) as sampled_out,
+                    COALESCE(SUM(CASE WHEN cpm_rate > 0 AND is_skipped = 0 THEN (cpm_rate / 1000) + COALESCE(bonus_amount, 0) ELSE 0 END), 0) as total_earnings,
+                    COALESCE(AVG(CASE WHEN cpm_rate > 0 AND is_skipped = 0 THEN cpm_rate ELSE NULL END), 0) as avg_cpm
+                ')
+                ->first();
 
-        $paidClicks = LinkClick::where('cpm_rate', '>', 0)
-            ->where('is_skipped', false)
-            ->where(function ($q) {
-                $q->where('is_bot', false)->orWhereNull('is_bot');
-            })
-            ->count();
+            $total = (int) ($agg->total_clicks ?? 0);
+            $paid = (int) ($agg->paid_clicks ?? 0);
+            $sampled = (int) ($agg->sampled_out ?? 0);
+            $avgCpm = (float) ($agg->avg_cpm ?? 0);
 
-        $sampledOut = LinkClick::where('is_skipped', true)->count();
-
-        $totalPublisherEarnings = LinkClick::where('cpm_rate', '>', 0)
-            ->where('is_skipped', false)
-            ->sum('cpm_rate') / 1000;
-
-        // Lost to sampling: what those sampled-out clicks WOULD have earned
-        // We stored the original cpm_rate as 0 for skipped clicks, so we estimate
-        // using the average CPM of paid clicks
-        $avgCpm = $paidClicks > 0 
-            ? LinkClick::where('cpm_rate', '>', 0)->where('is_skipped', false)->avg('cpm_rate') 
-            : 0;
-        $lostToSampling = ($sampledOut * $avgCpm) / 1000;
+            return [
+                'total' => $total,
+                'paid' => $paid,
+                'sampled' => $sampled,
+                'earnings' => (float) ($agg->total_earnings ?? 0),
+                'lost' => ($sampled * $avgCpm) / 1000,
+            ];
+        });
 
         return [
-            Stat::make('Total Views', number_format($totalClicks))
-                ->description('All recorded clicks')
+            Stat::make('Toplam Gösterim', number_format($metrics['total']))
+                ->description('Kaydedilen tüm tıklamalar')
                 ->icon('heroicon-o-eye')
                 ->color('primary'),
 
-            Stat::make('Paid Views', number_format($paidClicks))
-                ->description(($totalClicks > 0 ? round(($paidClicks / $totalClicks) * 100, 1) : 0) . '% of total')
+            Stat::make('Ödenen Gösterim', number_format($metrics['paid']))
+                ->description(($metrics['total'] > 0 ? round(($metrics['paid'] / $metrics['total']) * 100, 1) : 0) . '% geçerli oran')
                 ->icon('heroicon-o-check-circle')
                 ->color('success'),
 
-            Stat::make('Sampled Out', number_format($sampledOut))
-                ->description('Eligible but excluded by click sampling')
+            Stat::make('Örnekleme Dışı', number_format($metrics['sampled']))
+                ->description('Click reduction ile filtrelenen')
                 ->icon('heroicon-o-funnel')
                 ->color('warning'),
 
-            Stat::make('Publisher Earnings', '$' . number_format($totalPublisherEarnings, 4))
-                ->description('Total paid out to publishers')
+            Stat::make('Yayıncı Kazancı', '$' . number_format($metrics['earnings'], 4))
+                ->description('VIP & Telegram bonusları dahil')
                 ->icon('heroicon-o-banknotes')
                 ->color('success'),
 
-            Stat::make('Lost to Sampling', '$' . number_format($lostToSampling, 4))
-                ->description('Estimated potential earnings lost')
+            Stat::make('Tasarruf Edilen', '$' . number_format($metrics['lost'], 4))
+                ->description('Örnekleme ile korunan bütçe')
                 ->icon('heroicon-o-arrow-trending-down')
                 ->color('warning'),
         ];

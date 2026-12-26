@@ -53,8 +53,10 @@ Route::get('/api-documentation', function () {
     return view('pages.api-documentation');
 })->name('api.documentation');
 
-// DMCA Complaint Route
-Route::get('/dmca/{linkCode}', \App\Livewire\DmcaComplaintForm::class)->name('dmca.complaint');
+// DMCA Complaint Route (rate-limited public abuse reporting)
+Route::get('/dmca/{linkCode}', \App\Livewire\DmcaComplaintForm::class)
+    ->middleware('throttle:20,1')
+    ->name('dmca.complaint');
 
 
 // Blog Routes
@@ -71,7 +73,7 @@ Route::post('/tutorial/complete', [TutorialController::class, 'complete'])
     ->middleware(['auth'])
     ->name('tutorial.complete');
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', \App\Http\Middleware\VerifyEmailIfEnabled::class])->group(function () {
     // Profile routes (already exist)
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
@@ -184,6 +186,11 @@ Route::get('/page/{slug}', [PageController::class, 'show'])->name('page.show');
 // Link istatistikleri route'u
 Route::get('/stats/{code}', [LinkController::class, 'showStats'])->name('stats');
 
+// Quick Link Redirect (used by Full Page Script & Bookmarklet)
+Route::get('/quick', [UserController::class, 'quickRedirect'])
+    ->middleware('throttle:60,1')
+    ->name('quick.redirect');
+
 // Admin Login As User (Impersonation — POST only for CSRF protection)
 Route::middleware(['auth'])->group(function () {
     Route::post('/admin/users/{user}/login-as', function (App\Models\User $user) {
@@ -218,5 +225,5 @@ Route::middleware(['auth'])->group(function () {
 // Shortlink redirect (catch-all - MUST be LAST)
 Route::get('/{code}', [LinkController::class, 'redirect'])
     ->name('shortlink.redirect')
-    ->where('code', '^(?!admin|api|auth|livewire|storage|sanctum|filament|user|dashboard|profile|page|blog|feedback|login|register|logout|password|verify|confirm|link|stats|alternatives|monetize|cpm-calculator|sitemap\.xml|llms\.txt|robots\.txt|indexnow).*$');
+    ->where('code', '^(?!admin|api|auth|livewire|storage|sanctum|filament|user|dashboard|profile|page|blog|feedback|login|register|logout|password|verify|confirm|link|stats|quick|alternatives|monetize|cpm-calculator|sitemap\.xml|llms\.txt|robots\.txt|indexnow).*$');
 

@@ -18,12 +18,20 @@ class Domain extends Model
         'is_active' => 'boolean',
     ];
 
+    protected static function booted(): void
+    {
+        static::saved(fn () => cache()->forget('active_shortlink_domain'));
+        static::deleted(fn () => cache()->forget('active_shortlink_domain'));
+    }
+
     /**
-     * Get the active domain
+     * Get the active domain (cached to avoid N+1 on Link::shortLink())
      */
     public static function getActive(): ?self
     {
-        return static::where('is_active', true)->first();
+        return cache()->remember('active_shortlink_domain', 300, function () {
+            return static::where('is_active', true)->first();
+        });
     }
 
     /**

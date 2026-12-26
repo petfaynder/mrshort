@@ -2,13 +2,9 @@
 
 namespace App\Filament\Resources\WithdrawalRequestResource\RelationManagers;
 
-use Filament\Forms;
-use Filament\Forms\Form;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class ClicksRelationManager extends RelationManager
 {
@@ -22,15 +18,22 @@ class ClicksRelationManager extends RelationManager
 
     public function table(Table $table): Table
     {
-        // Özet istatistikler hesapla
-        $clicks = $this->getOwnerRecord()->clicks;
-        $total = $clicks->count();
-        $bots = $clicks->where('is_bot', true)->count();
-        $uniqueIps = $clicks->unique('ip_address')->count();
-        $countries = $clicks->unique('country_id')->count();
-        
-        $headerStats = $total > 0 
-            ? "📊 Toplam: " . number_format($total) . 
+        $agg = $this->getOwnerRecord()->clicks()
+            ->selectRaw('
+                COUNT(*) as total,
+                SUM(CASE WHEN is_bot = 1 THEN 1 ELSE 0 END) as bots,
+                COUNT(DISTINCT ip_address) as unique_ips,
+                COUNT(DISTINCT country_id) as countries
+            ')
+            ->first();
+
+        $total = (int) ($agg->total ?? 0);
+        $bots = (int) ($agg->bots ?? 0);
+        $uniqueIps = (int) ($agg->unique_ips ?? 0);
+        $countries = (int) ($agg->countries ?? 0);
+
+        $headerStats = $total > 0
+            ? "📊 Toplam: " . number_format($total) .
               " | 🤖 Bot: {$bots} (" . round($bots / $total * 100, 1) . "%) " .
               " | 🌍 Ülke: {$countries} " .
               " | 🔗 Unique IP: " . number_format($uniqueIps)
@@ -38,7 +41,7 @@ class ClicksRelationManager extends RelationManager
 
         return $table
             ->heading($headerStats)
-            ->description('Bu withdrawal talebine bağlı tıklamaların listesi')
+            ->description('Bu para çekme talebine bağlı tıklamaların listesi')
             ->recordTitleAttribute('ip_address')
             ->columns([
                 Tables\Columns\TextColumn::make('created_at')
@@ -57,7 +60,7 @@ class ClicksRelationManager extends RelationManager
                 Tables\Columns\TextColumn::make('device_type')
                     ->label('Cihaz')
                     ->badge()
-                    ->color(fn (string $state): string => match ($state) {
+                    ->color(fn (?string $state): string => match ($state) {
                         'Desktop' => 'primary',
                         'Mobile' => 'success',
                         'Tablet' => 'warning',
@@ -104,48 +107,38 @@ class ClicksRelationManager extends RelationManager
                 Tables\Filters\SelectFilter::make('country')
                     ->label('Ülke')
                     ->searchable()
-                    ->preload()
-                    ->options(function () {
-                        return $this->getOwnerRecord()->clicks()
-                            ->whereNotNull('country')
-                            ->distinct()
-                            ->pluck('country', 'country')
-                            ->toArray();
-                    }),
+                    ->options(fn () => $this->getOwnerRecord()->clicks()
+                        ->whereNotNull('country')
+                        ->where('country', '!=', '')
+                        ->distinct()
+                        ->pluck('country', 'country')
+                        ->toArray()),
             ])
             ->headerActions([
                 Tables\Actions\Action::make('export_csv')
                     ->label('CSV İndir')
                     ->icon('heroicon-o-arrow-down-tray')
                     ->action(function () {
-                        $clicks = $this->getOwnerRecord()->clicks;
-                        $csv = "IP,Ülke,Cihaz,OS,Tarayıcı,Referrer,Bot,Tarih\n";
-                        
-                        foreach ($clicks as $click) {
-                            $csv .= implode(',', [
-                                $click->ip_address,
-                                $click->country ?? 'Bilinmiyor',
-                                $click->device_type ?? 'Bilinmiyor',
-                                $click->os ?? 'Bilinmiyor',
-                                $click->browser ?? 'Bilinmiyor',
-                                '"' . str_replace('"', '""', $click->referrer ?? 'Doğrudan') . '"',
-                                $click->is_bot ? 'Evet' : 'Hayır',
-                                $click->created_at->format('Y-m-d H:i:s'),
-                            ]) . "\n";
-                        }
-                        
-                        return response()->streamDownload(function () use ($csv) {
-                            echo $csv;
-                        }, 'clicks_' . $this->getOwnerRecord()->id . '.csv');
+                        $ownerId = $this->getOwnerRecord()->id;
+                        return response()->streamDownload(function () use ($ownerId) {
+                            $out = fopen('php://output', 'w');
+                            fputcsv($out, ['IP', 'Ulke', 'Cihaz', 'OS', 'Tarayici', 'Referrer', 'Bot', 'Tarih']);
+                            foreach (\App\Models\LinkClick::where('withdrawal_id', $ownerId)->toBase()->cursor() as $click) {
+                                fputcsv($out, [
+                                    $click->ip_address,
+                                    $click->country ?? 'Bilinmiyor',
+                                    $click->device_type ?? 'Bilinmiyor',
+                                    $click->os ?? 'Bilinmiyor',
+                                    $click->browser ?? 'Bilinmiyor',
+                                    $click->referrer ?? 'Dogrudan',
+                                    $click->is_bot ? 'Evet' : 'Hayir',
+                                    $click->created_at,
+                                ]);
+                            }
+                            fclose($out);
+                        }, 'clicks_' . $ownerId . '.csv');
                     }),
-            ])
-            ->actions([
-                // Tek tek aksiyon gerekmez
-            ])
-            ->bulkActions([
-                // Bulk aksiyon gerekmez
             ])
             ->paginated([10, 25, 50, 100]);
     }
 }
-

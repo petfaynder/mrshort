@@ -20,7 +20,7 @@ class MysteryBoxResource extends Resource
 
     protected static ?string $cluster = Gamification::class;
 
-    protected static ?string $navigationLabel = 'Mystery Boxes';
+    protected static ?string $navigationLabel = 'Gizem Kutuları';
 
     protected static ?string $modelLabel = 'Gizem Kutusu';
 

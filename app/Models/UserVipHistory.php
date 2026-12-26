@@ -20,7 +20,7 @@ class UserVipHistory extends Model
     ];
 
     protected $casts = [
-        'earnings' => 'decimal:2',
+        'earnings' => 'decimal:6',
     ];
 
     public function user(): BelongsTo
@@ -51,14 +51,19 @@ class UserVipHistory extends Model
      */
     public function addEarnings(float $amount): void
     {
+        if ($amount <= 0) {
+            return;
+        }
+
         $this->increment('earnings', $amount);
-        
+        $this->refresh();
+
         // Update VIP level based on new earnings
-        $newLevel = VipLevel::getByEarnings($this->earnings);
-        
+        $newLevel = VipLevel::getByEarnings((float) $this->earnings);
+
         if ($newLevel && $newLevel->id !== $this->vip_level_id) {
             $this->update(['vip_level_id' => $newLevel->id]);
-            $this->user->update(['vip_level_id' => $newLevel->id]);
+            $this->user?->update(['vip_level_id' => $newLevel->id]);
         }
     }
 

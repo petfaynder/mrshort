@@ -31,16 +31,20 @@ class SiteSetting extends Model
     public static function get(string $key, mixed $default = null): mixed
     {
         $cacheKey = "site_setting_{$key}";
-        
-        return Cache::remember($cacheKey, 3600, function () use ($key, $default) {
-            $setting = self::where('key', $key)->first();
-            
-            if (!$setting) {
-                return $default;
-            }
-            
-            return self::castValue($setting);
-        });
+
+        try {
+            return Cache::remember($cacheKey, 3600, function () use ($key, $default) {
+                $setting = self::where('key', $key)->first();
+
+                if (!$setting) {
+                    return $default;
+                }
+
+                return self::castValue($setting);
+            });
+        } catch (\Illuminate\Database\QueryException $e) {
+            return $default;
+        }
     }
 
     /**

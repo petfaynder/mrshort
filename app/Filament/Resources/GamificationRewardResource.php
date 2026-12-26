@@ -70,7 +70,7 @@ class GamificationRewardResource extends Resource
                     ->label('İlgili Seviye (Opsiyonel)'),
                 Forms\Components\Toggle::make('is_active')
                     ->label('Aktif Mi?')
-                    ->required(),
+                    ->default(true),
             ]);
     }
 

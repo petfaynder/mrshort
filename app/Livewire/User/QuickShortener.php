@@ -40,8 +40,12 @@ class QuickShortener extends Component
             return;
         }
 
-        $codeLength = setting('link_code_length', 6);
-        $code = Str::random($codeLength);
+        $codeLength = max(4, min(12, (int) setting('link_code_length', 6)));
+        $attempts = 0;
+        do {
+            $code = Str::random($codeLength);
+            $attempts++;
+        } while (\App\Models\Link::where('code', $code)->exists() && $attempts < 15);
 
         $link = Auth::user()->links()->create([
             'original_url' => $this->original_url,

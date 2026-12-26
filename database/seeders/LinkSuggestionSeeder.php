@@ -11,14 +11,14 @@ class LinkSuggestionSeeder extends Seeder
     {
         // Only seed if table is empty
         if (LinkSuggestion::count() > 0) {
-            $this->command->info('LinkSuggestion table already has data — skipping seed.');
+            $this->command?->info('LinkSuggestion table already has data — skipping seed.');
             return;
         }
 
         $suggestions = config('link_suggestions', []);
 
         if (empty($suggestions)) {
-            $this->command->warn('No suggestions found in config/link_suggestions.php');
+            $this->command?->warn('No suggestions found in config/link_suggestions.php');
             return;
         }
 
@@ -33,6 +33,6 @@ class LinkSuggestionSeeder extends Seeder
             ]);
         }
 
-        $this->command->info('Seeded ' . count($suggestions) . ' link suggestions.');
+        $this->command?->info('Seeded ' . count($suggestions) . ' link suggestions.');
     }
 }

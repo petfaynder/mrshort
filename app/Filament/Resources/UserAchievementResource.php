@@ -67,10 +67,10 @@ class UserAchievementResource extends Resource
                     ->label('Hedef Değer')
                     ->numeric()
                     ->sortable(),
-                Tables\Columns\IconColumn::make('completed_at')
+                Tables\Columns\IconColumn::make('is_completed')
                     ->label('Tamamlandı Mı?')
                     ->boolean()
-                    ->getStateUsing(fn (UserAchievement $record): bool => $record->completed_at !== null),
+                    ->state(fn (UserAchievement $record): bool => $record->completed_at !== null),
                 Tables\Columns\TextColumn::make('completed_at')
                     ->label('Tamamlanma Tarihi')
                     ->dateTime()

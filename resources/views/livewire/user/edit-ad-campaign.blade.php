@@ -13,7 +13,7 @@
                     <img alt="User avatar" class="w-8 h-8 rounded-full" src="https://ui-avatars.com/api/?name={{ urlencode(Auth::user()->name) }}&size=40&background=0D8ABC&color=fff"/>
                     <div>
                         <p class="text-sm font-semibold text-[#111827] dark:text-[#F9FAFB]">{{ Auth::user()->name }}</p>
-                        <p class="text-xs text-[#6B7280] dark:text-[#9CA3AF]">Balance: ${{ number_format(Auth::user()->balance, 2) }}</p>
+                        <p class="text-xs text-[#6B7280] dark:text-[#9CA3AF]">Balance: ${{ number_format(Auth::user()->earnings, 2) }}</p>
                     </div>
                 </div>
             </div>
@@ -35,9 +35,9 @@
                         <p class="mt-2 text-xs text-[#6B7280] dark:text-[#9CA3AF]">A unique name for your campaign.</p>
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-[#6B7280] dark:text-[#9CA3AF] mb-2" for="click-count">Desired Click Count *</label>
-                        <input wire:model.live="desired_clicks" class="w-full bg-[#FFFFFF] dark:bg-[#374151] border border-[#E5E7EB] dark:border-[#374151] text-[#111827] dark:text-[#F9FAFB] rounded-md focus:ring-[#3B82F6] focus:border-[#3B82F6] placeholder-[#9CA3AF] dark:placeholder-[#6B7280]" id="click-count" placeholder="1000" type="number"/>
-                        @error('desired_clicks') <span class="text-red-500 text-xs mt-1">{{ $message }}</span> @enderror
+                        <label class="block text-sm font-medium text-[#6B7280] dark:text-[#9CA3AF] mb-2" for="click-count">Purchased Click Package</label>
+                        <input class="w-full bg-[#F3F4F6] dark:bg-[#374151] border border-[#E5E7EB] dark:border-[#374151] text-[#6B7280] dark:text-[#9CA3AF] rounded-md cursor-not-allowed" id="click-count" disabled type="number" value="{{ $desired_clicks }}"/>
+                        <p class="mt-1 text-xs text-[#6B7280] dark:text-[#9CA3AF]">Locked to your paid click package ({{ number_format((int)$adCampaign->total_clicks) }} / {{ number_format((int)$desired_clicks) }} delivered).</p>
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-[#6B7280] dark:text-[#9CA3AF] mb-2" for="estimated-cost">Estimated Cost ($)</label>

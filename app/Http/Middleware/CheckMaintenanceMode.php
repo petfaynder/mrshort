@@ -34,9 +34,8 @@ class CheckMaintenanceMode
             }
         }
         
-        // Check if maintenance mode is enabled
-        $setting = SiteSetting::where('key', 'maintenance_mode')->first();
-        $maintenanceMode = $setting ? filter_var($setting->value, FILTER_VALIDATE_BOOLEAN) : false;
+        // Check if maintenance mode is enabled (uses cached setting() helper instead of uncached per-request DB query)
+        $maintenanceMode = filter_var(setting('maintenance_mode', false), FILTER_VALIDATE_BOOLEAN);
         
         if ($maintenanceMode) {
             // Allow authenticated admins

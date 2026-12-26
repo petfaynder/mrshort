@@ -60,58 +60,87 @@ class TeamManager extends Component
     public function createTeam()
     {
         $this->validate();
-        
+
         $user = Auth::user();
         $creationCost = 1000;
-        
-        // Check if user has enough points
+
+        if (TeamMember::where('user_id', $user->id)->exists()) {
+            $this->addError('newTeamName', 'You are already a member of a team.');
+            return;
+        }
+
         if ($user->gamification_points < $creationCost) {
             $this->addError('newTeamName', 'At least ' . $creationCost . ' points are required to create a team.');
             return;
         }
-        
-        // Deduct points
-        $user->decrement('gamification_points', $creationCost);
-        
-        // Create team
-        $team = Team::create([
-            'name' => $this->newTeamName,
-            'description' => $this->newTeamDescription,
-            'leader_id' => $user->id,
-            'is_public' => $this->newTeamIsPublic,
-        ]);
-        
-        // Add user as leader
-        TeamMember::create([
-            'team_id' => $team->id,
-            'user_id' => $user->id,
-            'role' => 'leader',
-        ]);
-        
+
+        $created = \Illuminate\Support\Facades\DB::transaction(function () use ($user, $creationCost) {
+            $locked = \App\Models\User::where('id', $user->id)->lockForUpdate()->first();
+            if (!$locked || $locked->gamification_points < $creationCost) {
+                return false;
+            }
+            if (TeamMember::where('user_id', $user->id)->exists()) {
+                return false;
+            }
+
+            $locked->decrement('gamification_points', $creationCost);
+
+            $team = Team::create([
+                'name' => $this->newTeamName,
+                'description' => $this->newTeamDescription,
+                'leader_id' => $user->id,
+                'is_public' => $this->newTeamIsPublic,
+                'is_active' => true,
+                'member_count' => 1,
+            ]);
+
+            TeamMember::create([
+                'team_id' => $team->id,
+                'user_id' => $user->id,
+                'role' => 'leader',
+            ]);
+
+            $team->updateMemberCount();
+            return true;
+        });
+
+        if (!$created) {
+            $this->addError('newTeamName', 'Unable to create team. Please verify your points balance.');
+            return;
+        }
+
         $this->showCreateModal = false;
         $this->reset(['newTeamName', 'newTeamDescription', 'newTeamIsPublic']);
         $this->loadData();
-        
+
+        session()->flash('success', 'Team created successfully!');
         $this->dispatch('team-created');
     }
 
     public function joinTeam(int $teamId)
     {
-        $team = Team::find($teamId);
-        
+        if (TeamMember::where('user_id', Auth::id())->exists()) {
+            return;
+        }
+
+        $team = Team::where('id', $teamId)
+            ->where('is_public', true)
+            ->where('is_active', true)
+            ->first();
+
         if (!$team || $team->member_count >= 20) {
             return;
         }
-        
-        TeamMember::create([
-            'team_id' => $teamId,
-            'user_id' => Auth::id(),
-            'role' => 'member',
-        ]);
-        
+
+        TeamMember::firstOrCreate(
+            ['user_id' => Auth::id()],
+            ['team_id' => $teamId, 'role' => 'member']
+        );
+
         $team->updateMemberCount();
-        
+
         $this->loadData();
+        session()->flash('success', 'Joined team "' . $team->name . '"!');
         $this->dispatch('team-joined');
     }
 

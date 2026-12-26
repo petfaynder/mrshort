@@ -2,17 +2,7 @@
 
 @php
     $captchaService = app(\App\Services\CaptchaService::class);
-
-    $showCaptcha = false;
-
-    if ($captchaService->isEnabled() && $captchaService->isConfigured()) {
-        if ($form) {
-            $formSettingKey = 'captcha_on_' . $form;
-            $showCaptcha = filter_var(setting($formSettingKey, false), FILTER_VALIDATE_BOOLEAN);
-        } else {
-            $showCaptcha = true;
-        }
-    }
+    $showCaptcha = $captchaService->shouldShow($form);
 @endphp
 
 @if($showCaptcha)

@@ -27,30 +27,39 @@ class LinkController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'original_url' => 'required|url',
+            'original_url' => 'required|url|max:2048',
         ]);
-        
+
+        // Enforce home shortener captcha if enabled in Site Settings
+        $captchaService = app(\App\Services\CaptchaService::class);
+        if ($captchaService->shouldShow('home_shortener')) {
+            $token = $request->input($captchaService->getTokenFieldName());
+            if (!$captchaService->verify($token, $this->getClientIp($request))) {
+                return redirect('/')->withErrors(['captcha' => 'Please complete the security verification.'])->withInput();
+            }
+        }
+
         // Validate URL against banned words, disallowed domains
         $validator = app(\App\Services\LinkValidationService::class);
         $errors = $validator->validate($request->input('original_url'));
-        
+
         if (!empty($errors)) {
             return redirect('/')->withErrors(['original_url' => $errors[0]]);
         }
-        
+
         $safetyErrors = $validator->checkUrlSafety($request->input('original_url'));
         if (!empty($safetyErrors)) {
             return redirect('/')->withErrors(['original_url' => $safetyErrors[0]]);
         }
 
-        $codeLength = setting('link_code_length', 6);
+        $codeLength = max(4, min(12, (int) setting('link_code_length', 6)));
 
         // Retry loop to guarantee a unique code
         $attempts = 0;
         do {
             $code = Str::random($codeLength);
             $attempts++;
-        } while (Link::where('code', $code)->exists() && $attempts < 10);
+        } while (Link::where('code', $code)->exists() && $attempts < 15);
 
         $link = Link::create([
             'user_id'      => auth()->id(),
@@ -63,31 +72,59 @@ class LinkController extends Controller
 
     public function apiStore(Request $request)
     {
+        $minAlias = max(3, (int) setting('alias_min_length', 4));
+        $maxAlias = max($minAlias, (int) setting('alias_max_length', 20));
+
         $request->validate([
-            'url' => 'required|url',
+            'url' => 'required|url|max:2048',
+            'alias' => "nullable|string|alpha_dash|min:{$minAlias}|max:{$maxAlias}",
         ]);
-        
+
+        // Enforce home shortener captcha ONLY on public guest web route (not Sanctum API)
+        if ($request->routeIs('guest.shorten')) {
+            $captchaService = app(\App\Services\CaptchaService::class);
+            if ($captchaService->shouldShow('home_shortener')) {
+                $token = $request->input($captchaService->getTokenFieldName());
+                if (!$captchaService->verify($token, $this->getClientIp($request))) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Please complete the security verification before shortening.',
+                    ], 422);
+                }
+            }
+        }
+
         // Validate URL
         $validator = app(\App\Services\LinkValidationService::class);
         $errors = $validator->validate($request->input('url'));
-        
+
         if (!empty($errors)) {
             return response()->json(['success' => false, 'message' => $errors[0]], 400);
         }
-        
+
         $safetyErrors = $validator->checkUrlSafety($request->input('url'));
         if (!empty($safetyErrors)) {
             return response()->json(['success' => false, 'message' => $safetyErrors[0]], 400);
         }
 
-        $codeLength = setting('link_code_length', 6);
-
-        // Retry loop to guarantee a unique code
-        $attempts = 0;
-        do {
-            $code = Str::random($codeLength);
-            $attempts++;
-        } while (Link::where('code', $code)->exists() && $attempts < 10);
+        $customAlias = trim((string) $request->input('alias', ''));
+        if ($customAlias !== '') {
+            $reserved = array_merge(
+                ['admin', 'api', 'auth', 'login', 'register', 'logout', 'dashboard', 'user', 'blog', 'feedback', 'page', 'stats', 'link', 'go', 'guest', 'dmca', 'payout-rates', 'cpm-calculator', 'alternatives', 'monetize', 'privacy-policy', 'terms-of-service', 'cookie-policy', 'api-documentation'],
+                array_filter(array_map('trim', explode(',', strtolower((string) setting('reserved_aliases', '')))))
+            );
+            if (in_array(strtolower($customAlias), $reserved, true) || Link::where('code', $customAlias)->exists()) {
+                return response()->json(['success' => false, 'message' => 'The requested alias is already taken or reserved.'], 422);
+            }
+            $code = $customAlias;
+        } else {
+            $codeLength = max(4, min(12, (int) setting('link_code_length', 6)));
+            $attempts = 0;
+            do {
+                $code = Str::random($codeLength);
+                $attempts++;
+            } while (Link::where('code', $code)->exists() && $attempts < 15);
+        }
 
         $link = Link::create([
             'user_id' => auth()->id(),
@@ -97,10 +134,166 @@ class LinkController extends Controller
 
         return response()->json([
             'success' => true,
-            'short_link' => route('shortlink.redirect', $link->code),
+            'short_link' => $link->shortLink(),
             'code' => $link->code,
-            'original_url' => $link->original_url
+            'original_url' => $link->original_url,
         ]);
+    }
+
+    /**
+     * Authenticated API: List publisher's shortened links (GET /api/links)
+     */
+    public function apiList(Request $request)
+    {
+        $perPage = min(100, max(1, (int) $request->query('per_page', 15)));
+        $paginator = Link::where('user_id', $request->user()->id)
+            ->latest()
+            ->paginate($perPage);
+
+        $data = collect($paginator->items())->map(fn (Link $link) => [
+            'code' => $link->code,
+            'short_link' => $link->shortLink(),
+            'original_url' => $link->original_url,
+            'title' => $link->title,
+            'clicks' => (int) $link->clicks,
+            'is_hidden' => (bool) $link->is_hidden,
+            'expires_at' => $link->expires_at?->toIso8601String(),
+            'created_at' => $link->created_at?->toIso8601String(),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'data' => $data,
+            'meta' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+            ],
+        ]);
+    }
+
+    /**
+     * Authenticated API: Get statistics for a specific publisher link (GET /api/stats/{code})
+     */
+    public function apiStats(Request $request, string $code)
+    {
+        $link = Link::where('code', $code)
+            ->where('user_id', $request->user()->id)
+            ->first();
+
+        if (!$link) {
+            return response()->json(['success' => false, 'message' => 'Link not found.'], 404);
+        }
+
+        $totalClicks = $link->clicks()->count();
+        $paidClicks = $link->clicks()->where('is_skipped', false)->where('is_bot', false)->where('cpm_rate', '>', 0)->count();
+        $uniqueClicks = $link->clicks()->distinct('ip_address')->count('ip_address');
+        $earnings = (float) $link->clicks()
+            ->where('is_skipped', false)
+            ->selectRaw('COALESCE(SUM((cpm_rate / 1000) + COALESCE(bonus_amount, 0)), 0) as total')
+            ->value('total');
+
+        $countries = $link->clicks()
+            ->whereNotNull('country')
+            ->selectRaw('country, COUNT(*) as count')
+            ->groupBy('country')
+            ->orderByDesc('count')
+            ->limit(10)
+            ->pluck('count', 'country');
+
+        $referrers = $link->clicks()
+            ->whereNotNull('referrer')
+            ->selectRaw('referrer, COUNT(*) as count')
+            ->groupBy('referrer')
+            ->orderByDesc('count')
+            ->limit(10)
+            ->pluck('count', 'referrer');
+
+        return response()->json([
+            'success' => true,
+            'code' => $link->code,
+            'short_link' => $link->shortLink(),
+            'original_url' => $link->original_url,
+            'total_clicks' => $totalClicks,
+            'paid_clicks' => $paidClicks,
+            'unique_clicks' => $uniqueClicks,
+            'earnings' => round($earnings, 6),
+            'countries' => $countries,
+            'referrers' => $referrers,
+            'created_at' => $link->created_at?->toIso8601String(),
+        ]);
+    }
+
+    /**
+     * Web Dashboard: Detailed stats view for a single link (/stats/{code})
+     */
+    public function showStats(Request $request, string $code)
+    {
+        $link = Link::where('code', $code)->firstOrFail();
+
+        if (!auth()->check()) {
+            return redirect()->route('login');
+        }
+
+        if ($link->user_id !== auth()->id() && !auth()->user()->is_admin) {
+            abort(403);
+        }
+
+        $totalClicks = $link->clicks()->count();
+        $paidClicks = $link->clicks()->where('is_skipped', false)->where('is_bot', false)->where('cpm_rate', '>', 0)->count();
+        $uniqueIps = $link->clicks()->distinct('ip_address')->count('ip_address');
+        $totalEarnings = (float) $link->clicks()
+            ->where('is_skipped', false)
+            ->selectRaw('COALESCE(SUM((cpm_rate / 1000) + COALESCE(bonus_amount, 0)), 0) as total')
+            ->value('total');
+
+        $topCountries = $link->clicks()
+            ->selectRaw("COALESCE(NULLIF(country, ''), 'Unknown') as label, COUNT(*) as total")
+            ->groupBy('label')
+            ->orderByDesc('total')
+            ->limit(8)
+            ->get();
+
+        $topReferrers = $link->clicks()
+            ->selectRaw("COALESCE(NULLIF(referrer, ''), 'Direct Access') as label, COUNT(*) as total")
+            ->groupBy('label')
+            ->orderByDesc('total')
+            ->limit(8)
+            ->get();
+
+        $topDevices = $link->clicks()
+            ->selectRaw("COALESCE(NULLIF(device_type, ''), 'Desktop') as label, COUNT(*) as total")
+            ->groupBy('label')
+            ->orderByDesc('total')
+            ->get();
+
+        $dailyRaw = $link->clicks()
+            ->where('created_at', '>=', now()->subDays(13)->startOfDay())
+            ->selectRaw('DATE(created_at) as d, COUNT(*) as total')
+            ->groupBy('d')
+            ->pluck('total', 'd');
+
+        $dailyLabels = [];
+        $dailyValues = [];
+        for ($i = 13; $i >= 0; $i--) {
+            $day = now()->subDays($i)->format('Y-m-d');
+            $dailyLabels[] = now()->subDays($i)->format('M d');
+            $dailyValues[] = (int) ($dailyRaw[$day] ?? 0);
+        }
+
+        return view('user.links.stats', compact(
+            'link',
+            'totalClicks',
+            'paidClicks',
+            'uniqueIps',
+            'totalEarnings',
+            'topCountries',
+            'topReferrers',
+            'topDevices',
+            'dailyLabels',
+            'dailyValues'
+        ));
     }
 
     /**
@@ -133,8 +326,19 @@ class LinkController extends Controller
             abort(404);
         }
         
-        // Get redirect URL (from interstitial page)
-        $redirectTo = $request->input('redirect_to') ?: route('shortlink.redirect', $code);
+        // Sanitize redirect_to to prevent Open Redirect attacks
+        $rawRedirect = (string) $request->input('redirect_to', '');
+        $redirectTo = route('shortlink.redirect', $code);
+        if ($rawRedirect !== '') {
+            if (str_starts_with($rawRedirect, '/') && !str_starts_with($rawRedirect, '//')) {
+                $redirectTo = $rawRedirect;
+            } else {
+                $parsedHost = parse_url($rawRedirect, PHP_URL_HOST);
+                if ($parsedHost && strcasecmp($parsedHost, $request->getHost()) === 0) {
+                    $redirectTo = $rawRedirect;
+                }
+            }
+        }
         
         // Verify captcha (passes real visitor IP for Cloudflare Turnstile siteverify)
         $captchaService = app(\App\Services\CaptchaService::class);
@@ -176,6 +380,11 @@ class LinkController extends Controller
             // Check if link is blocked (DMCA or other violation)
             if ($link->is_blocked) {
                 return response()->view('errors.blocked-link', ['code' => $code], 403);
+            }
+
+            // Check if link has expired
+            if ($link->expires_at && Carbon::now()->isAfter($link->expires_at)) {
+                return redirect('/')->with('error', 'This short link has expired.');
             }
             
             // Note: Captcha is now shown as overlay in ad page
@@ -327,6 +536,9 @@ class LinkController extends Controller
             ];
             
             session()->put('pending_click_' . $code, $pendingClickData);
+            if (!empty($countryIsoCode)) {
+                session()->put('visitor_country', strtoupper($countryIsoCode));
+            }
 
             // Prioritize the campaign template associated with the link.
             $selectedCampaignTemplate = $link->campaignTemplate;
@@ -392,7 +604,7 @@ class LinkController extends Controller
         }
 
         // If link not found, redirect to homepage with error
-        return redirect('/')->with('error', 'Geçersiz kısa kod.');
+        return redirect('/')->with('error', 'Invalid short link.');
     }
 
     /**
@@ -401,6 +613,14 @@ class LinkController extends Controller
      */
     public function recordClickAndRedirect(Request $request, Link $link)
     {
+        if ($link->is_blocked) {
+            return redirect('/')->with('error', 'This link has been blocked due to policy violation.');
+        }
+
+        if ($link->expires_at && Carbon::now()->isAfter($link->expires_at)) {
+            return redirect('/')->with('error', 'This short link has expired.');
+        }
+
         $code = $link->code;
         $pendingClickData = session()->get('pending_click_' . $code);
         
@@ -466,6 +686,9 @@ class LinkController extends Controller
             'is_skipped' => $isSkipped,
         ]);
         
+        // Increment denormalized clicks counter on links table for fast Link Manager display & sorting
+        $link->increment('clicks');
+
         \Log::info('Click recorded after ad flow completion.', [
             'link_id' => $link->id,
             'click_id' => $linkClick->id,
@@ -509,8 +732,13 @@ class LinkController extends Controller
                 // Atomically update user earnings to prevent race conditions under concurrent clicks
                 \App\Models\User::where('id', $user->id)->increment('link_earnings', $earning);
 
-                // Track monthly earnings for VIP level system
+                // Track monthly earnings for VIP level system & auto-promote VIP tiers
                 \App\Models\User::where('id', $user->id)->increment('monthly_earnings', $earning);
+                try {
+                    \App\Models\UserVipHistory::getCurrentMonth($user->id)->addEarnings((float) $earning);
+                } catch (\Throwable $e) {
+                    \Log::warning('UserVipHistory update skipped: ' . $e->getMessage());
+                }
 
                 // Process referral earnings if enabled
                 if ($user->referred_by_user_id && setting('enable_referrals', true)) {
@@ -610,7 +838,15 @@ class LinkController extends Controller
                 'has_campaignTemplate' => (bool) $campaignTemplate,
                 'has_adStepToDisplay' => (bool) $adStepToDisplay,
             ]);
-            return redirect('/')->with('error', 'Geçersiz link, kampanya veya adım.');
+            return redirect('/')->with('error', 'Invalid link, campaign, or step.');
+        }
+
+        if ($link->is_blocked) {
+            return redirect('/')->with('error', 'This link has been blocked due to policy violation.');
+        }
+
+        if ($link->expires_at && Carbon::now()->isAfter($link->expires_at)) {
+            return redirect('/')->with('error', 'This short link has expired.');
         }
 
         // Server-side enforcement: block jumping to step 2+ without passing step 1 Turnstile/Captcha
@@ -692,87 +928,57 @@ class LinkController extends Controller
             }
         }
         
-        // User URL popup from approved AdCampaign
+        // User URL popup from approved & paid AdCampaign
         if (setting('popup_user_campaigns_enabled', true)) {
             // Detect visitor info for targeting
             $popupVisitorInfo = VisitorDetectionService::detect($request);
-            
+
             // Check if link owner has Telegram bonus enabled
             $linkOwnerHasTelegramBonus = $link->user?->telegram_bonus_enabled ?? false;
-            
-            // Get all matching campaigns
+
+            // Get all eligible, active, approved, paid campaigns matching schedule, depletion & targeting
             $matchingCampaigns = AdCampaign::where('campaign_type', 'user')
                 ->where('approval_status', 'approved')
+                ->where('payment_status', 'paid')
                 ->where('is_active', true)
                 ->get()
-                ->filter(function($campaign) use ($popupVisitorInfo) {
-                    $rules = $campaign->targeting_rules ?? [];
-                    
-                    // Check country targeting
-                    if (!empty($rules['countries'])) {
-                        if (!in_array($popupVisitorInfo['country'], $rules['countries'])) {
-                            return false;
-                        }
+                ->filter(function (AdCampaign $campaign) use ($popupVisitorInfo, $now) {
+                    if (!$campaign->canServeNow($now)) {
+                        return false;
                     }
-                    
-                    // Check device targeting
-                    if (!empty($rules['devices'])) {
-                        if (!in_array($popupVisitorInfo['device'], $rules['devices'])) {
-                            return false;
-                        }
+
+                    $rules = is_array($campaign->targeting_rules)
+                        ? $campaign->targeting_rules
+                        : (array) ($campaign->targeting_rules ?? []);
+
+                    if (empty($rules['popup_url']) && empty($rules['url'])) {
+                        return false;
                     }
-                    
-                    // Check OS targeting
-                    if (!empty($rules['os'])) {
-                        if (!in_array($popupVisitorInfo['os'], $rules['os'])) {
-                            return false;
-                        }
-                    }
-                    
-                    return true;
+
+                    return VisitorDetectionService::matchesRules($popupVisitorInfo, $rules);
                 });
-            
-            // Priority-based campaign selection
+
+            // Priority-based campaign selection (randomized within priority tier for fair rotation)
             $userPopupCampaign = null;
-            
-            if ($linkOwnerHasTelegramBonus) {
-                // Telegram-bonus users: prioritize Telegram promotion campaigns
-                $userPopupCampaign = $matchingCampaigns
-                    ->where('is_telegram_promotion', true)
-                    ->first();
-                
-                // Fallback to any campaign if no Telegram campaign found
-                if (!$userPopupCampaign) {
-                    $userPopupCampaign = $matchingCampaigns->first();
-                }
-                
-                if ($userPopupCampaign?->is_telegram_promotion) {
-                    \Log::info('Telegram campaign prioritized for Telegram-bonus user.', [
-                        'campaign_id' => $userPopupCampaign->id,
-                        'link_user_id' => $link->user_id,
-                    ]);
-                }
-            } else {
-                // Non-Telegram users: prefer non-Telegram campaigns first
-                $userPopupCampaign = $matchingCampaigns
-                    ->where('is_telegram_promotion', false)
-                    ->first();
-                
-                // Fallback to any campaign (including Telegram) if none found
-                if (!$userPopupCampaign) {
-                    $userPopupCampaign = $matchingCampaigns->first();
+
+            if ($matchingCampaigns->isNotEmpty()) {
+                if ($linkOwnerHasTelegramBonus) {
+                    $telegramPool = $matchingCampaigns->where('is_telegram_promotion', true);
+                    $userPopupCampaign = $telegramPool->isNotEmpty()
+                        ? $telegramPool->random()
+                        : $matchingCampaigns->random();
+                } else {
+                    $standardPool = $matchingCampaigns->where('is_telegram_promotion', false);
+                    $userPopupCampaign = $standardPool->isNotEmpty()
+                        ? $standardPool->random()
+                        : $matchingCampaigns->random();
                 }
             }
-            
-            if ($userPopupCampaign) {
-                $targetingArray = is_array($userPopupCampaign->targeting_rules)
-                    ? $userPopupCampaign->targeting_rules
-                    : (array) $userPopupCampaign->targeting_rules;
-                if (isset($targetingArray['url'])) {
-                    $userPopupUrl = $targetingArray['url'];
-                    $userPopupCampaignId = $userPopupCampaign->id;
-                    \Log::info('User popup campaign found.', ['campaign_id' => $userPopupCampaign->id]);
-                }
+
+            if ($userPopupCampaign && $userPopupCampaign->popup_url) {
+                $userPopupUrl = $userPopupCampaign->popup_url;
+                $userPopupCampaignId = $userPopupCampaign->id;
+                \Log::info('User popup campaign selected.', ['campaign_id' => $userPopupCampaign->id]);
             }
         }
         
@@ -798,6 +1004,15 @@ class LinkController extends Controller
                 'source' => $selectedUrlPopup['source'],
                 'campaign_id' => $selectedUrlPopup['campaign_id'],
             ];
+
+            // Record impression on selected user campaign (deduplicated per session + campaign + step)
+            if (($selectedUrlPopup['source'] ?? null) === 'user' && !empty($selectedUrlPopup['campaign_id'])) {
+                $impKey = "popup_imp_{$link->code}_{$stepNumber}_{$selectedUrlPopup['campaign_id']}";
+                if (!session()->has($impKey)) {
+                    session()->put($impKey, true);
+                    AdCampaign::where('id', $selectedUrlPopup['campaign_id'])->increment('total_impressions');
+                }
+            }
         }
         
         // Legacy variable for backward compatibility
@@ -877,32 +1092,41 @@ class LinkController extends Controller
      */
     public function trackAdClick(Request $request, string $adType, int $adId)
     {
-        if ($adType === 'banner' || $adType === 'popup' || $adType === 'html' || $adType === 'third_party') {
-            // Check if it's a CampaignTemplateAd
-            $ad = CampaignTemplateAd::find($adId);
-            if ($ad) {
-                // CampaignTemplateAd'lerin tıklamalarını doğrudan takip etmiyoruz,
-                // çünkü bunlar sadece şablon tanımları. Gerçek tıklamalar AdCampaign'ler üzerinden olur.
-                // Ancak, eğer şablon reklamlarının da kendi tıklama sayacı olması isteniyorsa,
-                // CampaignTemplateAd modeline 'clicks' sütunu eklenip burada artırılabilir.
-                // Şimdilik sadece logluyoruz veya başka bir metrik güncelliyoruz.
-                \Log::info('CampaignTemplateAd clicked (template only, no direct click count).', ['ad_id' => $adId, 'ad_type' => $adType]);
+        if (!in_array($adType, ['banner', 'popup', 'html', 'third_party'], true)) {
+            return response()->json(['success' => false, 'message' => 'Invalid ad type.'], 422);
+        }
 
-                // Eğer tıklanan bir pop-up kampanyası ise, ilgili AdCampaign'in tıklama sayısını artır.
-                // Bu kısım, LinkController'daki pop-up seçimi mantığına göre güncellenmelidir.
-                // Şimdilik, eğer ad_type 'popup' ise ve bu bir AdCampaign'den geliyorsa,
-                // AdCampaign'in total_clicks'ini artırabiliriz.
-                if ($adType === 'popup' && $request->has('userPopupCampaignId')) {
-                    $popupCampaign = AdCampaign::find($request->query('userPopupCampaignId'));
-                    if ($popupCampaign) {
-                        $popupCampaign->increment('total_clicks');
-                        \Log::info('Popup AdCampaign clicked.', ['campaign_id' => $popupCampaign->id]);
-                    }
+        // 1. User self-serve Pop-under AdCampaign click tracking (with anti-fraud IP/session dedup)
+        $userCampaignId = (int) ($request->query('userPopupCampaignId') ?: $request->input('userPopupCampaignId') ?: 0);
+        if ($adType === 'popup' && ($userCampaignId > 0 || $request->query('source') === 'user')) {
+            $targetCampaignId = $userCampaignId > 0 ? $userCampaignId : $adId;
+            $popupCampaign = AdCampaign::where('campaign_type', 'user')->find($targetCampaignId);
+
+            if ($popupCampaign) {
+                $clientIp = $this->getClientIp($request);
+                $dedupKey = "ad_popup_click:{$popupCampaign->id}:{$clientIp}";
+
+                if (\Illuminate\Support\Facades\Cache::add($dedupKey, 1, now()->addHour())) {
+                    $popupCampaign->recordClick();
+                    \Log::info('User Popup AdCampaign click recorded.', [
+                        'campaign_id' => $popupCampaign->id,
+                        'total_clicks' => $popupCampaign->total_clicks,
+                        'is_active' => $popupCampaign->is_active,
+                    ]);
                 }
 
-                return response()->json(['success' => true, 'message' => 'Template ad click tracked (no direct increment).']);
+                return response()->json(['success' => true, 'message' => 'User popup click tracked.']);
             }
         }
+
+        // 2. Admin CampaignTemplateAd click tracking
+        $ad = CampaignTemplateAd::find($adId);
+        if ($ad) {
+            \Log::info('CampaignTemplateAd clicked.', ['ad_id' => $adId, 'ad_type' => $adType]);
+            return response()->json(['success' => true, 'message' => 'Template ad click tracked.']);
+        }
+
+        return response()->json(['success' => true, 'message' => 'No matching ad record required tracking.']);
     }
 
 
@@ -914,30 +1138,6 @@ class LinkController extends Controller
      */
     private function getClientIp(Request $request): string
     {
-        $headers = [
-            'HTTP_CF_CONNECTING_IP', // Cloudflare
-            'HTTP_X_REAL_IP',        // Nginx proxy, etc.
-            'HTTP_X_FORWARDED_FOR',  // Standard proxy
-            'REMOTE_ADDR'            // Fallback
-        ];
-
-        foreach ($headers as $header) {
-            if ($request->server($header)) {
-                // X-Forwarded-For can contain a comma-separated list of IPs.
-                // The client's IP is typically the first one.
-                $ip = $request->server($header);
-                $ip = trim(explode(',', $ip)[0]);
-
-                if (filter_var($ip, FILTER_VALIDATE_IP)) {
-                    \Log::info('LinkController: IP adresi bulundu.', ['header' => $header, 'ip' => $ip]);
-                    return $ip;
-                }
-            }
-        }
-
-        // Fallback to Laravel's default ip() method
-        $fallbackIp = $request->ip();
-        \Log::warning('LinkController: Güvenilir IP başlığı bulunamadı, request->ip() kullanılıyor.', ['ip' => $fallbackIp]);
-        return $fallbackIp;
+        return (string) ($request->ip() ?: '127.0.0.1');
     }
 }

@@ -3,8 +3,7 @@
 namespace App\Livewire\User;
 
 use Livewire\Component;
-use Carbon\Carbon; // Add this line
-
+use Carbon\Carbon;
 use App\Models\LinkClick;
 use Illuminate\Support\Facades\Auth;
 
@@ -21,24 +20,44 @@ class StatsDateFilter extends Component
 
     public function updatedSelectedMonth()
     {
-        // Hem kartların hem de grafiğin dinleyeceği genel bir olay yayınla
         $this->dispatch('dateRangeUpdated', month: $this->selectedMonth);
     }
 
-    private function getAvailableMonths()
+    private function getAvailableMonths(): array
     {
-        $user = Auth::user();
-        if (!$user) {
-            return [];
-        }
-        $linkIds = $user->links()->pluck('id');
+        $currentVal = Carbon::now()->format('Y-m');
+        $monthsMap = [
+            $currentVal => Carbon::now()->format('F Y'),
+        ];
 
-        return LinkClick::whereIn('link_id', $linkIds)
-            ->selectRaw('DATE_FORMAT(created_at, "%Y-%m") as value, DATE_FORMAT(created_at, "%M %Y") as label')
-            ->groupBy('value', 'label')
-            ->orderBy('value', 'desc')
-            ->get()
-            ->toArray();
+        $user = Auth::user();
+        if ($user) {
+            $linkIds = $user->links()->pluck('id');
+            if ($linkIds->isNotEmpty()) {
+                $dates = LinkClick::whereIn('link_id', $linkIds)
+                    ->selectRaw('MIN(created_at) as min_date, MAX(created_at) as max_date')
+                    ->first();
+
+                if ($dates && $dates->min_date) {
+                    $cursor = Carbon::parse($dates->min_date)->startOfMonth();
+                    $end = Carbon::now()->startOfMonth();
+                    while ($cursor->lte($end)) {
+                        $val = $cursor->format('Y-m');
+                        $monthsMap[$val] = $cursor->format('F Y');
+                        $cursor->addMonth();
+                    }
+                }
+            }
+        }
+
+        krsort($monthsMap);
+
+        $result = [];
+        foreach ($monthsMap as $value => $label) {
+            $result[] = ['value' => $value, 'label' => $label];
+        }
+
+        return $result;
     }
 
     public function render()

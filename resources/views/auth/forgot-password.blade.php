@@ -2,65 +2,12 @@
 <html class="dark" lang="en"><head>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-<title>Forgot Password - LinkShortener</title>
+<title>Forgot Password - {{ setting('site_name', config('app.name', 'MrShort')) }}</title>
 @vite(['resources/css/app.css', 'resources/js/app.js'])
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet"/>
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet"/>
-<script>
-        tailwind.config = {
-            darkMode: "class",
-            theme: {
-                extend: {
-                    colors: {
-                        "primary": "#0d7ff2",
-                        "background-light": "#f5f7f8",
-                        "background-dark": "#101922",
-                        "danger": "#ef4444",
-                    },
-                    fontFamily: {
-                        "display": ["Space Grotesk", "sans-serif"]
-                    },
-                    borderRadius: {
-                        "DEFAULT": "0.5rem",
-                        "lg": "1rem",
-                        "xl": "1.5rem",
-                        "full": "9999px"
-                    },
-                    animation: {
-                        'gradient-x': 'gradient-x 10s ease infinite',
-                        'float-1': 'float 8s ease-in-out infinite',
-                        'float-2': 'float 10s ease-in-out infinite 1s',
-                        'float-3': 'float 12s ease-in-out infinite 2s',
-                    },
-                    keyframes: {
-                        'gradient-x': {
-                            '0%, 100%': {
-                                'background-size': '200% 200%',
-                                'background-position': 'left center'
-                            },
-                            '50%': {
-                                'background-size': '200% 200%',
-                                'background-position': 'right center'
-                            }
-                        },
-                        'float': {
-                            '0%': {
-                                transform: 'translatey(0px)'
-                            },
-                            '50%': {
-                                transform: 'translatey(-20px)'
-                            },
-                            '100%': {
-                                transform: 'translatey(0px)'
-                            }
-                        }
-                    }
-                },
-            },
-        }
-    </script>
 <style>
         .material-symbols-outlined {
             font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
@@ -94,7 +41,7 @@
 <path d="M36.7273 44C33.9891 44 31.6043 39.8386 30.3636 33.69C29.123 39.8386 26.7382 44 24 44C21.2618 44 18.877 39.8386 17.6364 33.69C16.3957 39.8386 14.0109 44 11.2727 44C7.25611 44 4 35.0457 4 24C4 12.9543 7.25611 4 11.2727 4C14.0109 4 16.3957 8.16144 17.6364 14.31C18.877 8.16144 21.2618 4 24 4C26.7382 4 29.123 8.16144 30.3636 14.31C31.6043 8.16144 33.9891 4 36.7273 4C40.7439 4 44 12.9543 44 24C44 35.0457 40.7439 44 36.7273 44Z" fill="currentColor"></path>
 </svg>
 </div>
-<h2 class="text-xl font-bold leading-tight tracking-[-0.015em] text-[#101922] dark:text-white">LinkShortener</h2>
+<h2 class="text-xl font-bold leading-tight tracking-[-0.015em] text-[#101922] dark:text-white">{{ setting('site_name', config('app.name', 'MrShort')) }}</h2>
 </header>
 <div class="mb-8 flex flex-col gap-2">
 <p class="text-3xl font-bold leading-tight tracking-[-0.033em] text-[#101922] dark:text-white md:text-4xl">Reset Your Password</p>
@@ -132,6 +79,17 @@
             <span>{{ $errors->first('email') }}</span>
         </p>
     @endif
+
+    <div>
+        <x-captcha form="forgot_password" />
+        @error('captcha')
+            <p class="flex items-center gap-1.5 mt-1.5 text-sm text-red-500">
+                <span class="material-symbols-outlined text-base">error</span>
+                <span>{{ $message }}</span>
+            </p>
+        @enderror
+    </div>
+
     <button type="submit" class="flex h-12 min-w-[84px] cursor-pointer items-center justify-center overflow-hidden rounded-lg bg-primary px-5 text-base font-bold leading-normal tracking-[0.015em] text-white transition-colors hover:bg-primary/90">
         <span class="truncate">Send Reset Link</span>
     </button>

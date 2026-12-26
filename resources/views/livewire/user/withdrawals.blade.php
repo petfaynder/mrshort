@@ -37,8 +37,8 @@
                     <div class="text-sm text-gray-700 dark:text-gray-300 space-y-1.5">
                         <p>Min. Withdrawal: <span class="font-medium text-gray-900 dark:text-white">${{ number_format(setting('min_withdrawal_amount', 5), 2) }}</span></p>
                         <p>Processing Time: <span class="font-medium text-gray-900 dark:text-white">{{ setting('withdraw_business_days', 4) }} business days</span></p>
-                        <p>PayPal Fee: <span class="font-medium text-gray-900 dark:text-white">2%</span></p>
-                        <p>Bank Transfer Fee: <span class="font-medium text-gray-900 dark:text-white">$1.00</span></p>
+                        <p>Platform Fee: <span class="font-medium text-emerald-600 dark:text-emerald-400">$0.00 (0%)</span></p>
+                        <p>Methods: <span class="font-medium text-gray-900 dark:text-white">PayPal, Bank, Crypto, Papara</span></p>
                     </div>
                 </div>
             </div>
@@ -72,6 +72,8 @@
                                 <option value="">Select</option>
                                 <option value="PayPal">PayPal</option>
                                 <option value="Bank Transfer">Bank Transfer</option>
+                                <option value="Crypto">Crypto (USDT / BTC)</option>
+                                <option value="Papara">Papara</option>
                             </select>
                             @error('payment_method') <span class="text-red-500 text-sm mt-2">{{ $message }}</span> @enderror
                         </label>
@@ -105,6 +107,22 @@
                             <label class="flex flex-col mt-6 md:mt-0">
                                 <p class="text-gray-900 dark:text-white text-base font-medium leading-normal pb-2">SWIFT/BIC Code (Optional)</p>
                                 <input wire:model="swift_bic" class="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-lg text-gray-900 dark:text-white focus:outline-0 focus:ring-2 focus:ring-primary/50 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900/50 focus:border-primary h-14 placeholder:text-gray-400 dark:placeholder:text-gray-500 p-[15px] text-base font-normal leading-normal" placeholder="SWIFT/BIC"/>
+                            </label>
+                        </div>
+                    @elseif ($payment_method === 'Crypto')
+                        <div class="mt-6">
+                            <label class="flex flex-col">
+                                <p class="text-gray-900 dark:text-white text-base font-medium leading-normal pb-2">USDT (TRC20) or BTC Wallet Address</p>
+                                <input wire:model="crypto_wallet" class="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-lg text-gray-900 dark:text-white focus:outline-0 focus:ring-2 focus:ring-primary/50 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900/50 focus:border-primary h-14 placeholder:text-gray-400 dark:placeholder:text-gray-500 p-[15px] text-base font-normal leading-normal" placeholder="Enter wallet address"/>
+                                @error('crypto_wallet') <span class="text-red-500 text-sm mt-2">{{ $message }}</span> @enderror
+                            </label>
+                        </div>
+                    @elseif ($payment_method === 'Papara')
+                        <div class="mt-6">
+                            <label class="flex flex-col">
+                                <p class="text-gray-900 dark:text-white text-base font-medium leading-normal pb-2">Papara Account Number</p>
+                                <input wire:model="papara_number" class="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-lg text-gray-900 dark:text-white focus:outline-0 focus:ring-2 focus:ring-primary/50 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900/50 focus:border-primary h-14 placeholder:text-gray-400 dark:placeholder:text-gray-500 p-[15px] text-base font-normal leading-normal" placeholder="1234567890"/>
+                                @error('papara_number') <span class="text-red-500 text-sm mt-2">{{ $message }}</span> @enderror
                             </label>
                         </div>
                     @endif
@@ -152,21 +170,24 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
                     <div class="relative">
                         <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 !text-xl">search</span>
-                        <input wire:model="search" class="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-lg text-gray-900 dark:text-white focus:outline-0 focus:ring-2 focus:ring-primary/50 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900/50 focus:border-primary h-10 placeholder:text-gray-400 dark:placeholder:text-gray-500 pl-10 pr-4 text-sm font-normal leading-normal" placeholder="Search by Request ID..." type="text"/>
+                        <input wire:model.live.debounce.300ms="search" class="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-lg text-gray-900 dark:text-white focus:outline-0 focus:ring-2 focus:ring-primary/50 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900/50 focus:border-primary h-10 placeholder:text-gray-400 dark:placeholder:text-gray-500 pl-10 pr-4 text-sm font-normal leading-normal" placeholder="Search by Request ID..." type="text"/>
                     </div>
-                    <select wire:model="status" class="form-select flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-lg text-gray-900 dark:text-white focus:outline-0 focus:ring-2 focus:ring-primary/50 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900/50 focus:border-primary h-10 px-3 text-sm font-normal leading-normal">
+                    <select wire:model.live="status" class="form-select flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-lg text-gray-900 dark:text-white focus:outline-0 focus:ring-2 focus:ring-primary/50 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900/50 focus:border-primary h-10 px-3 text-sm font-normal leading-normal">
                         <option value="">All Statuses</option>
                         <option value="pending">Pending</option>
+                        <option value="approved">Approved</option>
                         <option value="completed">Completed</option>
                         <option value="cancelled">Cancelled</option>
                     </select>
-                    <select wire:model="method" class="form-select flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-lg text-gray-900 dark:text-white focus:outline-0 focus:ring-2 focus:ring-primary/50 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900/50 focus:border-primary h-10 px-3 text-sm font-normal leading-normal">
+                    <select wire:model.live="method" class="form-select flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-lg text-gray-900 dark:text-white focus:outline-0 focus:ring-2 focus:ring-primary/50 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900/50 focus:border-primary h-10 px-3 text-sm font-normal leading-normal">
                         <option value="">All Methods</option>
                         <option value="PayPal">PayPal</option>
                         <option value="Bank Transfer">Bank Transfer</option>
+                        <option value="Crypto">Crypto</option>
+                        <option value="Papara">Papara</option>
                     </select>
-                    <input wire:model="date_range" class="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-lg text-gray-900 dark:text-white focus:outline-0 focus:ring-2 focus:ring-primary/50 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900/50 focus:border-primary h-10 px-3 placeholder:text-gray-400 dark:placeholder:text-gray-500 text-sm font-normal leading-normal" placeholder="Date Range" type="date"/>
-                    <button wire:click="$set('search', '') & $set('status', '') & $set('method', '') & $set('date_range', '')" class="flex min-w-[84px] cursor-pointer items-center justify-center overflow-hidden rounded-lg h-10 px-4 bg-gray-200 dark:bg-white/10 text-gray-800 dark:text-white text-sm font-medium leading-normal hover:bg-gray-300 dark:hover:bg-white/20 transition-colors">
+                    <input wire:model.live="date_range" class="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-lg text-gray-900 dark:text-white focus:outline-0 focus:ring-2 focus:ring-primary/50 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900/50 focus:border-primary h-10 px-3 placeholder:text-gray-400 dark:placeholder:text-gray-500 text-sm font-normal leading-normal" placeholder="Date" type="date"/>
+                    <button type="button" wire:click="clearFilters" class="flex min-w-[84px] cursor-pointer items-center justify-center overflow-hidden rounded-lg h-10 px-4 bg-gray-200 dark:bg-white/10 text-gray-800 dark:text-white text-sm font-medium leading-normal hover:bg-gray-300 dark:hover:bg-white/20 transition-colors">
                         <span class="truncate">Clear Filter</span>
                     </button>
                 </div>
@@ -189,7 +210,7 @@
                             <tr class="hover:bg-gray-50 dark:hover:bg-white/5">
                                 <td class="px-4 py-3 font-medium text-gray-900 dark:text-white">#{{ $withdrawal->id }}</td>
                                 <td class="px-4 py-3 text-gray-700 dark:text-gray-300">${{ number_format($withdrawal->amount, 2) }}</td>
-                                <td class="px-4 py-3 text-gray-700 dark:text-gray-300">{{ $withdrawal->method }}</td>
+                                <td class="px-4 py-3 text-gray-700 dark:text-gray-300">{{ $withdrawal->payment_method }}</td>
                                 <td class="px-4 py-3 text-gray-700 dark:text-gray-300">{{ $withdrawal->created_at->format('M d, Y') }}</td>
                                 <td class="px-4 py-3">
                                     <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium
@@ -236,7 +257,7 @@
                         </div>
                         <div class="grid grid-cols-2 gap-2 text-xs text-gray-500 dark:text-gray-400">
                             <div><span class="font-medium text-gray-700 dark:text-gray-300">Amount:</span> ${{ number_format($withdrawal->amount, 2) }}</div>
-                            <div><span class="font-medium text-gray-700 dark:text-gray-300">Method:</span> {{ $withdrawal->method }}</div>
+                            <div><span class="font-medium text-gray-700 dark:text-gray-300">Method:</span> {{ $withdrawal->payment_method }}</div>
                             <div class="col-span-2"><span class="font-medium text-gray-700 dark:text-gray-300">Date:</span> {{ $withdrawal->created_at->format('M d, Y H:i') }}</div>
                         </div>
                         @if ($withdrawal->status === 'pending')

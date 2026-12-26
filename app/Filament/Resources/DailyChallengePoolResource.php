@@ -20,7 +20,7 @@ class DailyChallengePoolResource extends Resource
 
     protected static ?string $cluster = Gamification::class;
 
-    protected static ?string $navigationLabel = 'Daily Challenges';
+    protected static ?string $navigationLabel = 'Günlük Görevler';
 
     protected static ?string $modelLabel = 'Günlük Görev';
 

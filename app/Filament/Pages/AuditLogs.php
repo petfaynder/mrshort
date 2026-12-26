@@ -17,7 +17,8 @@ class AuditLogs extends Page implements HasTable
     use InteractsWithTable;
 
     protected static ?string $navigationIcon = 'heroicon-o-clipboard-document-list';
-    protected static ?string $navigationLabel = 'Audit Logs';
+    protected static ?string $navigationLabel = 'Denetim Kayıtları';
+    protected static ?string $title = 'Denetim Kayıtları';
     protected static ?string $navigationGroup = 'Sistem & Ayarlar';
     protected static ?int $navigationSort = 100;
     protected static string $view = 'filament.pages.audit-logs';
@@ -25,7 +26,7 @@ class AuditLogs extends Page implements HasTable
     public function table(Table $table): Table
     {
         return $table
-            ->query(AuditLog::query()->latest())
+            ->query(AuditLog::query()->with(['user'])->latest())
             ->columns([
                 TextColumn::make('created_at')
                     ->label('Date')
@@ -85,10 +86,9 @@ class AuditLogs extends Page implements HasTable
                     ]),
 
                 SelectFilter::make('user_id')
-                    ->label('User')
+                    ->label('Kullanıcı')
                     ->relationship('user', 'name')
-                    ->searchable()
-                    ->preload(),
+                    ->searchable(),
 
                 Filter::make('created_at')
                     ->form([

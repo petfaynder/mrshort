@@ -32,6 +32,9 @@ class TicketManager extends Component
     public function mount()
     {
         $this->loadTickets();
+        if (request()->filled('open_ticket')) {
+            $this->selectTicket((int) request()->query('open_ticket'));
+        }
     }
 
     public function loadTickets()
@@ -52,6 +55,15 @@ class TicketManager extends Component
 
     public function sendUserReply()
     {
+        if (!$this->selectedTicket || $this->selectedTicket->user_id !== Auth::id()) {
+            return;
+        }
+
+        if ($this->selectedTicket->status === 'closed') {
+            session()->flash('error', 'This ticket is closed and cannot receive new replies.');
+            return;
+        }
+
         $this->validate([
             'userReply' => 'required|string|max:1000',
         ]);
@@ -60,6 +72,13 @@ class TicketManager extends Component
             'user_id' => Auth::id(),
             'message' => $this->userReply,
         ]);
+
+        if ($this->selectedTicket->status === 'resolved') {
+            $this->selectedTicket->update(['status' => 'open']);
+        }
+
+        cache()->forget('admin_nav_open_tickets');
+        cache()->forget('admin_exec_stats_v2');
 
         $this->userReply = '';
         $this->selectedTicket->refresh();
@@ -86,10 +105,13 @@ class TicketManager extends Component
                 'priority' => $this->newTicketPriority,
                 'status' => 'open',
             ]);
+            cache()->forget('admin_nav_open_tickets');
+            cache()->forget('admin_exec_stats_v2');
             Log::info('Ticket successfully created.');
+            session()->flash('message', 'Support ticket created successfully.');
         } catch (\Exception $e) {
             Log::error('Error creating ticket: ' . $e->getMessage());
-            session()->flash('error', 'An error occurred while creating support ticket: ' . $e->getMessage());
+            session()->flash('error', 'An error occurred while creating your support ticket. Please try again.');
             return;
         }
 

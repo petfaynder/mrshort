@@ -2,7 +2,9 @@
 
 namespace App\Enums;
 
-enum AdType: string
+use Filament\Support\Contracts\HasLabel;
+
+enum AdType: string implements HasLabel
 {
     case Banner = 'banner';
     case Interstitial = 'interstitial';

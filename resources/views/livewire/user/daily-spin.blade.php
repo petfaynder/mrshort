@@ -34,7 +34,7 @@
                         
                         @php
                             $prizeCount = count($prizes);
-                            $segmentAngle = 360 / $prizeCount;
+                            $segmentAngle = $prizeCount > 0 ? (360 / $prizeCount) : 360;
                         @endphp
 
                         @foreach($prizes as $index => $prize)
@@ -162,18 +162,18 @@
                     @foreach($spinHistory as $spin)
                         <div class="flex items-center justify-between bg-gray-800/50 rounded-lg p-3">
                             <div class="flex items-center gap-3">
-                                <div class="w-3 h-3 rounded-full" style="background: {{ $spin->prize->color ?? '#6b7280' }}"></div>
-                                <span class="text-white">{{ $spin->prize->name ?? 'Reward' }}</span>
+                                <div class="w-3 h-3 rounded-full" style="background: {{ $spin->prize?->color ?? '#6b7280' }}"></div>
+                                <span class="text-white">{{ $spin->prize?->name ?? 'Reward' }}</span>
                             </div>
                             <div class="text-right">
                                 <div class="text-yellow-400 font-semibold">
-                                    @if($spin->prize->type === 'points')
+                                    @if(($spin->prize?->type ?? 'points') === 'points')
                                         +{{ $spin->prize_value }} Points
                                     @else
-                                        {{ $spin->prize->name }}
+                                        {{ $spin->prize?->name ?? 'Special Reward' }}
                                     @endif
                                 </div>
-                                <div class="text-xs text-gray-500">{{ $spin->created_at->format('d.m.Y H:i') }}</div>
+                                <div class="text-xs text-gray-500">{{ $spin->created_at?->format('d.m.Y H:i') }}</div>
                             </div>
                         </div>
                     @endforeach

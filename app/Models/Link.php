@@ -27,11 +27,25 @@ class Link extends Model
 
     protected $casts = [
         'category_detected_at' => 'datetime',
+        'expires_at' => 'datetime',
+        'is_hidden' => 'boolean',
+        'is_blocked' => 'boolean',
+        'use_wordpress' => 'boolean',
     ];
 
     protected static function boot()
     {
         parent::boot();
+
+        static::creating(function (self $link) {
+            if (empty($link->code)) {
+                $length = max(4, min(12, (int) setting('link_code_length', 6)));
+                do {
+                    $candidate = \Illuminate\Support\Str::random($length);
+                } while (static::where('code', $candidate)->exists());
+                $link->code = $candidate;
+            }
+        });
 
         static::created(function ($link) {
             if ($link->user_id && $link->user) {

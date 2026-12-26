@@ -4,7 +4,6 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\DmcaComplaintResource\Pages;
 use App\Models\DmcaComplaint;
-use App\Models\Link;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
@@ -31,10 +30,16 @@ class DmcaComplaintResource extends Resource
 
     protected static ?string $pluralModelLabel = 'DMCA Şikayetleri';
 
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->with(['link']);
+    }
+
     public static function getNavigationBadge(): ?string
     {
         return cache()->remember('admin_nav_pending_dmca', 60, function () {
-            return static::getModel()::where('status', 'pending')->count() ?: null;
+            $count = static::getModel()::where('status', 'pending')->count();
+            return $count > 0 ? (string) $count : null;
         });
     }
 
@@ -47,44 +52,45 @@ class DmcaComplaintResource extends Resource
     {
         return $form
             ->schema([
-                Forms\Components\Section::make('Complaint Information')
+                Forms\Components\Section::make('Şikayet Bilgileri')
                     ->schema([
                         Forms\Components\TextInput::make('link_code')
-                            ->label('Link Code')
+                            ->label('Kısa Kod')
                             ->disabled(),
                         Forms\Components\Textarea::make('original_url')
-                            ->label('Target URL')
+                            ->label('Hedef URL')
                             ->disabled()
                             ->rows(2),
                         Forms\Components\Select::make('complaint_type')
-                            ->label('Complaint Type')
+                            ->label('Şikayet Türü')
                             ->options(DmcaComplaint::complaintTypeLabels())
                             ->disabled(),
                         Forms\Components\TextInput::make('reporter_name')
-                            ->label('Reporter Name')
+                            ->label('Bildiren Adı')
                             ->disabled(),
                         Forms\Components\TextInput::make('reporter_email')
-                            ->label('Reporter Email')
+                            ->label('Bildiren E-posta')
                             ->disabled(),
                         Forms\Components\TextInput::make('reporter_ip')
-                            ->label('IP Address')
+                            ->label('IP Adresi')
                             ->disabled(),
                         Forms\Components\Textarea::make('description')
-                            ->label('Description')
+                            ->label('Açıklama')
                             ->disabled()
-                            ->rows(4),
+                            ->rows(4)
+                            ->columnSpanFull(),
                     ])->columns(2),
 
-                Forms\Components\Section::make('Management')
+                Forms\Components\Section::make('Yönetim Kararı')
                     ->schema([
                         Forms\Components\Select::make('status')
-                            ->label('Status')
+                            ->label('Durum')
                             ->options(DmcaComplaint::statusLabels())
                             ->required(),
                         Forms\Components\Textarea::make('admin_notes')
-                            ->label('Admin Notes')
+                            ->label('Yönetici Notları')
                             ->rows(3)
-                            ->helperText('This field is only visible to admins.'),
+                            ->helperText('Bu alan yalnızca yöneticiler tarafından görülebilir.'),
                     ]),
             ]);
     }
@@ -97,32 +103,31 @@ class DmcaComplaintResource extends Resource
                     ->label('ID')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('link_code')
-                    ->label('Link')
+                    ->label('Kısa Link')
                     ->searchable()
                     ->url(fn (DmcaComplaint $record): string => url('/' . $record->link_code), shouldOpenInNewTab: true)
                     ->color('primary'),
+                Tables\Columns\IconColumn::make('link.is_blocked')
+                    ->label('Engelli Mi?')
+                    ->boolean(),
                 Tables\Columns\TextColumn::make('complaint_type')
-                    ->label('Type')
+                    ->label('Tür')
                     ->formatStateUsing(fn (string $state): string => DmcaComplaint::complaintTypeLabels()[$state] ?? $state)
                     ->badge()
                     ->color(fn (string $state): string => match ($state) {
                         'copyright' => 'warning',
-                        'malware' => 'danger',
-                        'illegal' => 'danger',
-                        'phishing' => 'danger',
-                        'sexual_content' => 'danger',
-                        'other' => 'gray',
+                        'malware', 'illegal', 'phishing', 'sexual_content' => 'danger',
                         default => 'gray',
                     }),
                 Tables\Columns\TextColumn::make('reporter_name')
-                    ->label('Reporter')
+                    ->label('Bildiren')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('reporter_email')
-                    ->label('Email')
+                    ->label('E-posta')
                     ->searchable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('status')
-                    ->label('Status')
+                    ->label('Durum')
                     ->formatStateUsing(fn (string $state): string => DmcaComplaint::statusLabels()[$state] ?? $state)
                     ->badge()
                     ->color(fn (string $state): string => match ($state) {
@@ -133,28 +138,28 @@ class DmcaComplaintResource extends Resource
                         default => 'gray',
                     }),
                 Tables\Columns\TextColumn::make('created_at')
-                    ->label('Date')
+                    ->label('Tarih')
                     ->dateTime('d.m.Y H:i')
                     ->sortable(),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('status')
-                    ->label('Status')
+                    ->label('Durum')
                     ->options(DmcaComplaint::statusLabels()),
                 Tables\Filters\SelectFilter::make('complaint_type')
-                    ->label('Complaint Type')
+                    ->label('Şikayet Türü')
                     ->options(DmcaComplaint::complaintTypeLabels()),
             ])
             ->actions([
-                Tables\Actions\ViewAction::make(),
-                Tables\Actions\EditAction::make(),
+                Tables\Actions\ViewAction::make()->label('İncele'),
+                Tables\Actions\EditAction::make()->label('Düzenle'),
                 Tables\Actions\Action::make('block_link')
-                    ->label('Block Link')
+                    ->label('Linki Engelle')
                     ->icon('heroicon-o-no-symbol')
                     ->color('warning')
                     ->requiresConfirmation()
-                    ->modalHeading('Block Link')
-                    ->modalDescription('This link will be blocked and will no longer redirect. Are you sure?')
+                    ->modalHeading('Linki Engelle')
+                    ->modalDescription('Bu link engellenecek ve artık hedef adrese yönlendirme yapmayacaktır. Onaylıyor musunuz?')
                     ->visible(fn (DmcaComplaint $record): bool => $record->link && !$record->link->is_blocked)
                     ->action(function (DmcaComplaint $record) {
                         if ($record->link) {
@@ -162,21 +167,35 @@ class DmcaComplaintResource extends Resource
                             $record->update([
                                 'status' => 'resolved',
                                 'resolved_at' => now(),
-                                'admin_notes' => ($record->admin_notes ? $record->admin_notes . "\n" : '') . '[' . now()->format('d.m.Y H:i') . '] Link blocked.',
+                                'admin_notes' => ($record->admin_notes ? $record->admin_notes . "\n" : '') . '[' . now()->format('d.m.Y H:i') . '] Link engellendi.',
                             ]);
-                            Notification::make()
-                                ->title('Link successfully blocked')
-                                ->success()
-                                ->send();
+                            cache()->forget('admin_nav_pending_dmca');
+                            Notification::make()->title('Link başarıyla engellendi')->success()->send();
+                        }
+                    }),
+                Tables\Actions\Action::make('unblock_link')
+                    ->label('Engeli Kaldır')
+                    ->icon('heroicon-o-lock-open')
+                    ->color('success')
+                    ->requiresConfirmation()
+                    ->visible(fn (DmcaComplaint $record): bool => (bool) ($record->link && $record->link->is_blocked))
+                    ->action(function (DmcaComplaint $record) {
+                        if ($record->link) {
+                            $record->link->update(['is_blocked' => false]);
+                            $record->update([
+                                'admin_notes' => ($record->admin_notes ? $record->admin_notes . "\n" : '') . '[' . now()->format('d.m.Y H:i') . '] Link engeli kaldırıldı.',
+                            ]);
+                            cache()->forget('admin_nav_pending_dmca');
+                            Notification::make()->title('Link engeli kaldırıldı')->success()->send();
                         }
                     }),
                 Tables\Actions\Action::make('delete_link')
-                    ->label('Delete Link')
+                    ->label('Linki Sil')
                     ->icon('heroicon-o-trash')
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->modalHeading('Delete Link')
-                    ->modalDescription('This link will be permanently deleted. This action cannot be undone. Are you sure?')
+                    ->modalHeading('Linki Kalıcı Olarak Sil')
+                    ->modalDescription('Bu link kalıcı olarak silinecektir. Onaylıyor musunuz?')
                     ->visible(fn (DmcaComplaint $record): bool => $record->link !== null)
                     ->action(function (DmcaComplaint $record) {
                         if ($record->link) {
@@ -185,46 +204,46 @@ class DmcaComplaintResource extends Resource
                                 'status' => 'resolved',
                                 'resolved_at' => now(),
                                 'link_id' => null,
-                                'admin_notes' => ($record->admin_notes ? $record->admin_notes . "\n" : '') . '[' . now()->format('d.m.Y H:i') . '] Link deleted.',
+                                'admin_notes' => ($record->admin_notes ? $record->admin_notes . "\n" : '') . '[' . now()->format('d.m.Y H:i') . '] Link silindi.',
                             ]);
-                            Notification::make()
-                                ->title('Link successfully deleted')
-                                ->success()
-                                ->send();
+                            cache()->forget('admin_nav_pending_dmca');
+                            Notification::make()->title('Link kalıcı olarak silindi')->success()->send();
                         }
                     }),
                 Tables\Actions\Action::make('reject')
-                    ->label('Reject')
+                    ->label('Reddet')
                     ->icon('heroicon-o-x-circle')
                     ->color('gray')
                     ->requiresConfirmation()
-                    ->modalHeading('Reject Complaint')
-                    ->modalDescription('This complaint will be rejected. Are you sure?')
                     ->visible(fn (DmcaComplaint $record): bool => $record->status !== 'rejected')
                     ->action(function (DmcaComplaint $record) {
                         $record->update([
                             'status' => 'rejected',
                             'resolved_at' => now(),
-                            'admin_notes' => ($record->admin_notes ? $record->admin_notes . "\n" : '') . '[' . now()->format('d.m.Y H:i') . '] Complaint rejected.',
+                            'admin_notes' => ($record->admin_notes ? $record->admin_notes . "\n" : '') . '[' . now()->format('d.m.Y H:i') . '] Şikayet reddedildi.',
                         ]);
-                        Notification::make()
-                            ->title('Complaint rejected')
-                            ->success()
-                            ->send();
+                        cache()->forget('admin_nav_pending_dmca');
+                        Notification::make()->title('Şikayet reddedildi')->success()->send();
                     }),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
                     Tables\Actions\DeleteBulkAction::make(),
                     Tables\Actions\BulkAction::make('mark_resolved')
-                        ->label('Mark as Resolved')
+                        ->label('Engelle & Çözüldü İşaretle')
                         ->icon('heroicon-o-check-circle')
                         ->color('success')
                         ->requiresConfirmation()
-                        ->action(fn ($records) => $records->each(fn ($record) => $record->update([
-                            'status' => 'resolved',
-                            'resolved_at' => now(),
-                        ]))),
+                        ->action(function ($records) {
+                            $records->each(function (DmcaComplaint $record) {
+                                $record->link?->update(['is_blocked' => true]);
+                                $record->update([
+                                    'status' => 'resolved',
+                                    'resolved_at' => now(),
+                                ]);
+                            });
+                            cache()->forget('admin_nav_pending_dmca');
+                        }),
                 ]),
             ])
             ->defaultSort('created_at', 'desc');
@@ -232,9 +251,7 @@ class DmcaComplaintResource extends Resource
 
     public static function getRelations(): array
     {
-        return [
-            //
-        ];
+        return [];
     }
 
     public static function getPages(): array

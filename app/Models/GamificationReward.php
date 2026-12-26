@@ -18,6 +18,8 @@ class GamificationReward extends Model
         'gamification_goal_id',
         'level_id',
         'is_active',
+        'reward_config',
+        'rarity',
     ];
 
     protected $casts = [
@@ -32,7 +34,7 @@ class GamificationReward extends Model
 
     public function levelConfiguration(): BelongsTo
     {
-        return $this->belongsTo(LevelConfiguration::class);
+        return $this->belongsTo(LevelConfiguration::class, 'level_id');
     }
 
     public function userRewards(): HasMany

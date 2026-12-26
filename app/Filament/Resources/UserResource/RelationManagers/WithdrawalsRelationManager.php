@@ -2,18 +2,19 @@
 
 namespace App\Filament\Resources\UserResource\RelationManagers;
 
+use App\Filament\Resources\WithdrawalRequestResource;
+use App\Models\WithdrawalRequest;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
 use Filament\Tables\Table;
-use App\Models\WithdrawalRequest;
 
 class WithdrawalsRelationManager extends RelationManager
 {
     protected static string $relationship = 'withdrawalRequests';
 
-    protected static ?string $title = 'Withdrawals';
+    protected static ?string $title = 'Çekim Talepleri';
 
     protected static ?string $icon = 'heroicon-o-banknotes';
 
@@ -22,19 +23,29 @@ class WithdrawalsRelationManager extends RelationManager
         return $form
             ->schema([
                 Forms\Components\TextInput::make('amount')
+                    ->label('Tutar')
                     ->required()
                     ->numeric()
                     ->prefix('$'),
-                Forms\Components\Select::make('status')
+                Forms\Components\Select::make('payment_method')
+                    ->label('Ödeme Yöntemi')
                     ->options([
-                        'pending' => 'Pending',
-                        'approved' => 'Approved',
-                        'completed' => 'Completed',
-                        'rejected' => 'Rejected',
-                        'cancelled' => 'Cancelled',
+                        'PayPal' => 'PayPal',
+                        'Bank Transfer' => 'Banka Havalesi',
+                        'Crypto' => 'Kripto (USDT / BTC)',
+                        'Papara' => 'Papara',
                     ])
                     ->required(),
-                Forms\Components\Textarea::make('description'),
+                Forms\Components\Select::make('status')
+                    ->label('Durum')
+                    ->options([
+                        'pending' => 'Beklemede',
+                        'approved' => 'Onaylandı',
+                        'completed' => 'Ödendi',
+                        'cancelled' => 'İptal Edildi',
+                    ])
+                    ->default('pending')
+                    ->required(),
             ]);
     }
 
@@ -42,40 +53,37 @@ class WithdrawalsRelationManager extends RelationManager
     {
         return $table
             ->recordTitleAttribute('id')
+            ->defaultSort('created_at', 'desc')
             ->columns([
                 Tables\Columns\TextColumn::make('id')
                     ->label('ID')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('amount')
+                    ->label('Tutar')
                     ->money('USD')
                     ->sortable(),
-                Tables\Columns\BadgeColumn::make('status')
-                    ->colors([
-                        'warning' => 'pending',
-                        'success' => fn ($state) => in_array($state, ['approved', 'completed']),
-                        'danger' => fn ($state) => in_array($state, ['rejected', 'cancelled']),
-                    ]),
                 Tables\Columns\TextColumn::make('payment_method')
-                    ->label('Method'),
+                    ->label('Yöntem'),
+                Tables\Columns\TextColumn::make('status')
+                    ->label('Durum')
+                    ->badge()
+                    ->color(fn (string $state): string => match ($state) {
+                        'pending' => 'warning',
+                        'approved' => 'info',
+                        'completed' => 'success',
+                        'cancelled', 'rejected' => 'danger',
+                        default => 'gray',
+                    }),
                 Tables\Columns\TextColumn::make('created_at')
-                    ->dateTime()
+                    ->label('Tarih')
+                    ->dateTime('d M Y, H:i')
                     ->sortable(),
             ])
-            ->filters([
-                //
-            ])
-            ->headerActions([
-                // Usually created by user, but maybe admin wants to manually add one?
-                Tables\Actions\CreateAction::make(),
-            ])
             ->actions([
-                Tables\Actions\EditAction::make(),
-                // Link to main resource if needed
-            ])
-            ->bulkActions([
-                Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
-                ]),
+                Tables\Actions\Action::make('inspect')
+                    ->label('Detay & İşlem')
+                    ->icon('heroicon-o-arrow-top-right-on-square')
+                    ->url(fn (WithdrawalRequest $record): string => WithdrawalRequestResource::getUrl('view', ['record' => $record])),
             ]);
     }
 }

@@ -298,30 +298,7 @@ footer{background:var(--header-bg);border-top:1px solid var(--border);}
 </div>
 
 {{-- Popup Ad --}}
-@if(isset($userPopupAd) && $userPopupAd)
-<script>
-(function() {
-    let popunderOpened = false;
-    const popunderUrl = "{{ $userPopupAd['ad_data']['url'] ?? '' }}";
-    const popunderId = {{ $userPopupAd['id'] ?? 0 }};
-    if (popunderUrl) {
-        document.addEventListener('click', function openPopunder(e) {
-            if (popunderOpened) return;
-            if (e.target.closest('button,a,input,select,textarea')) return;
-            popunderOpened = true;
-            if (popunderId) {
-                fetch(`/ads/track-click/popup/${popunderId}?userPopupCampaignId=${popunderId}`, {
-                    method: 'POST', headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Content-Type': 'application/json' }, body: JSON.stringify({})
-                }).catch(e => console.error(e));
-            }
-            const w = window.open(popunderUrl, '_blank', 'noopener,noreferrer');
-            if (w) { window.focus(); setTimeout(() => window.focus(), 100); }
-            document.removeEventListener('click', openPopunder);
-        }, { once: false });
-    }
-})();
-</script>
-@endif
+@include('partials.shortlink_popup_js')
 
 <script>
 const countdownEl = document.getElementById('timer-countdown');

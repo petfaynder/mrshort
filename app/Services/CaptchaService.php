@@ -61,6 +61,35 @@ class CaptchaService
     }
 
     /**
+     * Determine whether captcha should be displayed and enforced for a given form
+     * (e.g. 'login', 'register', 'forgot_password', 'contact', 'home_shortener', 'shortlink').
+     */
+    public function shouldShow(?string $form = null): bool
+    {
+        if (!$this->isEnabled() || !$this->isConfigured()) {
+            return false;
+        }
+
+        if ($form === null || $form === '') {
+            return true;
+        }
+
+        $defaults = [
+            'register' => true,
+            'forgot_password' => true,
+            'contact' => true,
+            'shortlink' => true,
+            'login' => false,
+            'home_shortener' => false,
+        ];
+
+        return filter_var(
+            setting('captcha_on_' . $form, $defaults[$form] ?? false),
+            FILTER_VALIDATE_BOOLEAN
+        );
+    }
+
+    /**
      * Determine if captcha verification is actively required for a shortlink transition flow.
      */
     public function isShortlinkCaptchaEnabled(): bool

@@ -11,7 +11,7 @@
             </div>
             <div class="p-6">
                 <div class="flex items-center gap-4">
-                    <input wire:model.defer="pointsToConvert" class="flex-grow w-full px-4 py-2 bg-slate-100 dark:bg-slate-700 border-slate-200 dark:border-slate-600 rounded focus:ring-primary focus:border-primary text-slate-800 dark:text-slate-200" placeholder="0" type="number" min="1" max="{{ Auth::user()->gamification_points }}">
+                    <input wire:model.live="pointsToConvert" class="flex-grow w-full px-4 py-2 bg-slate-100 dark:bg-slate-700 border-slate-200 dark:border-slate-600 rounded focus:ring-primary focus:border-primary text-slate-800 dark:text-slate-200" placeholder="0" type="number" min="1" max="{{ Auth::user()->gamification_points }}">
                     <button wire:click="convertPoints" wire:loading.attr="disabled" class="px-6 py-2 font-semibold text-white bg-green-500 rounded hover:bg-green-600 transition-colors flex-shrink-0 disabled:opacity-75 disabled:cursor-not-allowed flex items-center gap-2">
                         <span wire:loading.remove wire:target="convertPoints">Convert</span>
                         <span wire:loading wire:target="convertPoints" class="material-symbols-outlined text-sm animate-spin">progress_activity</span>
@@ -34,10 +34,10 @@
             <div class="py-6">
                 <div class="flex flex-col md:flex-row gap-4 mb-6">
                     <div class="relative flex-grow">
-                        <input wire:model.debounce.300ms="search" class="w-full px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md focus:ring-primary focus:border-primary text-slate-800 dark:text-slate-200" placeholder="Search by name or description..." type="text"/>
+                        <input wire:model.live.debounce.300ms="search" class="w-full px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md focus:ring-primary focus:border-primary text-slate-800 dark:text-slate-200" placeholder="Search by name or description..." type="text"/>
                     </div>
                     <div class="relative">
-                        <select wire:model="sortBy" class="appearance-none w-full md:w-auto pl-4 pr-10 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md focus:ring-primary focus:border-primary text-slate-800 dark:text-slate-200">
+                        <select wire:model.live="sortBy" class="appearance-none w-full md:w-auto pl-4 pr-10 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md focus:ring-primary focus:border-primary text-slate-800 dark:text-slate-200">
                             <option value="name_asc">Sort by: Name (A-Z)</option>
                             <option value="name_desc">Sort by: Name (Z-A)</option>
                             <option value="date_acquired">Sort by: Date Acquired</option>
@@ -74,7 +74,7 @@
                                         <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">{{ Str::limit($item->reward->description, 50) }}</p>
                                     </div>
                                     <div class="w-full text-sm text-slate-500 dark:text-slate-400 flex items-center gap-2 @if(!$item->expires_at) opacity-0 @endif">
-                                        <span class="material-icons-outlined text-base">timer</span>
+                                        <span class="material-symbols-outlined text-base">timer</span>
                                         @if($item->expires_at)
                                             @if($item->expires_at > now())
                                                 <span>{{ $item->expires_at->diffForHumans(null, true) }} remaining</span>
@@ -101,7 +101,7 @@
             <div class="p-6 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center">
                 <h3 class="text-xl font-semibold text-slate-800 dark:text-white">"{{ $selectedItem->reward->name }}" Details</h3>
                 <button wire:click="closeModal" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
-                    <span class="material-icons-outlined">close</span>
+                    <span class="material-symbols-outlined">close</span>
                 </button>
             </div>
             <div class="p-6 space-y-4 max-h-[70vh] overflow-y-auto">

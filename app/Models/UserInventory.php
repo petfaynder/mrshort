@@ -15,10 +15,14 @@ class UserInventory extends Model
         'reward_id',
         'quantity',
         'acquired_at',
+        'is_active',
+        'expires_at',
     ];
 
     protected $casts = [
         'acquired_at' => 'datetime',
+        'is_active' => 'boolean',
+        'expires_at' => 'datetime',
     ];
 
     public function user(): BelongsTo
