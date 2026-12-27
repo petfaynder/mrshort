@@ -129,7 +129,13 @@ class SeoLocaleService
             : $routeName;
 
         $cleanParams = $params;
-        unset($cleanParams['locale']);
+        unset(
+            $cleanParams['locale'],
+            $cleanParams['view'],
+            $cleanParams['data'],
+            $cleanParams['status'],
+            $cleanParams['headers']
+        );
 
         if ($target === $this->defaultLocale()) {
             if (Route::has($baseRoute)) {
@@ -190,7 +196,8 @@ class SeoLocaleService
                 ? substr($routeName, strlen('localized.'))
                 : $routeName;
 
-            $params = $route->parameters();
+            $allowedParamNames = array_flip($route->parameterNames());
+            $params = array_intersect_key($route->parameters(), $allowedParamNames);
             unset($params['locale']);
 
             $localizedRoute = 'localized.' . $baseRoute;

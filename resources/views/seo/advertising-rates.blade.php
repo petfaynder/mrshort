@@ -102,8 +102,24 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-white/5 text-sm">
+                            @php
+                                $advCountryAliases = [
+                                    'TR' => 'turkey turkiye türkiye',
+                                    'GB' => 'uk united kingdom great britain england',
+                                    'US' => 'usa united states america',
+                                    'AE' => 'uae united arab emirates dubai',
+                                    'NL' => 'netherlands holland',
+                                    'KR' => 'south korea',
+                                ];
+                            @endphp
                             @foreach($rates as $row)
-                            <tr x-show="!q || @js(strtolower($row['name'] . ' ' . $row['iso_code'])).includes(q.toLowerCase())"
+                            @php
+                                $isoUpper = strtoupper((string) $row['iso_code']);
+                                $advSearchBlob = strtolower(
+                                    $row['name'] . ' ' . \Illuminate\Support\Str::ascii((string) $row['name']) . ' ' . $isoUpper . ' ' . ($advCountryAliases[$isoUpper] ?? '')
+                                );
+                            @endphp
+                            <tr x-show="!q || @js($advSearchBlob).includes(q.toLowerCase())"
                                 class="hover:bg-white/[0.03] transition-colors">
                                 <td class="py-4 px-6">
                                     <div class="flex items-center gap-3">

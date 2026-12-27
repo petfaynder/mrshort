@@ -98,12 +98,26 @@
                 </div>
 
                 <div class="divide-y divide-white/5">
+                    @php
+                        $countrySearchAliases = [
+                            'TR' => 'turkey turkiye türkiye',
+                            'GB' => 'uk united kingdom great britain england',
+                            'US' => 'usa united states america',
+                            'AE' => 'uae united arab emirates dubai',
+                            'NL' => 'netherlands holland',
+                            'KR' => 'south korea',
+                        ];
+                    @endphp
                     @forelse($liveRates as $row)
                         @php
                             $baseRate = (float) $row->publisher_rate;
                             $boostedRate = $baseRate * 1.30;
+                            $isoUpper = strtoupper((string) $row->iso_code);
+                            $searchBlob = strtolower(
+                                $row->name . ' ' . \Illuminate\Support\Str::ascii((string) $row->name) . ' ' . $isoUpper . ' ' . ($countrySearchAliases[$isoUpper] ?? '')
+                            );
                         @endphp
-                        <div x-show="!q || @js(strtolower($row->name . ' ' . $row->iso_code)).includes(q.toLowerCase())"
+                        <div x-show="!q || @js($searchBlob).includes(q.toLowerCase())"
                              class="grid grid-cols-1 md:grid-cols-4 gap-4 items-center px-8 py-4 hover:bg-white/5 transition-colors">
                             <div class="flex items-center gap-4">
                                 <span class="fi fi-{{ strtolower($row->iso_code) }} fis rounded shadow-lg" style="width: 32px; height: 24px;"></span>

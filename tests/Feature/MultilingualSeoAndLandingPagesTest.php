@@ -87,9 +87,11 @@ class MultilingualSeoAndLandingPagesTest extends TestCase
 
             $html = $response->getContent();
 
-            // Zero Blade @context leakage
+            // Zero Blade @context leakage or Route::view() internal parameter leakage in hreflang/switcher links
             $this->assertStringNotContainsString('<?php', $html, "Raw <?php leaked on {$uri}");
             $this->assertStringNotContainsString('__contextArgs', $html, "Broken @context directive leaked on {$uri}");
+            $this->assertStringNotContainsString('status=200', $html, "Route::view internal status=200 query param leaked on {$uri}");
+            $this->assertStringNotContainsString('?view=', $html, "Route::view internal view= query param leaked on {$uri}");
 
             // Every <script type="application/ld+json"> parses cleanly and starts with @context = https://schema.org
             $matched = preg_match_all('/<script\s+type=["\']application\/ld\+json["\'][^>]*>(.*?)<\/script>/is', $html, $matches);

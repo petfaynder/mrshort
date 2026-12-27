@@ -207,6 +207,7 @@ class EnsureSystemDefaultsCommand extends Command
             ['group' => 'general', 'key' => 'display_cookie_notification', 'value' => '1', 'type' => 'boolean', 'label' => 'Cookie Notification', 'order' => 9],
             ['group' => 'seo', 'key' => 'seo_meta_title', 'value' => 'MRShort - Highest Paying URL Shortener', 'type' => 'string', 'label' => 'Meta Title', 'order' => 1],
             ['group' => 'seo', 'key' => 'seo_description', 'value' => 'Shorten your links and earn money with every click. Best CPM rates worldwide with instant crypto & bank payouts.', 'type' => 'textarea', 'label' => 'Meta Description', 'order' => 3],
+            ['group' => 'seo', 'key' => 'seo_autopilot_enabled', 'value' => '1', 'type' => 'boolean', 'label' => 'Autonomous Blog Enabled', 'order' => 4],
             ['group' => 'links', 'key' => 'link_code_length', 'value' => '6', 'type' => 'number', 'label' => 'Code Length', 'order' => 1],
             ['group' => 'links', 'key' => 'alias_min_length', 'value' => '4', 'type' => 'number', 'label' => 'Min Alias Length', 'order' => 2],
             ['group' => 'links', 'key' => 'alias_max_length', 'value' => '16', 'type' => 'number', 'label' => 'Max Alias Length', 'order' => 3],
