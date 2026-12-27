@@ -1,14 +1,27 @@
 @php
     $siteName = setting('site_name') ?: (config('app.name') && config('app.name') !== 'Laravel' ? config('app.name') : 'MRShort');
+    $localeService = app(\App\Services\Seo\SeoLocaleService::class);
+    $schemaBuilder = app(\App\Services\Seo\SeoSchemaBuilder::class);
+    $currentLocale = $localeService->currentLocale();
+    $isRtl = $localeService->isRtl($currentLocale);
+    $canonicalUrl = $localeService->localizedUrl('terms.of.service');
+    $schemas = [
+        $schemaBuilder->breadcrumb([
+            ['name' => 'Home', 'url' => $localeService->localizedUrl('home')],
+            ['name' => __('seo.footer.terms_of_service'), 'url' => $canonicalUrl],
+        ]),
+    ];
 @endphp
 <!DOCTYPE html>
-<html class="dark" lang="en">
+<html class="dark" lang="{{ $currentLocale }}" dir="{{ $isRtl ? 'rtl' : 'ltr' }}">
 <head>
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
     <x-seo-head
         :title="'Terms of Service - ' . $siteName"
         :description="$siteName . ' Terms of Service — Read our publisher terms, acceptable use rules, and payout guidelines.'"
+        :canonical="$canonicalUrl"
+        :schemas="$schemas"
     />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&display=swap" rel="stylesheet"/>
@@ -103,7 +116,7 @@
                             Payments and Earnings
                         </h2>
                         <div class="space-y-4 text-gray-300 leading-relaxed">
-                            <p><strong class="text-white">Earnings:</strong> Publisher earnings are calculated from valid clicks by real visitors according to our live <a href="{{ route('payout.rates') }}" class="text-cyan-400 hover:underline">Payout Rates</a>. Invalid or fraudulent traffic is automatically filtered.</p>
+                            <p><strong class="text-white">Earnings:</strong> Publisher earnings are calculated from valid clicks by real visitors according to our live <a href="{{ $localeService->localizedUrl('payout.rates') }}" class="text-cyan-400 hover:underline">Payout Rates</a>. Invalid or fraudulent traffic is automatically filtered.</p>
                             <p><strong class="text-white">Minimum Withdrawal:</strong> On-demand payouts can be requested once your balance reaches ${{ number_format((float) setting('min_withdrawal_amount', 5), 2) }}.</p>
                             <p><strong class="text-white">Payment Methods:</strong> Supported payout methods include PayPal, Crypto (USDT/BTC), Bank Transfer, and Papara.</p>
                             <p><strong class="text-white">Taxes:</strong> Publishers are solely responsible for reporting and paying any taxes applicable in their jurisdiction.</p>
@@ -136,7 +149,7 @@
                             Contact &amp; DMCA Notices
                         </h2>
                         <p class="text-gray-300 leading-relaxed">
-                            For copyright or abuse complaints regarding a shortened link, please use our <a href="{{ url('/dmca') }}" class="text-cyan-400 hover:underline">DMCA Report Form</a>. For general questions, visit our <a href="{{ url('/contact') }}" class="text-cyan-400 hover:underline">Contact Page</a> or email <a href="mailto:support@mrshort.io" class="text-cyan-400 hover:underline">support@mrshort.io</a>.
+                            For copyright or abuse complaints regarding a shortened link, please use our <a href="{{ url('/dmca') }}" class="text-cyan-400 hover:underline">DMCA Report Form</a>. For general questions, visit our <a href="{{ $localeService->localizedUrl('contact') }}" class="text-cyan-400 hover:underline">Contact Page</a> or email <a href="mailto:support@mrshort.io" class="text-cyan-400 hover:underline">support@mrshort.io</a>.
                         </p>
                     </section>
 

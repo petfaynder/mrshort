@@ -1,14 +1,27 @@
 @php
     $siteName = setting('site_name') ?: (config('app.name') && config('app.name') !== 'Laravel' ? config('app.name') : 'MRShort');
+    $localeService = app(\App\Services\Seo\SeoLocaleService::class);
+    $schemaBuilder = app(\App\Services\Seo\SeoSchemaBuilder::class);
+    $currentLocale = $localeService->currentLocale();
+    $isRtl = $localeService->isRtl($currentLocale);
+    $canonicalUrl = $localeService->localizedUrl('cookie.policy');
+    $schemas = [
+        $schemaBuilder->breadcrumb([
+            ['name' => 'Home', 'url' => $localeService->localizedUrl('home')],
+            ['name' => __('seo.footer.cookie_policy'), 'url' => $canonicalUrl],
+        ]),
+    ];
 @endphp
 <!DOCTYPE html>
-<html class="dark" lang="en">
+<html class="dark" lang="{{ $currentLocale }}" dir="{{ $isRtl ? 'rtl' : 'ltr' }}">
 <head>
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
     <x-seo-head
         :title="'Cookie Policy - ' . $siteName"
         :description="$siteName . ' Cookie Policy — Learn how we use essential, preference, analytics, and advertising cookies.'"
+        :canonical="$canonicalUrl"
+        :schemas="$schemas"
     />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&display=swap" rel="stylesheet"/>
@@ -92,7 +105,7 @@
                             Contact Us
                         </h2>
                         <p class="text-gray-300 leading-relaxed">
-                            Questions about our use of cookies? Visit our <a href="{{ url('/contact') }}" class="text-cyan-400 hover:underline">Contact Page</a> or email <a href="mailto:support@mrshort.io" class="text-cyan-400 hover:underline">support@mrshort.io</a>.
+                            Questions about our use of cookies? Visit our <a href="{{ $localeService->localizedUrl('contact') }}" class="text-cyan-400 hover:underline">Contact Page</a> or email <a href="mailto:support@mrshort.io" class="text-cyan-400 hover:underline">support@mrshort.io</a>.
                         </p>
                     </section>
 

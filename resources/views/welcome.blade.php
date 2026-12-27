@@ -1,19 +1,17 @@
 @php
     $siteName = setting('site_name') ?: (config('app.name') && config('app.name') !== 'Laravel' ? config('app.name') : 'MRShort');
     $minWithdraw = (float) setting('min_withdrawal_amount', 5.00);
-    $homeSchemas = [[
-        '@type' => 'SoftwareApplication',
-        'name' => $siteName,
-        'applicationCategory' => 'BusinessApplication',
-        'operatingSystem' => 'Web',
-        'url' => url('/'),
-        'description' => setting('seo_description', 'Turn your links into revenue. Get the highest CPM rates in the industry, instant payouts, and powerful analytics.'),
-        'offers' => [
-            '@type' => 'Offer',
-            'price' => '0',
-            'priceCurrency' => 'USD',
-        ],
-    ]];
+    $localeService = app(\App\Services\Seo\SeoLocaleService::class);
+    $schemaBuilder = app(\App\Services\Seo\SeoSchemaBuilder::class);
+    $currentLocale = $localeService->currentLocale();
+    $isRtl = $localeService->isRtl($currentLocale);
+    $canonicalUrl = $localeService->localizedUrl('home');
+    $homeSchemas = [
+        $schemaBuilder->softwareApplication([
+            'name' => $siteName,
+            'url' => $canonicalUrl,
+        ]),
+    ];
     $topCountryRates = cache()->remember('welcome_top_cpm_rates_v1', 3600, function () {
         if (\Illuminate\Support\Facades\Schema::hasTable('cpm_rates') && \Illuminate\Support\Facades\Schema::hasTable('countries')) {
             $rows = \App\Models\CpmRate::query()
@@ -45,7 +43,7 @@
     });
 @endphp
 <!DOCTYPE html>
-<html class="dark" lang="en">
+<html class="dark" lang="{{ $currentLocale }}" dir="{{ $isRtl ? 'rtl' : 'ltr' }}">
 <head>
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
@@ -60,6 +58,7 @@
         :title="setting('seo_meta_title', $siteName . ' - Monetize Your Links | Highest CPM Rates')"
         :description="setting('seo_description', 'Turn your links into revenue. Get the highest CPM rates in the industry, instant payouts, and powerful analytics.')"
         :keywords="setting('seo_keywords', 'link shortener, url shortener, earn money, monetize links')"
+        :canonical="$canonicalUrl"
         :schemas="$homeSchemas"
     />
 
@@ -167,18 +166,18 @@
 
             <!-- High-Contrast Badge -->
             <div class="inline-flex items-center px-5 py-2 rounded-full border border-cyan-500/40 bg-cyan-500/10 backdrop-blur-sm mb-8 hero-animate-in">
-                <span class="text-sm font-mono text-cyan-300 font-semibold tracking-wider">THE #1 URL SHORTENER</span>
+                <span class="text-sm font-mono text-cyan-300 font-semibold tracking-wider uppercase">{{ __('seo.hero.badge') }}</span>
             </div>
 
             <!-- Massive Typography - CRITICAL: Inline CSS for fast LCP -->
             <h1 class="lcp-hero-title">
-                SHRINK.<br/>
-                <span class="gray">SHARE.</span><br/>
-                <span class="gradient">EARN.</span>
+                {{ __('seo.hero.title_line_1') }}<br/>
+                <span class="gray">{{ __('seo.hero.title_line_2') }}</span><br/>
+                <span class="gradient">{{ __('seo.hero.title_line_3') }}</span>
             </h1>
 
             <p class="text-lg sm:text-xl md:text-2xl text-gray-300 mb-8 md:mb-12 max-w-2xl font-light hero-animate-in-delay-2 px-4">
-                Monetize your traffic with the highest paying rates in the market. Simple, fast, and secure.
+                {{ __('seo.hero.subtitle') }}
             </p>
 
             <!-- Minimalist Form (Functional) -->
@@ -266,11 +265,11 @@
                 <form @submit.prevent="submit" class="w-full">
                     {{-- Mobile: stacked form; Desktop: pill form --}}
                     <div class="flex flex-col sm:flex-row gap-3 sm:gap-0 sm:bg-white/5 sm:border sm:border-white/10 sm:p-2 sm:rounded-full sm:backdrop-blur-md sm:shadow-2xl sm:hover:border-white/20 sm:transition-colors sm:duration-300">
-                        <input x-model="url" type="url" name="url" placeholder="Paste your long link here..." required
+                        <input x-model="url" type="url" name="url" placeholder="{{ __('seo.hero.placeholder_url') }}" required
                             class="flex-grow bg-white/5 sm:bg-transparent border border-white/10 sm:border-none text-white placeholder-gray-400 text-base sm:text-lg px-5 sm:px-8 py-3 sm:py-4 rounded-full sm:rounded-none focus:outline-none focus:ring-0 focus:border-white/30 sm:focus:border-none" />
                         <button type="submit" :disabled="loading"
                             class="sm:relative sm:right-0 sm:top-auto sm:transform-none bg-white text-black hover:bg-gray-200 font-bold text-base sm:text-lg py-3 px-6 sm:px-8 rounded-full transition-colors duration-300 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 sm:min-w-[130px] cursor-pointer">
-                            <span x-show="!loading">Shorten</span>
+                            <span x-show="!loading">{{ __('seo.hero.shorten_now') }}</span>
                             <span x-cloak x-show="loading" class="inline-block animate-spin rounded-full h-5 w-5 border-2 border-gray-600 border-t-black"></span>
                         </button>
                     </div>
@@ -605,11 +604,11 @@
             </div>
 
             <div class="mt-12 flex flex-wrap items-center justify-center gap-4 gsap-reveal">
-                <a class="inline-block border border-white/20 hover:bg-white/10 text-white font-bold py-4 px-10 rounded-full transition-all duration-300 tracking-wider text-sm" href="{{ route('payout.rates') }}">
-                    VIEW ALL COUNTRIES
+                <a class="inline-block border border-white/20 hover:bg-white/10 text-white font-bold py-4 px-10 rounded-full transition-all duration-300 tracking-wider text-sm" href="{{ $localeService->localizedUrl('payout.rates') }}">
+                    {{ __('seo.nav.payout_rates') }}
                 </a>
-                <a class="inline-block bg-white/5 hover:bg-white/10 border border-cyan-500/30 text-cyan-300 font-bold py-4 px-8 rounded-full transition-all duration-300 tracking-wider text-sm" href="{{ url('/cpm-calculator') }}">
-                    OPEN CPM CALCULATOR →
+                <a class="inline-block bg-white/5 hover:bg-white/10 border border-cyan-500/30 text-cyan-300 font-bold py-4 px-8 rounded-full transition-all duration-300 tracking-wider text-sm" href="{{ $localeService->localizedUrl('seo.cpm-calculator') }}">
+                    {{ __('seo.nav.cpm_calculator') }} →
                 </a>
             </div>
         </div>
@@ -645,7 +644,7 @@
                 </div>
                 <div class="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4 border-t border-gray-700/50 pt-8">
                     <a class="inline-block bg-white text-gray-900 font-bold py-4 px-10 rounded-full hover:bg-gray-200 hover:scale-105 transition-all duration-300 text-lg shadow-lg" href="{{ route('register') }}">Start Earning Now</a>
-                    <a class="inline-flex items-center gap-2 text-cyan-300 hover:text-white font-semibold py-3 px-6 rounded-full border border-cyan-500/30 hover:bg-white/5 transition-colors text-base" href="{{ url('/cpm-calculator') }}">
+                    <a class="inline-flex items-center gap-2 text-cyan-300 hover:text-white font-semibold py-3 px-6 rounded-full border border-cyan-500/30 hover:bg-white/5 transition-colors text-base" href="{{ $localeService->localizedUrl('seo.cpm-calculator') }}">
                         <span class="material-symbols-outlined text-lg">calculate</span>
                         <span>Calculate by Country &amp; VIP Tier</span>
                     </a>
@@ -706,7 +705,7 @@
                     <span class="material-symbols-outlined text-5xl text-bright-magenta mb-6 group-hover:scale-110 transition-transform">business_center</span>
                     <h3 class="text-2xl font-bold mb-3 text-white">API Integration</h3>
                     <p class="text-gray-400 mb-6 flex-grow leading-relaxed">Integrate our link monetization engine into your site, app, or Telegram bot with our REST API and AdLinkFly-compatible Quick API.</p>
-                    <a class="font-bold text-bright-magenta hover:text-white transition-colors duration-300 flex items-center group mt-auto" href="{{ route('api.documentation') }}">
+                    <a class="font-bold text-bright-magenta hover:text-white transition-colors duration-300 flex items-center group mt-auto" href="{{ $localeService->localizedUrl('api.documentation') }}">
                         Explore API Docs <span class="material-symbols-outlined ml-2 transition-transform group-hover:translate-x-1">arrow_forward</span>
                     </a>
                 </div>
@@ -758,7 +757,7 @@
                          x-transition:leave-start="opacity-100 translate-y-0"
                          x-transition:leave-end="opacity-0 -translate-y-1"
                          class="px-6 pb-6 pt-1 text-gray-300 leading-relaxed">
-                        <p>Your earnings depend on your visitors' country CPM (Cost Per 1,000 Views) plus your active bonuses. You can stack up to +20% VIP tier boosts and an extra +10% verified Telegram traffic bonus. Check our <a href="{{ route('payout.rates') }}" class="text-cyan-400 hover:underline">Payout Rates</a> or <a href="{{ url('/cpm-calculator') }}" class="text-cyan-400 hover:underline">CPM Calculator</a> for live figures.</p>
+                        <p>Your earnings depend on your visitors' country CPM (Cost Per 1,000 Views) plus your active bonuses. You can stack up to +20% VIP tier boosts and an extra +10% verified Telegram traffic bonus. Check our <a href="{{ $localeService->localizedUrl('payout.rates') }}" class="text-cyan-400 hover:underline">{{ __('seo.nav.payout_rates') }}</a> or <a href="{{ $localeService->localizedUrl('seo.cpm-calculator') }}" class="text-cyan-400 hover:underline">{{ __('seo.nav.cpm_calculator') }}</a> for live figures.</p>
                     </div>
                 </div>
 
@@ -796,7 +795,7 @@
                          x-transition:leave-start="opacity-100 translate-y-0"
                          x-transition:leave-end="opacity-0 -translate-y-1"
                          class="px-6 pb-6 pt-1 text-gray-300 leading-relaxed">
-                        <p>Yes. Shortening links to malware, phishing, adult/explicit material, copyright infringement, bot/traffic-exchange clicks, or illegal content is strictly prohibited under our <a href="{{ route('terms.of.service') }}" class="text-cyan-400 hover:underline">Terms of Service</a>.</p>
+                        <p>Yes. Shortening links to malware, phishing, adult/explicit material, copyright infringement, bot/traffic-exchange clicks, or illegal content is strictly prohibited under our <a href="{{ $localeService->localizedUrl('terms.of.service') }}" class="text-cyan-400 hover:underline">{{ __('seo.footer.terms_of_service') }}</a>.</p>
                     </div>
                 </div>
             </div>

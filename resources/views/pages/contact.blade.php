@@ -1,21 +1,33 @@
 @php
     $siteName = setting('site_name') ?: (config('app.name') && config('app.name') !== 'Laravel' ? config('app.name') : 'MRShort');
     $supportEmail = setting('contact_email') ?: setting('support_email') ?: 'support@mrshort.io';
-    $contactSchemas = [[
-        '@type' => 'ContactPage',
-        'name' => 'Contact ' . $siteName,
-        'url' => url('/contact'),
-        'description' => 'Get in touch with ' . $siteName . ' publisher support, advertising inquiries, or technical assistance.',
-    ]];
+    $localeService = app(\App\Services\Seo\SeoLocaleService::class);
+    $schemaBuilder = app(\App\Services\Seo\SeoSchemaBuilder::class);
+    $currentLocale = $localeService->currentLocale();
+    $isRtl = $localeService->isRtl($currentLocale);
+    $canonicalUrl = $localeService->localizedUrl('contact');
+    $contactSchemas = [
+        [
+            '@type' => 'ContactPage',
+            'name' => 'Contact ' . $siteName,
+            'url' => $canonicalUrl,
+            'description' => 'Get in touch with ' . $siteName . ' publisher support, advertising inquiries, or technical assistance.',
+        ],
+        $schemaBuilder->breadcrumb([
+            ['name' => 'Home', 'url' => $localeService->localizedUrl('home')],
+            ['name' => __('seo.footer.contact'), 'url' => $canonicalUrl],
+        ]),
+    ];
 @endphp
 <!DOCTYPE html>
-<html class="dark" lang="en">
+<html class="dark" lang="{{ $currentLocale }}" dir="{{ $isRtl ? 'rtl' : 'ltr' }}">
 <head>
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
     <x-seo-head
         :title="'Contact Us - ' . $siteName"
         :description="'Contact ' . $siteName . ' for publisher payout support, advertiser campaigns, API questions, or partnership inquiries.'"
+        :canonical="$canonicalUrl"
         :schemas="$contactSchemas"
     />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -57,7 +69,7 @@
                         </div>
                     @endif
 
-                    <form method="POST" action="{{ url('/contact') }}" class="space-y-5">
+                    <form method="POST" action="{{ $localeService->localizedUrl('contact') }}" class="space-y-5">
                         @csrf
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
@@ -190,7 +202,7 @@
                         <p class="text-gray-400 text-sm leading-relaxed mb-4">
                             Have an idea for a new payout option, dashboard tool, or creator integration? Vote and submit ideas on our public board.
                         </p>
-                        <a href="{{ url('/feedback') }}" class="inline-flex items-center gap-2 text-sm font-semibold text-fuchsia-300 hover:text-white transition-colors">
+                        <a href="{{ $localeService->localizedPath('/feedback') }}" class="inline-flex items-center gap-2 text-sm font-semibold text-fuchsia-300 hover:text-white transition-colors">
                             <span>Visit Feedback &amp; Roadmap</span>
                             <span class="material-symbols-outlined text-base">arrow_forward</span>
                         </a>

@@ -18,12 +18,26 @@ use Illuminate\Support\Facades\Route;
 
 // Technical SEO & GEO Endpoints
 Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->name('seo.sitemap');
+Route::get('/sitemaps/{segment}.xml', [SeoController::class, 'sitemapSegment'])
+    ->whereIn('segment', ['static', 'alternatives', 'monetize', 'blogs'])
+    ->name('seo.sitemap.segment');
+Route::get('/image-sitemap.xml', [SeoController::class, 'imageSitemap'])->name('seo.image-sitemap');
 Route::get('/robots.txt', [SeoController::class, 'robots'])->name('seo.robots');
 Route::get('/llms.txt', [SeoController::class, 'llms'])->name('seo.llms');
+Route::get('/llms-full.txt', [SeoController::class, 'llmsFull'])->name('seo.llms-full');
 Route::get('/indexnow-key.txt', [SeoController::class, 'indexNowKey'])->name('seo.indexnow');
 
-// High-Intent SEO Landing Pages & Hubs
+// Canonical 301 Redirects for explicit /en prefix (English is default at root /)
+Route::get('/en', [SeoLandingController::class, 'redirectDefaultLocale'])->name('seo.en-root-redirect');
+Route::get('/en/{any}', [SeoLandingController::class, 'redirectDefaultLocale'])
+    ->where('any', '.*')
+    ->name('seo.en-any-redirect');
+
+// High-Intent SEO Landing Pages & Hubs (English Default)
 Route::get('/cpm-calculator', [SeoLandingController::class, 'cpmCalculator'])->name('seo.cpm-calculator');
+Route::get('/faq', [SeoLandingController::class, 'faq'])->name('seo.faq');
+Route::get('/payment-proof', [SeoLandingController::class, 'paymentProof'])->name('seo.payment-proof');
+Route::get('/advertising-rates', [SeoLandingController::class, 'advertisingRates'])->name('seo.advertising-rates');
 Route::get('/alternatives', [SeoLandingController::class, 'alternativesIndex'])->name('seo.alternatives.index');
 Route::get('/alternatives/{competitor}', [SeoLandingController::class, 'comparison'])->name('seo.comparison');
 Route::get('/monetize', [SeoLandingController::class, 'monetizeIndex'])->name('seo.monetize.index');
@@ -64,6 +78,39 @@ Route::get('/blog/{slug}', [BlogController::class, 'show'])->name('blog.show');
 Route::get('/feedback', \App\Livewire\Feedback\FeedbackBoard::class)->name('feedback.index');
 Route::get('/feedback/roadmap', \App\Livewire\Feedback\Roadmap::class)->name('feedback.roadmap');
 Route::get('/feedback/{slug}', \App\Livewire\Feedback\FeedbackDetail::class)->name('feedback.show');
+
+// Localized Public & SEO Routes (Stateless URL-prefix multilingual architecture)
+Route::prefix('{locale}')
+    ->whereIn('locale', ['tr', 'es', 'pt', 'de', 'fr', 'ar', 'hi'])
+    ->middleware('set.public.locale')
+    ->name('localized.')
+    ->group(function () {
+        Route::view('/', 'welcome')->name('home');
+        Route::view('/payout-rates', 'payout-rates')->name('payout.rates');
+        Route::get('/cpm-calculator', [SeoLandingController::class, 'cpmCalculator'])->name('seo.cpm-calculator');
+        Route::get('/faq', [SeoLandingController::class, 'faq'])->name('seo.faq');
+        Route::get('/payment-proof', [SeoLandingController::class, 'paymentProof'])->name('seo.payment-proof');
+        Route::get('/advertising-rates', [SeoLandingController::class, 'advertisingRates'])->name('seo.advertising-rates');
+        Route::get('/alternatives', [SeoLandingController::class, 'alternativesIndex'])->name('seo.alternatives.index');
+        Route::get('/alternatives/{competitor}', [SeoLandingController::class, 'comparison'])->name('seo.comparison');
+        Route::get('/monetize', [SeoLandingController::class, 'monetizeIndex'])->name('seo.monetize.index');
+        Route::get('/monetize/{channel}', [SeoLandingController::class, 'monetize'])->name('seo.monetize');
+
+        Route::get('/blog', [BlogController::class, 'index'])->name('blog.index');
+        Route::get('/blog/category/{slug}', [BlogController::class, 'category'])->name('blog.category');
+        Route::get('/blog/{slug}', [BlogController::class, 'show'])->name('blog.show');
+
+        Route::view('/api-documentation', 'pages.api-documentation')->name('api.documentation');
+        Route::get('/contact', [ContactController::class, 'show'])->name('contact');
+        Route::post('/contact', [ContactController::class, 'submit'])->middleware('throttle:15,1')->name('contact.submit');
+        Route::view('/privacy-policy', 'pages.privacy-policy')->name('privacy.policy');
+        Route::view('/terms-of-service', 'pages.terms-of-service')->name('terms.of.service');
+        Route::view('/cookie-policy', 'pages.cookie-policy')->name('cookie.policy');
+        Route::get('/page/{slug}', [PageController::class, 'show'])->name('page.show');
+
+        Route::get('/feedback', \App\Livewire\Feedback\FeedbackBoard::class)->name('feedback.index');
+        Route::get('/feedback/roadmap', \App\Livewire\Feedback\Roadmap::class)->name('feedback.roadmap');
+    });
 
 // Tutorial completion route
 Route::post('/tutorial/complete', [TutorialController::class, 'complete'])
@@ -158,7 +205,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/admin/stop-impersonation', [ImpersonationController::class, 'stop'])->name('admin.stop-impersonation');
 });
 
-// Shortlink Redirect (single-segment exact-reserved-word guard — MUST be LAST)
+// Shortlink Redirect (single-segment exact-reserved-word & locale guard — MUST be LAST)
 Route::get('/{code}', [LinkController::class, 'redirect'])
     ->name('shortlink.redirect')
-    ->where('code', '^(?!(?:admin|api|auth|livewire|storage|sanctum|filament|user|dashboard|profile|page|blog|feedback|contact|login|register|logout|forgot-password|reset-password|verify-email|confirm-password|password|email|link|links|go|guest|dmca|payment|tutorial|stats|quick|ads|alternatives|monetize|cpm-calculator|payout-rates|privacy-policy|terms-of-service|cookie-policy|api-documentation|up)$)[A-Za-z0-9_-]{3,32}$');
+    ->where('code', '^(?!(?:admin|api|auth|livewire|storage|sanctum|filament|user|dashboard|profile|page|blog|feedback|contact|login|register|logout|forgot-password|reset-password|verify-email|confirm-password|password|email|link|links|go|guest|dmca|payment|tutorial|stats|quick|ads|alternatives|monetize|cpm-calculator|payout-rates|faq|payment-proof|advertising-rates|sitemaps|image-sitemap\.xml|llms-full\.txt|sitemap\.xml|robots\.txt|llms\.txt|indexnow-key\.txt|privacy-policy|terms-of-service|cookie-policy|api-documentation|up|en|tr|es|pt|de|fr|ar|hi)$)[A-Za-z0-9_-]{2,32}$');

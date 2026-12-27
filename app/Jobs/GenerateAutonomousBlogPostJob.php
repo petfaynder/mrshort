@@ -26,19 +26,25 @@ class GenerateAutonomousBlogPostJob implements ShouldQueue, ShouldBeUnique
     public function __construct(
         public ?string $customTopic = null,
         public ?string $customKeyword = null,
-        public ?bool $forceVisuals = null
+        public ?bool $forceVisuals = null,
+        public ?string $locale = null
     ) {}
 
     public function uniqueId(): string
     {
         $topicKey = $this->customTopic ? mb_strtolower(trim($this->customTopic)) : 'auto';
         $keywordKey = $this->customKeyword ? mb_strtolower(trim($this->customKeyword)) : 'auto';
+        $localeKey = ($this->locale !== null && trim($this->locale) !== '') ? trim($this->locale) : 'default';
 
-        return 'autonomous_blog_post_' . md5($topicKey . '|' . $keywordKey);
+        return 'autonomous_blog_post_' . md5($topicKey . '|' . $keywordKey . '|' . $localeKey);
     }
 
     public function handle(SeoBlogAutopilotService $autopilot): void
     {
+        $effectiveLocale = ($this->locale !== null && trim($this->locale) !== '')
+            ? trim($this->locale)
+            : (trim((string) setting('seo_autopilot_language', config('seo.autopilot.language', 'en'))) ?: 'en');
+
         $blogTable = $this->resolveBlogPostsTable();
         $maxIdBefore = 0;
 
@@ -47,12 +53,18 @@ class GenerateAutonomousBlogPostJob implements ShouldQueue, ShouldBeUnique
                 $normalizedTopic = mb_strtolower(trim($this->customTopic));
                 $duplicateExists = DB::table($blogTable)
                     ->whereRaw('LOWER(title) = ?', [$normalizedTopic])
+                    ->when(
+                        Schema::hasColumn($blogTable, 'locale'),
+                        fn ($q) => $q->where('locale', $effectiveLocale)
+                    )
                     ->exists();
 
                 if ($duplicateExists) {
                     Log::info('GenerateAutonomousBlogPostJob skipped: a post with the same title already exists.', [
                         'title' => $this->customTopic,
+                        'locale' => $effectiveLocale,
                     ]);
+
                     return;
                 }
             }
@@ -63,14 +75,20 @@ class GenerateAutonomousBlogPostJob implements ShouldQueue, ShouldBeUnique
         $autopilot->runAutonomousPublish(
             $this->customTopic,
             $this->customKeyword,
-            $this->forceVisuals
+            $this->forceVisuals,
+            $this->locale
         );
 
         // Guard against duplicate titles generated autonomously when customTopic was null
         if ($blogTable !== null) {
+            $cols = ['id', 'title'];
+            if (Schema::hasColumn($blogTable, 'locale')) {
+                $cols[] = 'locale';
+            }
+
             $newPosts = DB::table($blogTable)
                 ->where('id', '>', $maxIdBefore)
-                ->select(['id', 'title'])
+                ->select($cols)
                 ->get();
 
             foreach ($newPosts as $newPost) {
@@ -82,6 +100,10 @@ class GenerateAutonomousBlogPostJob implements ShouldQueue, ShouldBeUnique
                 $alreadyExisted = DB::table($blogTable)
                     ->where('id', '<=', $maxIdBefore)
                     ->whereRaw('LOWER(title) = ?', [$normalizedTitle])
+                    ->when(
+                        isset($newPost->locale) && Schema::hasColumn($blogTable, 'locale'),
+                        fn ($q) => $q->where('locale', $newPost->locale)
+                    )
                     ->exists();
 
                 if ($alreadyExisted) {

@@ -37,6 +37,9 @@ Schedule::command('team:weekly-reset')->weeklyOn(1, '00:00')->withoutOverlapping
 // CPM Campaign Management
 Schedule::command('cpm:check-expired-campaigns')->hourly()->withoutOverlapping();
 
+// Daily Deep Technical SEO Audit
+Schedule::command('seo:audit --source=daily_cron')->dailyAt('04:15')->withoutOverlapping();
+
 // Autonomous SEO Blog Autopilot (FULL_AUTO — respects admin-configured cadence)
 Schedule::call(function () {
     if (!setting('seo_autopilot_enabled', config('seo.autopilot.enabled', false))) {
@@ -63,4 +66,3 @@ Schedule::call(function () {
 
     \App\Jobs\GenerateAutonomousBlogPostJob::dispatch();
 })->dailyAt('09:30')->name('seo-autonomous-blog')->withoutOverlapping();
-

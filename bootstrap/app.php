@@ -26,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'check.deactivated' => \App\Http\Middleware\CheckDeactivatedAccount::class,
             'check.maintenance' => \App\Http\Middleware\CheckMaintenanceMode::class,
+            'set.public.locale' => \App\Http\Middleware\SetPublicLocale::class,
         ]);
         
         $middleware->web(append: [
@@ -34,6 +35,7 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\CheckDeactivatedAccount::class,
             \App\Http\Middleware\SecurityHeaders::class,
             \App\Http\Middleware\SeoRedirectAndNoIndex::class,
+            \App\Http\Middleware\SetPublicLocale::class,
         ]);
 
         $middleware->api(append: [

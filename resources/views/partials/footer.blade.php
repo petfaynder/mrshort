@@ -1,17 +1,20 @@
 @php
     $siteName = setting('site_name') ?: (config('app.name') && config('app.name') !== 'Laravel' ? config('app.name') : 'MRShort');
+    $localeService = app(\App\Services\Seo\SeoLocaleService::class);
+    $currentLocale = $localeService->currentLocale();
+    $allLocales = $localeService->allLocaleMeta();
 @endphp
 <footer class="bg-black border-t border-gray-800 py-20 px-4 sm:px-6 lg:px-8">
     <div class="max-w-7xl mx-auto">
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-12 mb-12">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12 mb-12">
             <!-- Brand Column -->
             <div class="col-span-1">
-                <a class="flex-shrink-0 mb-6 inline-flex items-center gap-2.5" href="{{ url('/') }}">
+                <a class="flex-shrink-0 mb-6 inline-flex items-center gap-2.5" href="{{ $localeService->localizedUrl('home') }}">
                     <x-application-logo class="w-8 h-8" />
                     <span class="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-electric-blue to-bright-magenta tracking-tight" style="font-family: 'Space Grotesk', sans-serif;">{{ $siteName }}</span>
                 </a>
                 <p class="text-gray-400 text-base leading-relaxed mb-6">
-                    The smartest way to monetize your links. High CPMs, fast on-demand payouts, and dedicated publisher support.
+                    {{ __('seo.footer.tagline') }}
                 </p>
                 <!-- Social Media Links from Settings -->
                 <div class="flex gap-4">
@@ -41,38 +44,41 @@
                     </a>
                     @endif
                     @if(!setting('facebook_url') && !setting('twitter_url') && !setting('instagram_url'))
-                    <a href="{{ url('/contact') }}" aria-label="Contact Support" class="w-11 h-11 rounded-full bg-gray-900 border border-gray-800 flex items-center justify-center text-gray-400 hover:text-electric-blue hover:border-electric-blue/50 transition-all duration-300">
+                    <a href="{{ $localeService->localizedPath('/contact') }}" aria-label="{{ __('seo.footer.contact') }}" class="w-11 h-11 rounded-full bg-gray-900 border border-gray-800 flex items-center justify-center text-gray-400 hover:text-electric-blue hover:border-electric-blue/50 transition-all duration-300">
                         <span class="material-symbols-outlined text-xl">mail</span>
                     </a>
                     @endif
                 </div>
             </div>
 
-            <!-- Platform Column -->
+            <!-- Platform & Monetization Column -->
             <div>
-                <h4 class="text-white font-bold text-lg mb-6">Platform</h4>
+                <h4 class="text-white font-bold text-lg mb-6">{{ __('seo.footer.platform') }}</h4>
                 <ul class="space-y-3.5 text-base text-gray-400">
-                    <li><a href="{{ route('payout.rates') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
-                        <span class="material-symbols-outlined text-lg">payments</span> Payout Rates
+                    <li><a href="{{ $localeService->localizedUrl('payout.rates') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
+                        <span class="material-symbols-outlined text-lg">payments</span> {{ __('seo.nav.payout_rates') }}
                     </a></li>
-                    <li><a href="{{ url('/cpm-calculator') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
-                        <span class="material-symbols-outlined text-lg">calculate</span> CPM Calculator
+                    <li><a href="{{ $localeService->localizedPath('/cpm-calculator') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
+                        <span class="material-symbols-outlined text-lg">calculate</span> {{ __('seo.nav.cpm_calculator') }}
                     </a></li>
-                    <li><a href="{{ route('seo.monetize', 'telegram') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
-                        <span class="material-symbols-outlined text-lg">send</span> Monetize Telegram
+                    <li><a href="{{ $localeService->localizedPath('/payment-proof') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
+                        <span class="material-symbols-outlined text-lg">verified</span> {{ __('seo.nav.payment_proof') }}
                     </a></li>
-                    <li><a href="{{ route('seo.comparison', 'ouo-io') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
-                        <span class="material-symbols-outlined text-lg">compare_arrows</span> Alternatives
+                    <li><a href="{{ $localeService->localizedPath('/advertising-rates') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
+                        <span class="material-symbols-outlined text-lg">campaign</span> {{ __('seo.nav.advertising_rates') }}
                     </a></li>
-                    <li><a href="{{ route('api.documentation') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
-                        <span class="material-symbols-outlined text-lg">api</span> API Documentation
+                    <li><a href="{{ $localeService->localizedPath('/monetize') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
+                        <span class="material-symbols-outlined text-lg">monetization_on</span> {{ __('seo.nav.monetize') }}
                     </a></li>
-                    <li><a href="{{ url('/feedback') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
-                        <span class="material-symbols-outlined text-lg">lightbulb</span> Feedback &amp; Roadmap
+                    <li><a href="{{ $localeService->localizedPath('/alternatives') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
+                        <span class="material-symbols-outlined text-lg">compare_arrows</span> {{ __('seo.nav.alternatives') }}
+                    </a></li>
+                    <li><a href="{{ $localeService->localizedPath('/faq') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
+                        <span class="material-symbols-outlined text-lg">help</span> {{ __('seo.nav.faq') }}
                     </a></li>
                     @if(setting('blog_enabled', true))
-                    <li><a href="{{ route('blog.index') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
-                        <span class="material-symbols-outlined text-lg">article</span> Blog
+                    <li><a href="{{ $localeService->localizedUrl('blog.index') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
+                        <span class="material-symbols-outlined text-lg">article</span> {{ __('seo.nav.blog') }}
                     </a></li>
                     @endif
                 </ul>
@@ -80,65 +86,98 @@
 
             <!-- Company & Legal Column -->
             <div>
-                <h4 class="text-white font-bold text-lg mb-6">Company &amp; Legal</h4>
+                <h4 class="text-white font-bold text-lg mb-6">{{ __('seo.footer.company_legal') }}</h4>
                 <ul class="space-y-3.5 text-base text-gray-400">
-                    <li><a href="{{ url('/page/about') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
-                        <span class="material-symbols-outlined text-lg">info</span> About
+                    <li><a href="{{ $localeService->localizedUrl('api.documentation') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
+                        <span class="material-symbols-outlined text-lg">api</span> {{ __('seo.nav.api_documentation') }}
                     </a></li>
-                    <li><a href="{{ url('/contact') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
-                        <span class="material-symbols-outlined text-lg">mail</span> Contact
+                    <li><a href="{{ $localeService->localizedPath('/feedback') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
+                        <span class="material-symbols-outlined text-lg">lightbulb</span> {{ __('seo.nav.feedback') }}
+                    </a></li>
+                    <li><a href="{{ $localeService->localizedUrl('page.show', ['slug' => 'about']) }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
+                        <span class="material-symbols-outlined text-lg">info</span> {{ __('seo.footer.about') }}
+                    </a></li>
+                    <li><a href="{{ $localeService->localizedPath('/contact') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
+                        <span class="material-symbols-outlined text-lg">mail</span> {{ __('seo.footer.contact') }}
                     </a></li>
                     <li><a href="{{ url('/dmca') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
-                        <span class="material-symbols-outlined text-lg">report</span> Report DMCA
+                        <span class="material-symbols-outlined text-lg">report</span> {{ __('seo.footer.dmca') }}
                     </a></li>
-                    <li><a href="{{ route('privacy.policy') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
-                        <span class="material-symbols-outlined text-lg">privacy_tip</span> Privacy Policy
+                    <li><a href="{{ $localeService->localizedUrl('privacy.policy') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
+                        <span class="material-symbols-outlined text-lg">privacy_tip</span> {{ __('seo.footer.privacy_policy') }}
                     </a></li>
-                    <li><a href="{{ route('terms.of.service') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
-                        <span class="material-symbols-outlined text-lg">gavel</span> Terms of Service
+                    <li><a href="{{ $localeService->localizedUrl('terms.of.service') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
+                        <span class="material-symbols-outlined text-lg">gavel</span> {{ __('seo.footer.terms_of_service') }}
                     </a></li>
-                    <li><a href="{{ route('cookie.policy') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
-                        <span class="material-symbols-outlined text-lg">cookie</span> Cookie Policy
+                    <li><a href="{{ $localeService->localizedUrl('cookie.policy') }}" class="hover:text-electric-blue transition-colors flex items-center gap-2">
+                        <span class="material-symbols-outlined text-lg">cookie</span> {{ __('seo.footer.cookie_policy') }}
                     </a></li>
                 </ul>
             </div>
 
-            <!-- Stats Column -->
+            <!-- Reliability & Stats Column -->
             @if(setting('display_homepage_stats', true))
             <div>
-                <h4 class="text-white font-bold text-lg mb-6">Statistics</h4>
+                <h4 class="text-white font-bold text-lg mb-6">{{ __('seo.footer.statistics') }}</h4>
+                @php
+                    $footerCounts = cache()->remember('public_footer_stats_v1', 300, fn () => [
+                        'users' => \App\Models\User::count(),
+                        'links' => \App\Models\Link::count(),
+                        'clicks' => \App\Models\LinkClick::count(),
+                    ]);
+                    $totalUsers = (int) $footerCounts['users'] + (int) setting('fake_users_base', 0);
+                    $totalLinks = (int) $footerCounts['links'] + (int) setting('fake_links_base', 0);
+                    $totalClicks = (int) $footerCounts['clicks'] + (int) setting('fake_clicks_base', 0);
+                    $hasSubstantialTotals = ($totalUsers >= 1000 && $totalLinks >= 1000 && $totalClicks >= 1000);
+                @endphp
+                @if($hasSubstantialTotals)
                 <ul class="space-y-4 text-base text-gray-400">
-                    @php
-                        $footerCounts = cache()->remember('public_footer_stats_v1', 300, fn () => [
-                            'users' => \App\Models\User::count(),
-                            'links' => \App\Models\Link::count(),
-                            'clicks' => \App\Models\LinkClick::count(),
-                        ]);
-                        $totalUsers = (int) $footerCounts['users'] + (int) setting('fake_users_base', 0);
-                        $totalLinks = (int) $footerCounts['links'] + (int) setting('fake_links_base', 0);
-                        $totalClicks = (int) $footerCounts['clicks'] + (int) setting('fake_clicks_base', 0);
-                    @endphp
                     <li class="flex items-center gap-2">
                         <span class="material-symbols-outlined text-lg text-electric-blue">group</span>
-                        <span class="text-white font-semibold">{{ number_format($totalUsers) }}</span> {{ \Illuminate\Support\Str::plural('Publisher', $totalUsers) }}
+                        <span class="text-white font-semibold">{{ number_format($totalUsers) }}</span> {{ __('seo.footer.publishers_label') }}
                     </li>
                     <li class="flex items-center gap-2">
                         <span class="material-symbols-outlined text-lg text-bright-magenta">link</span>
-                        <span class="text-white font-semibold">{{ number_format($totalLinks) }}</span> {{ \Illuminate\Support\Str::plural('Link', $totalLinks) }}
+                        <span class="text-white font-semibold">{{ number_format($totalLinks) }}</span> {{ __('seo.footer.links_label') }}
                     </li>
                     <li class="flex items-center gap-2">
                         <span class="material-symbols-outlined text-lg text-electric-blue">touch_app</span>
-                        <span class="text-white font-semibold">{{ number_format($totalClicks) }}</span> {{ \Illuminate\Support\Str::plural('Click', $totalClicks) }}
+                        <span class="text-white font-semibold">{{ number_format($totalClicks) }}</span> {{ __('seo.footer.clicks_label') }}
                     </li>
                 </ul>
+                @else
+                <ul class="space-y-4 text-base text-gray-400">
+                    <li class="flex items-start gap-2.5">
+                        <span class="material-symbols-outlined text-lg text-electric-blue mt-0.5">bolt</span>
+                        <div>
+                            <span class="text-white font-semibold block">{{ __('seo.footer.uptime_metric') }}</span>
+                            <span class="text-xs text-gray-500">{{ __('seo.footer.uptime_desc') }}</span>
+                        </div>
+                    </li>
+                    <li class="flex items-start gap-2.5">
+                        <span class="material-symbols-outlined text-lg text-bright-magenta mt-0.5">public</span>
+                        <div>
+                            <span class="text-white font-semibold block">{{ __('seo.footer.countries_metric') }}</span>
+                            <span class="text-xs text-gray-500">{{ __('seo.footer.countries_desc') }}</span>
+                        </div>
+                    </li>
+                    <li class="flex items-start gap-2.5">
+                        <span class="material-symbols-outlined text-lg text-electric-blue mt-0.5">schedule</span>
+                        <div>
+                            <span class="text-white font-semibold block">{{ __('seo.footer.payouts_metric') }}</span>
+                            <span class="text-xs text-gray-500">{{ __('seo.footer.payouts_desc') }}</span>
+                        </div>
+                    </li>
+                </ul>
+                @endif
                 <div class="mt-6">
                     @auth
                         <a href="{{ route('dashboard') }}" class="inline-flex items-center gap-2 text-sm font-semibold text-electric-blue hover:text-white transition-colors">
-                            <span class="material-symbols-outlined text-base">dashboard</span> Go to Dashboard →
+                            <span class="material-symbols-outlined text-base">dashboard</span> {{ __('seo.footer.go_to_dashboard') }} →
                         </a>
                     @else
                         <a href="{{ route('register') }}" class="inline-flex items-center gap-2 text-sm font-semibold text-electric-blue hover:text-white transition-colors">
-                            <span class="material-symbols-outlined text-base">person_add</span> Get Started Free →
+                            <span class="material-symbols-outlined text-base">person_add</span> {{ __('seo.footer.get_started_free') }} →
                         </a>
                     @endauth
                 </div>
@@ -146,20 +185,36 @@
             @endif
         </div>
 
+        <!-- Language Switcher Strip -->
+        <div class="border-t border-gray-900 pt-6 pb-6 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs uppercase tracking-wider text-gray-500 mr-2">{{ __('seo.nav.language') }}:</span>
+                @foreach($allLocales as $locCode => $locMeta)
+                <a href="{{ $localeService->localizedCurrentUrl($locCode) }}"
+                   hreflang="{{ $locMeta['hreflang'] }}"
+                   class="px-2.5 py-1 rounded-lg text-xs font-medium transition-colors {{ $locCode === $currentLocale ? 'bg-electric-blue/15 text-electric-blue border border-electric-blue/40' : 'text-gray-400 hover:text-white bg-gray-900/70 border border-gray-800' }}">
+                    {{ $locMeta['native'] }}
+                </a>
+                @endforeach
+            </div>
+        </div>
+
         <div class="border-t border-gray-900 pt-8 flex flex-col md:flex-row justify-between items-center gap-4">
-            <p class="text-gray-500 text-base">© {{ date('Y') }} {{ $siteName }}. All rights reserved.</p>
+            <p class="text-gray-500 text-base">© {{ date('Y') }} {{ $siteName }}. {{ __('seo.footer.all_rights_reserved') }}</p>
             <div class="flex flex-wrap items-center justify-center gap-5 text-sm sm:text-base text-gray-500">
-                <a href="{{ url('/page/about') }}" class="hover:text-gray-300 transition-colors">About</a>
+                <a href="{{ $localeService->localizedPath('/faq') }}" class="hover:text-gray-300 transition-colors">{{ __('seo.nav.faq') }}</a>
                 <span class="text-gray-800">•</span>
-                <a href="{{ url('/contact') }}" class="hover:text-gray-300 transition-colors">Contact</a>
+                <a href="{{ $localeService->localizedPath('/payment-proof') }}" class="hover:text-gray-300 transition-colors">{{ __('seo.nav.payment_proof') }}</a>
+                <span class="text-gray-800">•</span>
+                <a href="{{ $localeService->localizedPath('/contact') }}" class="hover:text-gray-300 transition-colors">{{ __('seo.footer.contact') }}</a>
                 <span class="text-gray-800">•</span>
                 <a href="{{ url('/dmca') }}" class="hover:text-gray-300 transition-colors">DMCA</a>
                 <span class="text-gray-800">•</span>
-                <a href="{{ route('privacy.policy') }}" class="hover:text-gray-300 transition-colors">Privacy</a>
+                <a href="{{ $localeService->localizedUrl('privacy.policy') }}" class="hover:text-gray-300 transition-colors">{{ __('seo.footer.privacy') }}</a>
                 <span class="text-gray-800">•</span>
-                <a href="{{ route('terms.of.service') }}" class="hover:text-gray-300 transition-colors">Terms</a>
+                <a href="{{ $localeService->localizedUrl('terms.of.service') }}" class="hover:text-gray-300 transition-colors">{{ __('seo.footer.terms') }}</a>
                 <span class="text-gray-800">•</span>
-                <a href="{{ route('cookie.policy') }}" class="hover:text-gray-300 transition-colors">Cookies</a>
+                <a href="{{ $localeService->localizedUrl('cookie.policy') }}" class="hover:text-gray-300 transition-colors">{{ __('seo.footer.cookies') }}</a>
             </div>
         </div>
     </div>

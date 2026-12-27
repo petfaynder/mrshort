@@ -48,8 +48,10 @@ class Link extends Model
             'verify-email', 'confirm-password', 'password', 'email', 'verify', 'confirm',
             'link', 'links', 'go', 'guest', 'dmca', 'payment', 'tutorial', 'stats',
             'quick', 'ads', 'alternatives', 'monetize', 'cpm-calculator', 'payout-rates',
+            'faq', 'payment-proof', 'advertising-rates', 'sitemaps',
             'privacy-policy', 'terms-of-service', 'cookie-policy', 'api-documentation',
-            'sitemap.xml', 'robots.txt', 'llms.txt', 'indexnow-key.txt', 'up',
+            'sitemap.xml', 'image-sitemap.xml', 'robots.txt', 'llms.txt', 'llms-full.txt', 'indexnow-key.txt', 'up',
+            'en', 'tr', 'es', 'pt', 'de', 'fr', 'ar', 'hi',
         ];
     }
 

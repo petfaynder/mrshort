@@ -1,34 +1,20 @@
+@php
+    $localeService = app(\App\Services\Seo\SeoLocaleService::class);
+    $currentLocale = $localeService->currentLocale();
+    $isRtl = $localeService->isRtl($currentLocale);
+    $isIndexPage = $isIndex ?? false;
+    $resolvedCanonical = $canonicalUrl ?? $localeService->localizedCurrentUrl($currentLocale);
+@endphp
 <!DOCTYPE html>
-<html class="dark" lang="en">
+<html class="dark" lang="{{ $currentLocale }}" dir="{{ $isRtl ? 'rtl' : 'ltr' }}">
 <head>
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    @php
-        $isIndexPage = $isIndex ?? false;
-        $faqEntities = collect($data['faqs'])->map(fn ($f) => [
-            '@type' => 'Question',
-            'name' => $f['q'],
-            'acceptedAnswer' => ['@type' => 'Answer', 'text' => $f['a']],
-        ])->toArray();
-
-        $schemas = [
-            [
-                '@type' => 'BreadcrumbList',
-                'itemListElement' => [
-                    ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => url('/')],
-                    ['@type' => 'ListItem', 'position' => 2, 'name' => $isIndexPage ? 'Monetize Traffic Channels' : $data['title'], 'item' => url()->current()],
-                ],
-            ],
-            [
-                '@type' => 'FAQPage',
-                'mainEntity' => $faqEntities,
-            ],
-        ];
-    @endphp
     <x-seo-head
-        :title="($isIndexPage ? 'Monetize Telegram, YouTube & WordPress Links' : $data['title']) . ' - ' . $siteName"
-        :description="$data['subtitle']"
-        :schemas="$schemas"
+        :title="($isIndexPage ? __('seo.monetize.hub_title') : $data['title']) . ' - ' . $siteName"
+        :description="$isIndexPage ? __('seo.monetize.hub_subtitle') : $data['subtitle']"
+        :canonical="$resolvedCanonical"
+        :schemas="$schemas ?? []"
     />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet"/>
@@ -39,34 +25,46 @@
 
     <main class="pt-32 pb-24 px-4 sm:px-8">
         <div class="max-w-5xl mx-auto">
+            <nav class="mb-6" aria-label="Breadcrumb">
+                <ol class="flex items-center gap-2 text-sm text-gray-400">
+                    <li><a href="{{ $localeService->localizedUrl('home') }}" class="hover:text-electric-blue transition-colors">Home</a></li>
+                    <li><span class="text-gray-600">/</span></li>
+                    <li><a href="{{ $localeService->localizedUrl('seo.monetize.index') }}" class="hover:text-electric-blue transition-colors">{{ __('seo.nav.monetize') }}</a></li>
+                    @if(!$isIndexPage)
+                    <li><span class="text-gray-600">/</span></li>
+                    <li class="text-white">{{ ucwords(str_replace('-', ' ', $data['slug'])) }}</li>
+                    @endif
+                </ol>
+            </nav>
+
             <div class="mb-14">
                 <span class="inline-flex items-center px-4 py-1.5 rounded-full text-xs font-mono tracking-widest uppercase bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 mb-6">
-                    {{ $isIndexPage ? 'CREATOR MONETIZATION GUIDES' : $data['badge'] }}
+                    {{ $isIndexPage ? __('seo.monetize.badge') : $data['badge'] }}
                 </span>
                 <h1 class="text-4xl sm:text-6xl font-bold tracking-tight mb-6 leading-tight">
-                    {{ $isIndexPage ? 'Monetize Every Creator Channel' : $data['title'] }}
+                    {{ $isIndexPage ? __('seo.monetize.hub_title') : $data['title'] }}
                 </h1>
-                <p class="text-xl text-gray-300 max-w-3xl mb-8">{{ $data['subtitle'] }}</p>
+                <p class="text-xl text-gray-300 max-w-3xl mb-8">{{ $isIndexPage ? __('seo.monetize.hub_subtitle') : $data['subtitle'] }}</p>
                 <div class="flex flex-wrap gap-4">
                     <a href="{{ route('register') }}" class="px-7 py-4 rounded-xl bg-gradient-to-r from-electric-blue to-indigo-600 font-bold text-white hover:opacity-95 transition">
-                        Start Monetizing Now →
+                        {{ __('seo.monetize.start_cta') }} →
                     </a>
-                    <a href="{{ url('/cpm-calculator') }}" class="px-7 py-4 rounded-xl bg-white/5 border border-white/15 font-semibold text-white hover:bg-white/10 transition">
-                        Estimate Your Earnings
+                    <a href="{{ $localeService->localizedUrl('seo.cpm-calculator') }}" class="px-7 py-4 rounded-xl bg-white/5 border border-white/15 font-semibold text-white hover:bg-white/10 transition">
+                        {{ __('seo.nav.cpm_calculator') }}
                     </a>
                 </div>
             </div>
 
             @if($isIndexPage)
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-16">
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-16">
                     @foreach($allChannels as $slug => $ch)
-                        <a href="{{ route('seo.monetize', $slug) }}" class="p-7 rounded-3xl bg-white/[0.03] border border-white/10 hover:border-emerald-500/40 transition flex flex-col justify-between">
+                        <a href="{{ $localeService->localizedUrl('seo.monetize', ['channel' => $slug]) }}" class="p-7 rounded-3xl bg-white/[0.03] border border-white/10 hover:border-emerald-500/40 transition flex flex-col justify-between">
                             <div>
                                 <span class="text-xs font-mono text-emerald-400 uppercase tracking-wider">{{ $ch['badge'] }}</span>
                                 <h2 class="text-xl font-bold text-white mt-2 mb-3">{{ $ch['title'] }}</h2>
                                 <p class="text-gray-400 text-sm leading-relaxed">{{ $ch['subtitle'] }}</p>
                             </div>
-                            <span class="mt-5 text-sm font-semibold text-cyan-300">Read Channel Playbook →</span>
+                            <span class="mt-5 text-sm font-semibold text-cyan-300">{{ __('seo.monetize.explore_cta') }} →</span>
                         </a>
                     @endforeach
                 </div>
@@ -99,7 +97,7 @@
 
             {{-- FAQs --}}
             <div class="mb-14">
-                <h2 class="text-2xl font-bold text-white mb-6">Frequently Asked Questions</h2>
+                <h2 class="text-2xl font-bold text-white mb-6">{{ __('seo.nav.faq') }}</h2>
                 <div class="space-y-4">
                     @foreach($data['faqs'] as $faq)
                         <div class="p-6 rounded-2xl bg-white/[0.03] border border-white/10">
@@ -114,7 +112,7 @@
             <div class="border-t border-white/10 pt-8 flex flex-wrap gap-3">
                 @foreach($allChannels as $slug => $ch)
                     @if($isIndexPage || $slug !== $data['slug'])
-                        <a href="{{ route('seo.monetize', $slug) }}" class="px-4 py-2 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-sm text-gray-300 transition">
+                        <a href="{{ $localeService->localizedUrl('seo.monetize', ['channel' => $slug]) }}" class="px-4 py-2 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-sm text-gray-300 transition">
                             {{ $ch['title'] }} →
                         </a>
                     @endif

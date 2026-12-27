@@ -1,6 +1,6 @@
 <x-filament-panels::page>
     {{-- KPI Strip --}}
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
         <div class="rounded-xl p-4 bg-white dark:bg-[#101726] border border-gray-200 dark:border-white/10">
             <p class="text-xs font-medium text-gray-500 dark:text-gray-400">Yayındaki Blog Yazıları</p>
             <p class="text-2xl font-bold font-mono mt-1 text-gray-900 dark:text-white">{{ number_format($stats['published_posts']) }}</p>
@@ -17,7 +17,53 @@
             <p class="text-xs font-medium text-gray-500 dark:text-gray-400">Çözülmemiş 404 Kaydı</p>
             <p class="text-2xl font-bold font-mono mt-1 {{ $stats['unresolved_404'] > 0 ? 'text-amber-500' : 'text-emerald-500' }}">{{ number_format($stats['unresolved_404']) }}</p>
         </div>
+        <div class="rounded-xl p-4 bg-white dark:bg-[#101726] border border-gray-200 dark:border-white/10">
+            <p class="text-xs font-medium text-gray-500 dark:text-gray-400">Son Teknik SEO Skoru</p>
+            @if($latestAudit)
+                <p class="text-2xl font-bold font-mono mt-1 {{ $latestAudit->overall_score >= 85 ? 'text-emerald-500' : ($latestAudit->overall_score >= 65 ? 'text-amber-500' : 'text-rose-500') }}">
+                    {{ $latestAudit->overall_score }}/100
+                </p>
+                <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                    {{ $latestAudit->pages_scanned }} sayfa • {{ $latestAudit->open_issues_count }} açık sorun
+                </p>
+            @else
+                <p class="text-sm font-medium mt-2 text-gray-500 dark:text-gray-400">Henüz çalıştırılmadı</p>
+            @endif
+        </div>
     </div>
+
+    {{-- Latest Technical SEO Audit Summary Card --}}
+    @if($latestAudit)
+        <x-filament::section heading="Son Teknik SEO Denetimi Özeti" icon="heroicon-o-shield-check" class="mb-6">
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-4">
+                @php
+                    $scoreLabels = [
+                        'meta' => ['label' => 'Meta Etiketler', 'max' => 20],
+                        'content' => ['label' => 'İçerik & Hiyerarşi', 'max' => 20],
+                        'media' => ['label' => 'Görsel & OG', 'max' => 15],
+                        'schema' => ['label' => 'JSON-LD Şema', 'max' => 15],
+                        'crawl' => ['label' => 'Tarama & 404/Link', 'max' => 15],
+                        'compliance' => ['label' => 'Kalite & Uyum', 'max' => 15],
+                    ];
+                @endphp
+                @foreach($scoreLabels as $dimKey => $meta)
+                    @php $val = (int) ($latestAudit->scores[$dimKey] ?? 0); @endphp
+                    <div class="rounded-lg p-3 bg-gray-50 dark:bg-white/[0.03] border border-gray-200 dark:border-white/10">
+                        <p class="text-[11px] text-gray-500 dark:text-gray-400">{{ $meta['label'] }}</p>
+                        <p class="text-lg font-bold font-mono text-gray-900 dark:text-white mt-0.5">{{ $val }}/{{ $meta['max'] }}</p>
+                    </div>
+                @endforeach
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
+                <span>
+                    Kaynak: <strong class="text-gray-700 dark:text-gray-200">{{ strtoupper($latestAudit->trigger_source) }}</strong> •
+                    Otomatik Onarılan: <strong class="text-emerald-500">{{ $latestAudit->auto_fixed_count }}</strong> •
+                    Süre: <strong class="font-mono">{{ $latestAudit->duration_ms }} ms</strong>
+                </span>
+                <span>{{ $latestAudit->created_at?->diffForHumans() }}</span>
+            </div>
+        </x-filament::section>
+    @endif
 
     {{-- Live Technical SEO & GEO Endpoints --}}
     <div class="rounded-xl p-4 mb-6 bg-white dark:bg-[#101726] border border-gray-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-3">
@@ -46,6 +92,49 @@
             </x-filament::button>
         </div>
     </form>
+
+    {{-- Topic Clusters Overview --}}
+    <x-filament::section heading="Konu Kümeleri (Topic Clusters & Otorite Haritası)" icon="heroicon-o-squares-2x2" class="mb-8">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+                <thead>
+                    <tr class="border-b border-gray-200 dark:border-white/10 text-xs uppercase text-gray-500 dark:text-gray-400">
+                        <th class="py-2.5 pr-4">Konu Kümesi</th>
+                        <th class="py-2.5 pr-4">Ana Rehber (Pillar)</th>
+                        <th class="py-2.5 pr-4">Destek Yazıları</th>
+                        <th class="py-2.5">Toplam Yazı</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-200/70 dark:divide-white/5">
+                    @foreach($clusters as $cluster)
+                        <tr>
+                            <td class="py-3 pr-4">
+                                <span class="font-semibold text-gray-900 dark:text-white">{{ $cluster['label'] }}</span>
+                                <span class="block text-xs font-mono text-gray-500 dark:text-gray-400">{{ $cluster['key'] }}</span>
+                            </td>
+                            <td class="py-3 pr-4">
+                                @if($cluster['pillar'])
+                                    <a href="{{ route('blog.show', $cluster['pillar']['slug']) }}" target="_blank" class="text-indigo-400 hover:underline font-medium">
+                                        {{ $cluster['pillar']['title'] }}
+                                    </a>
+                                @else
+                                    <span class="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-amber-500/15 text-amber-400">
+                                        Pillar Bekleniyor
+                                    </span>
+                                @endif
+                            </td>
+                            <td class="py-3 pr-4 font-mono text-xs text-gray-700 dark:text-gray-300">
+                                {{ $cluster['supports_count'] }} destek yazısı
+                            </td>
+                            <td class="py-3 font-mono text-xs font-semibold text-gray-900 dark:text-white">
+                                {{ $cluster['total_posts'] }}
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </x-filament::section>
 
     {{-- Recent Autonomous Runs Log --}}
     <x-filament::section heading="Otonom Blog Çalışma Günlüğü (Son 15 Koşu)" icon="heroicon-o-clock">
@@ -87,7 +176,7 @@
                                 </td>
                                 <td class="py-3 pr-4 font-mono text-xs text-gray-600 dark:text-gray-300">{{ $log->model_used ?: '-' }}</td>
                                 <td class="py-3 pr-4 font-mono text-xs text-gray-600 dark:text-gray-300">
-                                    {{ number_format($log->word_count) }}w • {{ $log->visuals_embedded }} görsel
+                                    {{ number_format($log->word_count) }} kelime • {{ $log->visuals_embedded }} görsel
                                 </td>
                                 <td class="py-3 pr-4 text-xs">
                                     {{ $log->indexnow_sent ? '✓ Gönderildi' : '—' }}

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\BlogCategory;
 use App\Models\BlogPost;
 use App\Models\BlogVisualAsset;
 use App\Models\Link;
@@ -10,6 +11,7 @@ use App\Models\SeoRedirect;
 use App\Models\SiteSetting;
 use App\Models\User;
 use App\Services\Seo\SeoBlogAutopilotService;
+use App\Services\Seo\SeoSitemapService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -46,23 +48,105 @@ class ModernizationAndSeoTest extends TestCase
 
     public function test_technical_seo_endpoints_and_high_intent_landing_pages_work(): void
     {
+        SeoSitemapService::forgetCaches();
+
+        $category = BlogCategory::create([
+            'name' => 'Monetization Guides',
+            'slug' => 'monetization-guides',
+            'is_active' => true,
+        ]);
+
+        $post = BlogPost::create([
+            'category_id' => $category->id,
+            'title' => 'How to Monetize Short Links in 2026',
+            'slug' => 'how-to-monetize-short-links-2026',
+            'locale' => 'en',
+            'excerpt' => 'Complete guide to monetizing links.',
+            'content' => '<h2>Introduction</h2><p>Monetize links effectively with MRShort.</p>',
+            'featured_image' => '/images/blog-assets/mrshort-dashboard.png',
+            'is_published' => true,
+            'published_at' => now()->subMinute(),
+        ]);
+
+        // Modular <sitemapindex> at /sitemap.xml
         $this->get('/sitemap.xml')
             ->assertOk()
             ->assertHeader('Content-Type', 'application/xml; charset=utf-8')
-            ->assertSee('/cpm-calculator')
-            ->assertSee('/alternatives/ouo-io')
-            ->assertSee('/monetize/telegram');
+            ->assertSee('<sitemapindex', false)
+            ->assertSee('/sitemaps/static.xml', false)
+            ->assertSee('/sitemaps/alternatives.xml', false)
+            ->assertSee('/sitemaps/monetize.xml', false)
+            ->assertSee('/sitemaps/blogs.xml', false)
+            ->assertSee('/image-sitemap.xml', false);
+
+        // Segment sitemaps with individual URLs & xhtml:link hreflang
+        $this->get('/sitemaps/static.xml')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/xml; charset=utf-8')
+            ->assertSee('/payout-rates', false)
+            ->assertSee('/cpm-calculator', false)
+            ->assertSee('/faq', false)
+            ->assertSee('/payment-proof', false)
+            ->assertSee('/advertising-rates', false)
+            ->assertSee('xhtml:link', false)
+            ->assertSee('hreflang="x-default"', false);
+
+        $this->get('/sitemaps/alternatives.xml')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/xml; charset=utf-8')
+            ->assertSee('/alternatives/ouo-io', false)
+            ->assertSee('/alternatives/cuty-io', false)
+            ->assertSee('/alternatives/shrinkearn', false)
+            ->assertSee('/alternatives/adf-ly', false)
+            ->assertSee('xhtml:link', false)
+            ->assertSee('hreflang="tr"', false);
+
+        $this->get('/sitemaps/monetize.xml')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/xml; charset=utf-8')
+            ->assertSee('/monetize/telegram', false)
+            ->assertSee('/monetize/discord', false)
+            ->assertSee('/monetize/whatsapp', false)
+            ->assertSee('/monetize/tiktok', false)
+            ->assertSee('/monetize/file-sharing', false)
+            ->assertSee('xhtml:link', false)
+            ->assertSee('hreflang="ar"', false);
+
+        $this->get('/sitemaps/blogs.xml')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/xml; charset=utf-8')
+            ->assertSee('/blog', false)
+            ->assertSee('/blog/' . $post->slug, false)
+            ->assertSee('xhtml:link', false)
+            ->assertSee('hreflang="en"', false);
+
+        // Image sitemap with PNG images
+        $this->get('/image-sitemap.xml')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/xml; charset=utf-8')
+            ->assertSee('<image:image>', false)
+            ->assertSee('/images/og/mrshort-og-default.png', false)
+            ->assertSee('/images/blog-assets/mrshort-dashboard.png', false)
+            ->assertDontSee('.svg', false);
 
         $this->get('/robots.txt')
             ->assertOk()
             ->assertSee('Disallow: /admin')
             ->assertSee('Disallow: /link/')
-            ->assertSee('Sitemap:');
+            ->assertSee('Sitemap:')
+            ->assertSee('/image-sitemap.xml');
 
         $this->get('/llms.txt')
             ->assertOk()
             ->assertSee('Core Platform Facts')
-            ->assertSee('/cpm-calculator');
+            ->assertSee('/cpm-calculator')
+            ->assertSee('/payment-proof')
+            ->assertSee('/faq');
+
+        $this->get('/llms-full.txt')
+            ->assertOk()
+            ->assertSee('Comprehensive Platform')
+            ->assertSee('/advertising-rates');
 
         $this->get('/indexnow-key.txt')
             ->assertOk();
@@ -70,6 +154,9 @@ class ModernizationAndSeoTest extends TestCase
         $this->get('/cpm-calculator')->assertOk()->assertSee('CPM Earnings');
         $this->get('/alternatives/ouo-io')->assertOk()->assertSee('Ouo.io');
         $this->get('/monetize/telegram')->assertOk()->assertSee('Telegram');
+        $this->get('/faq')->assertOk()->assertSee('Frequently Asked');
+        $this->get('/payment-proof')->assertOk()->assertSee('Payment Proof');
+        $this->get('/advertising-rates')->assertOk()->assertSee('Advertising');
     }
 
     public function test_seo_redirect_middleware_and_noindex_header(): void
@@ -163,9 +250,16 @@ class ModernizationAndSeoTest extends TestCase
         $this->assertNotNull($post);
         $this->assertTrue($post->is_published);
         $this->assertNotNull($post->published_at);
+        $this->assertSame('en', $post->locale);
+        $this->assertNotEmpty($post->topic_key);
+        $this->assertNotEmpty($post->focus_keyword);
+        $this->assertNotEmpty($post->cluster_key);
+        $this->assertStringEndsWith('.png', (string) $post->featured_image);
         $this->assertStringContainsString('<figure', $post->content);
         $this->assertStringContainsString('/images/blog-assets/', $post->content);
-        $this->assertGreaterThanOrEqual(5, BlogVisualAsset::count());
+        $this->assertStringContainsString('.png', $post->content);
+        $this->assertStringNotContainsString('.svg', $post->content);
+        $this->assertGreaterThanOrEqual(6, BlogVisualAsset::count());
     }
 
     public function test_modernized_filament_admin_panel_and_clusters_render_cleanly(): void
@@ -183,14 +277,24 @@ class ModernizationAndSeoTest extends TestCase
         $this->actingAs($admin)
             ->get('/admin/seo-autopilot')
             ->assertOk()
-            ->assertSee('Tam Otomatik');
+            ->assertSee('Tam Otomatik')
+            ->assertSee('Konu Kümeleri')
+            ->assertSee('Teknik SEO Denetimi Başlat');
 
         $this->actingAs($admin)
             ->get('/admin/seo-redirects')
             ->assertOk();
 
         $this->actingAs($admin)
+            ->get('/admin/blog-posts')
+            ->assertOk();
+
+        $this->actingAs($admin)
             ->get('/admin/blog-visual-assets')
+            ->assertOk();
+
+        $this->actingAs($admin)
+            ->get('/admin/seo404-logs')
             ->assertOk();
     }
 }

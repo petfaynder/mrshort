@@ -138,6 +138,43 @@ class EnsureSystemDefaultsCommand extends Command
                 \App\Models\BlogPost::where('title', $d->title)->where('id', '!=', $d->keep_id)->delete();
             }
         }
+
+        // Seed/upgrade built-in BlogVisualAsset records & existing blog_posts from legacy .svg to real .png screenshots
+        if (Schema::hasTable('blog_visual_assets')) {
+            app(\App\Services\Seo\SeoBlogAutopilotService::class)->ensureDefaultVisualAssets();
+
+            $legacyMap = [
+                '/images/blog-assets/mrshort-homepage.svg' => '/images/blog-assets/mrshort-homepage.png',
+                '/images/blog-assets/mrshort-dashboard.svg' => '/images/blog-assets/mrshort-dashboard.png',
+                '/images/blog-assets/mrshort-payout-rates.svg' => '/images/blog-assets/mrshort-payout-rates.png',
+                '/images/blog-assets/mrshort-tools.svg' => '/images/blog-assets/mrshort-tools.png',
+                '/images/blog-assets/mrshort-gamification.svg' => '/images/blog-assets/mrshort-gamification.png',
+            ];
+
+            foreach ($legacyMap as $svgPath => $pngPath) {
+                if (!file_exists(public_path(ltrim($pngPath, '/')))) {
+                    continue;
+                }
+
+                \App\Models\BlogVisualAsset::where('image_path', $svgPath)->update(['image_path' => $pngPath]);
+
+                if (Schema::hasTable('blog_posts')) {
+                    \App\Models\BlogPost::where('featured_image', $svgPath)
+                        ->orWhere('featured_image', ltrim($svgPath, '/'))
+                        ->update(['featured_image' => $pngPath]);
+
+                    \App\Models\BlogPost::where('content', 'like', '%' . $svgPath . '%')
+                        ->get(['id', 'content'])
+                        ->each(function (\App\Models\BlogPost $post) use ($svgPath, $pngPath): void {
+                            $updated = str_replace($svgPath, $pngPath, (string) $post->content);
+                            if ($updated !== $post->content) {
+                                $post->update(['content' => $updated]);
+                            }
+                        });
+                }
+            }
+        }
+
         if (Schema::hasTable('link_suggestions') && LinkSuggestion::count() === 0) {
             $this->runSeeder(LinkSuggestionSeeder::class);
             $this->info('Seeded link suggestions.');
@@ -150,6 +187,7 @@ class EnsureSystemDefaultsCommand extends Command
         }
 
         SiteSetting::clearCache();
+        \App\Services\Seo\SeoSitemapService::forgetCaches();
         $this->info('System baseline defaults verified.');
 
         return self::SUCCESS;

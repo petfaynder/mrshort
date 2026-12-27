@@ -1,22 +1,27 @@
 @php
     $siteName = setting('site_name') ?: (config('app.name') && config('app.name') !== 'Laravel' ? config('app.name') : 'MRShort');
     $apiBaseUrl = url('/api');
-    $apiSchemas = [[
-        '@type' => 'BreadcrumbList',
-        'itemListElement' => [
-            ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => url('/')],
-            ['@type' => 'ListItem', 'position' => 2, 'name' => 'API Documentation', 'item' => route('api.documentation')],
-        ],
-    ]];
+    $localeService = app(\App\Services\Seo\SeoLocaleService::class);
+    $schemaBuilder = app(\App\Services\Seo\SeoSchemaBuilder::class);
+    $currentLocale = $localeService->currentLocale();
+    $isRtl = $localeService->isRtl($currentLocale);
+    $canonicalUrl = $localeService->localizedUrl('api.documentation');
+    $apiSchemas = [
+        $schemaBuilder->breadcrumb([
+            ['name' => 'Home', 'url' => $localeService->localizedUrl('home')],
+            ['name' => __('seo.nav.api_documentation'), 'url' => $canonicalUrl],
+        ]),
+    ];
 @endphp
 <!DOCTYPE html>
-<html class="dark" lang="en">
+<html class="dark" lang="{{ $currentLocale }}" dir="{{ $isRtl ? 'rtl' : 'ltr' }}">
 <head>
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
     <x-seo-head
         :title="'Developer & Telegram Bot API Documentation - ' . $siteName"
         :description="$siteName . ' API Documentation — Integrate REST link shortening, click analytics, and AdLinkFly / Telegram Bot Quick API endpoints into your apps.'"
+        :canonical="$canonicalUrl"
         :schemas="$apiSchemas"
     />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -422,7 +427,7 @@ GET {{ url('/api') }}?api=YOUR_API_TOKEN&amp;url=https://example.com</code></pre
             <!-- Support -->
             <div class="mt-12 text-center">
                 <p class="text-gray-400 mb-4">Need help integrating {{ $siteName }} into your bot or site?</p>
-                <a href="{{ url('/contact') }}" class="inline-flex items-center gap-2 text-cyan-400 hover:text-white transition-colors font-semibold">
+                <a href="{{ $localeService->localizedUrl('contact') }}" class="inline-flex items-center gap-2 text-cyan-400 hover:text-white transition-colors font-semibold">
                     <span class="material-symbols-outlined">mail</span>
                     Contact Developer Support
                 </a>

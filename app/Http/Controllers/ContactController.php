@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\CaptchaService;
 use App\Services\EmailService;
+use App\Services\Seo\SeoLocaleService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -86,7 +87,9 @@ class ContactController extends Controller
             ]);
         }
 
-        return redirect(url('/contact'))
+        $redirectUrl = app(SeoLocaleService::class)->localizedUrl('contact');
+
+        return redirect()->to($redirectUrl)
             ->with('success', 'Thank you! Your message has been received. Our support team will reply within 24 hours.');
     }
 }

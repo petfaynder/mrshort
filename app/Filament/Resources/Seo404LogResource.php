@@ -5,6 +5,7 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\Seo404LogResource\Pages;
 use App\Models\Seo404Log;
 use App\Models\SeoRedirect;
+use App\Services\Seo\SeoAuditService;
 use Filament\Forms;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
@@ -31,6 +32,7 @@ class Seo404LogResource extends Resource
     {
         return cache()->remember('admin_nav_unresolved_404', 120, function () {
             $count = static::getModel()::where('is_resolved', false)->count();
+
             return $count > 0 ? (string) $count : null;
         });
     }
@@ -61,7 +63,7 @@ class Seo404LogResource extends Resource
                     ->badge()
                     ->color(fn (int $state): string => $state >= 10 ? 'danger' : 'warning'),
                 Tables\Columns\TextColumn::make('referrer')
-                    ->label('Referrer')
+                    ->label('Yönlendiren (Referrer)')
                     ->limit(40)
                     ->placeholder('-'),
                 Tables\Columns\IconColumn::make('is_resolved')
@@ -88,7 +90,7 @@ class Seo404LogResource extends Resource
                     ->form([
                         Forms\Components\TextInput::make('to_url')
                             ->label('Hedef URL')
-                            ->default('/')
+                            ->default(fn (Seo404Log $record): string => app(SeoAuditService::class)->resolveSafeRedirectTarget((string) $record->path) ?? '/')
                             ->required()
                             ->maxLength(500),
                     ])
@@ -112,11 +114,11 @@ class Seo404LogResource extends Resource
                             ->send();
                     })
                     ->visible(fn (Seo404Log $record): bool => !$record->is_resolved),
-                Tables\Actions\DeleteAction::make(),
+                Tables\Actions\DeleteAction::make()->label('Sil'),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
+                    Tables\Actions\DeleteBulkAction::make()->label('Seçilenleri Sil'),
                 ]),
             ]);
     }

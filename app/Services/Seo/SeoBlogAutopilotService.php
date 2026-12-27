@@ -8,7 +8,6 @@ use App\Models\BlogVisualAsset;
 use App\Models\CpmRate;
 use App\Models\SeoAutopilotLog;
 use App\Models\User;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -17,120 +16,392 @@ use Illuminate\Support\Str;
 class SeoBlogAutopilotService
 {
     public function __construct(
-        protected IndexNowService $indexNow
+        protected IndexNowService $indexNow,
+        protected SeoContentQualityService $quality,
+        protected SeoTopicClusterService $clusters
     ) {}
 
     /**
-     * Curated high-intent topic blueprints tailored specifically to MrShort's business model.
+     * Curated 32+ high-intent topic blueprints tailored to MRShort's business model.
+     * Prioritizes foundational ShrinkMe-style Pillar guides first, followed by
+     * all 7 competitor migrations, all 7 creator monetization channels, API/tools, and safety guides.
      */
     public function topicPool(): array
     {
         $year = now()->year;
 
         return [
+            // --- Foundational Pillar Guides (Prioritized First) ---
             [
-                'topic' => "How to Monetize a Telegram Channel with Link Shorteners in {$year}",
-                'keyword' => 'monetize telegram channel links',
+                'topic_key' => 'how-to-earn-money-with-short-links',
+                'topic' => "How to Earn Money with Short Links in {$year}: Complete Publisher Guide",
+                'keyword' => 'how to earn money with short links',
+                'cluster_key' => 'competitor-migrations',
+                'is_pillar' => true,
                 'category' => 'Monetization Guides',
-                'visual_categories' => ['dashboard', 'gamification'],
+                'visual_categories' => ['homepage', 'dashboard'],
+                'recommended_visual_keys' => ['mrshort-homepage', 'mrshort-dashboard'],
                 'force_visual' => true,
             ],
             [
-                'topic' => "Highest Paying Link Shortener CPM Rates by Country ({$year} Breakdown)",
-                'keyword' => 'highest paying url shortener cpm rates',
+                'topic_key' => 'how-payout-rates-work',
+                'topic' => "How URL Shortener Payout Rates Work ({$year}): Tier-1 CPM, eCPM & Bonuses",
+                'keyword' => 'how url shortener payout rates work',
+                'cluster_key' => 'cpm-payout-optimization',
+                'is_pillar' => true,
+                'category' => 'CPM & Payouts',
+                'visual_categories' => ['payouts', 'calculator'],
+                'recommended_visual_keys' => ['mrshort-payout-rates', 'mrshort-cpm-calculator'],
+                'force_visual' => true,
+            ],
+            [
+                'topic_key' => 'ways-to-get-more-paid-views',
+                'topic' => "12 Proven Ways to Get More Paid Views on Shortened Links in {$year}",
+                'keyword' => 'ways to get more paid views on short links',
+                'cluster_key' => 'telegram-monetization',
+                'is_pillar' => true,
+                'category' => 'Growth Strategies',
+                'visual_categories' => ['dashboard', 'gamification'],
+                'recommended_visual_keys' => ['mrshort-dashboard', 'mrshort-gamification'],
+                'force_visual' => true,
+            ],
+            [
+                'topic_key' => 'choosing-a-payout-method',
+                'topic' => 'Choosing a Link Shortener Payout Method: Crypto USDT vs PayPal vs Bank & Papara',
+                'keyword' => 'choosing a link shortener payout method',
+                'cluster_key' => 'creator-platforms',
+                'is_pillar' => true,
                 'category' => 'CPM & Payouts',
                 'visual_categories' => ['payouts', 'dashboard'],
+                'recommended_visual_keys' => ['mrshort-payout-rates', 'mrshort-dashboard'],
                 'force_visual' => true,
             ],
             [
-                'topic' => "How to Earn Passive Income from YouTube Description Links Without AdSense",
-                'keyword' => 'youtube description link monetization',
-                'category' => 'Monetization Guides',
-                'visual_categories' => ['tools', 'dashboard'],
-                'force_visual' => true,
-            ],
-            [
-                'topic' => "WordPress Link Monetization Guide: Using Full Page Script Without Hurting SEO",
-                'keyword' => 'wordpress link shortener monetization seo',
+                'topic_key' => 'wordpress-full-page-script-automation',
+                'topic' => 'Publisher Automation Blueprint: Full Page Script, WordPress & REST API Setup',
+                'keyword' => 'url shortener automation full page script api',
+                'cluster_key' => 'publisher-automation-api',
+                'is_pillar' => true,
                 'category' => 'Publisher Tools',
-                'visual_categories' => ['tools', 'homepage'],
+                'visual_categories' => ['tools', 'dashboard'],
+                'recommended_visual_keys' => ['mrshort-tools', 'mrshort-dashboard'],
                 'force_visual' => true,
             ],
             [
-                'topic' => "How to Double Your Effective CPM Using VIP Tiers and Daily Streaks",
+                'topic_key' => 'valid-views-bot-traffic-safety',
+                'topic' => 'Valid Views, Anti-Bot Filtering & Traffic Quality: Keeping Publisher Accounts Safe',
+                'keyword' => 'link shortener valid views fraud score',
+                'cluster_key' => 'traffic-safety-fraud',
+                'is_pillar' => true,
+                'category' => 'Publisher Tips',
+                'visual_categories' => ['dashboard', 'homepage'],
+                'recommended_visual_keys' => ['mrshort-dashboard', 'mrshort-homepage'],
+                'force_visual' => true,
+            ],
+
+            // --- Telegram & Channel Monetization Supporting Guides ---
+            [
+                'topic_key' => 'monetize-telegram-channel-links',
+                'topic' => "How to Monetize a Telegram Channel with Link Shorteners in {$year} (+10% Bonus)",
+                'keyword' => 'monetize telegram channel links',
+                'cluster_key' => 'telegram-monetization',
+                'is_pillar' => false,
+                'category' => 'Monetization Guides',
+                'visual_categories' => ['gamification', 'dashboard'],
+                'recommended_visual_keys' => ['mrshort-gamification', 'mrshort-dashboard'],
+                'force_visual' => true,
+            ],
+            [
+                'topic_key' => 'telegram-auto-shortener-bot-guide',
+                'topic' => 'How to Connect a Telegram Auto-Shortener Bot Using the MRShort Quick API',
+                'keyword' => 'telegram link shortener bot api',
+                'cluster_key' => 'telegram-monetization',
+                'is_pillar' => false,
+                'category' => 'Publisher Tools',
+                'visual_categories' => ['tools', 'gamification'],
+                'recommended_visual_keys' => ['mrshort-tools', 'mrshort-gamification'],
+                'force_visual' => true,
+            ],
+            [
+                'topic_key' => 'telegram-channel-cpm-case-study',
+                'topic' => 'Estimating Telegram Link Earnings: Desktop vs Mobile CPM & Bonus Stacking',
+                'keyword' => 'telegram channel cpm earnings estimate',
+                'cluster_key' => 'telegram-monetization',
+                'is_pillar' => false,
+                'category' => 'CPM & Payouts',
+                'visual_categories' => ['calculator', 'payouts'],
+                'recommended_visual_keys' => ['mrshort-cpm-calculator', 'mrshort-payout-rates'],
+                'force_visual' => true,
+            ],
+
+            // --- CPM & Payout Optimization Supporting Guides ---
+            [
+                'topic_key' => 'highest-paying-url-shortener-cpm-rates',
+                'topic' => "Highest Paying URL Shortener CPM Rates by Country ({$year} Breakdown)",
+                'keyword' => 'highest paying url shortener cpm rates',
+                'cluster_key' => 'cpm-payout-optimization',
+                'is_pillar' => false,
+                'category' => 'CPM & Payouts',
+                'visual_categories' => ['payouts', 'calculator'],
+                'recommended_visual_keys' => ['mrshort-payout-rates', 'mrshort-cpm-calculator'],
+                'force_visual' => true,
+            ],
+            [
+                'topic_key' => 'double-effective-cpm-vip-streaks',
+                'topic' => 'How to Stack +20% Monthly VIP Tiers, Daily Streaks & Spin Rewards for Higher eCPM',
                 'keyword' => 'increase url shortener cpm earnings',
+                'cluster_key' => 'cpm-payout-optimization',
+                'is_pillar' => false,
                 'category' => 'Growth Strategies',
                 'visual_categories' => ['gamification', 'dashboard'],
+                'recommended_visual_keys' => ['mrshort-gamification', 'mrshort-dashboard'],
                 'force_visual' => true,
             ],
             [
-                'topic' => "Best Ouo.io Alternatives in {$year} for Higher Tier-1 Payouts",
-                'keyword' => 'best ouo.io alternatives',
-                'category' => 'Comparisons',
-                'visual_categories' => ['homepage', 'payouts'],
-                'force_visual' => true,
-            ],
-            [
-                'topic' => "Dead Links Are Killing Your Shortener Revenue: How Automated Scanning Fixes It",
-                'keyword' => 'dead link checker for url shorteners',
-                'category' => 'Publisher Tools',
-                'visual_categories' => ['tools', 'dashboard'],
-                'force_visual' => true,
-            ],
-            [
-                'topic' => "Crypto (USDT) vs PayPal Payouts for Link Publishers: Fees, Speed & Tips",
-                'keyword' => 'url shortener crypto usdt payout',
-                'category' => 'CPM & Payouts',
-                'visual_categories' => ['payouts'],
-                'force_visual' => false,
-            ],
-            [
-                'topic' => "Building a Lifetime Referral Income Stream with Link Shortener Affiliate Programs",
-                'keyword' => 'url shortener referral program income',
-                'category' => 'Growth Strategies',
-                'visual_categories' => ['dashboard', 'gamification'],
-                'force_visual' => true,
-            ],
-            [
-                'topic' => "How to Automate Link Shortening via REST API for Bots and Content Pipelines",
-                'keyword' => 'url shortener rest api automation',
-                'category' => 'Publisher Tools',
-                'visual_categories' => ['tools'],
-                'force_visual' => false,
-            ],
-            [
-                'topic' => "Understanding Bot Traffic & Fraud Scores: How to Keep Your Publisher Account Safe",
-                'keyword' => 'link shortener valid views fraud score',
-                'category' => 'Publisher Tips',
-                'visual_categories' => ['dashboard'],
-                'force_visual' => false,
-            ],
-            [
-                'topic' => "ShrinkMe.io vs MrShort ({$year}): Real CPM, Tools & Visitor Experience Compared",
-                'keyword' => 'shrinkme alternative higher cpm',
-                'category' => 'Comparisons',
-                'visual_categories' => ['homepage', 'dashboard'],
-                'force_visual' => true,
-            ],
-            [
-                'topic' => "How Gaming & Mod Creators Monetize Download Links Without Losing Audience Trust",
-                'keyword' => 'monetize gaming mod download links',
-                'category' => 'Monetization Guides',
-                'visual_categories' => ['homepage', 'tools'],
-                'force_visual' => true,
-            ],
-            [
-                'topic' => "Tier-1 vs Tier-3 Traffic: How to Optimize Your Links for Global Audiences",
+                'topic_key' => 'tier-1-vs-tier-3-traffic-cpm',
+                'topic' => 'Tier-1 vs Tier-3 Traffic: How to Optimize Your Links for Global Audiences',
                 'keyword' => 'tier 1 traffic cpm link shortener',
+                'cluster_key' => 'cpm-payout-optimization',
+                'is_pillar' => false,
+                'category' => 'CPM & Payouts',
+                'visual_categories' => ['payouts', 'calculator'],
+                'recommended_visual_keys' => ['mrshort-payout-rates', 'mrshort-cpm-calculator'],
+                'force_visual' => true,
+            ],
+            [
+                'topic_key' => 'how-to-verify-link-shortener-payment-proof',
+                'topic' => 'How to Verify Link Shortener Payment Proof Before Switching Networks',
+                'keyword' => 'verify link shortener payment proof',
+                'cluster_key' => 'cpm-payout-optimization',
+                'is_pillar' => false,
                 'category' => 'CPM & Payouts',
                 'visual_categories' => ['payouts', 'dashboard'],
+                'recommended_visual_keys' => ['mrshort-payout-rates', 'mrshort-dashboard'],
+                'force_visual' => true,
+            ],
+            [
+                'topic_key' => 'lifetime-referral-income-stream',
+                'topic' => 'Building a Lifetime Referral Income Stream with Per-Click Commission Tracking',
+                'keyword' => 'url shortener referral program income',
+                'cluster_key' => 'cpm-payout-optimization',
+                'is_pillar' => false,
+                'category' => 'Growth Strategies',
+                'visual_categories' => ['dashboard', 'gamification'],
+                'recommended_visual_keys' => ['mrshort-dashboard', 'mrshort-gamification'],
+                'force_visual' => true,
+            ],
+
+            // --- Competitor Migration Supporting Guides (All 7 Competitors) ---
+            [
+                'topic_key' => 'best-ouo-io-alternatives',
+                'topic' => "Best Ouo.io Alternatives in {$year} for Higher Tier-1 Payouts & Instant Withdrawals",
+                'keyword' => 'best ouo.io alternatives',
+                'cluster_key' => 'competitor-migrations',
+                'is_pillar' => false,
+                'category' => 'Comparisons',
+                'visual_categories' => ['homepage', 'payouts'],
+                'recommended_visual_keys' => ['mrshort-homepage', 'mrshort-payout-rates'],
+                'force_visual' => true,
+            ],
+            [
+                'topic_key' => 'shrinkme-io-vs-mrshort',
+                'topic' => "ShrinkMe.io vs MRShort ({$year}): Real CPM, Tools & Visitor Experience Compared",
+                'keyword' => 'shrinkme alternative higher cpm',
+                'cluster_key' => 'competitor-migrations',
+                'is_pillar' => false,
+                'category' => 'Comparisons',
+                'visual_categories' => ['homepage', 'dashboard'],
+                'recommended_visual_keys' => ['mrshort-homepage', 'mrshort-dashboard'],
+                'force_visual' => true,
+            ],
+            [
+                'topic_key' => 'exe-io-vs-mrshort-comparison',
+                'topic' => "Exe.io Alternatives in {$year}: Comparing Counting Accuracy, Crypto Payouts & Bonuses",
+                'keyword' => 'exe.io alternative comparison',
+                'cluster_key' => 'competitor-migrations',
+                'is_pillar' => false,
+                'category' => 'Comparisons',
+                'visual_categories' => ['payouts', 'dashboard'],
+                'recommended_visual_keys' => ['mrshort-payout-rates', 'mrshort-dashboard'],
+                'force_visual' => true,
+            ],
+            [
+                'topic_key' => 'cuty-io-vs-mrshort-comparison',
+                'topic' => "Cuty.io vs MRShort ({$year}): Mobile CPM, Referral Auditing & Telegram Bonuses",
+                'keyword' => 'cuty.io alternative url shortener',
+                'cluster_key' => 'competitor-migrations',
+                'is_pillar' => false,
+                'category' => 'Comparisons',
+                'visual_categories' => ['homepage', 'gamification'],
+                'recommended_visual_keys' => ['mrshort-homepage', 'mrshort-gamification'],
+                'force_visual' => true,
+            ],
+            [
+                'topic_key' => 'shrinkearn-vs-mrshort-comparison',
+                'topic' => "ShrinkEarn Alternative ({$year}): Lower Minimum Payout & Self-Serve Ad Transparency",
+                'keyword' => 'shrinkearn alternative higher cpm',
+                'cluster_key' => 'competitor-migrations',
+                'is_pillar' => false,
+                'category' => 'Comparisons',
+                'visual_categories' => ['payouts', 'calculator'],
+                'recommended_visual_keys' => ['mrshort-payout-rates', 'mrshort-cpm-calculator'],
+                'force_visual' => true,
+            ],
+            [
+                'topic_key' => 'linkvertise-alternative-no-installers',
+                'topic' => "Best Linkvertise Alternative in {$year} Without Invasive Installer Prompts",
+                'keyword' => 'linkvertise alternative no installer',
+                'cluster_key' => 'competitor-migrations',
+                'is_pillar' => false,
+                'category' => 'Comparisons',
+                'visual_categories' => ['homepage', 'payouts'],
+                'recommended_visual_keys' => ['mrshort-homepage', 'mrshort-payout-rates'],
+                'force_visual' => true,
+            ],
+            [
+                'topic_key' => 'adfly-migration-guide',
+                'topic' => "Migrating Legacy Adf.ly Links to MRShort in 5 Minutes Using Full Page Script",
+                'keyword' => 'adf.ly replacement migration guide',
+                'cluster_key' => 'competitor-migrations',
+                'is_pillar' => false,
+                'category' => 'Comparisons',
+                'visual_categories' => ['tools', 'homepage'],
+                'recommended_visual_keys' => ['mrshort-tools', 'mrshort-homepage'],
+                'force_visual' => true,
+            ],
+
+            // --- Creator Platform Supporting Guides ---
+            [
+                'topic_key' => 'youtube-description-link-monetization',
+                'topic' => 'How to Earn Passive Income from YouTube Description Links Without AdSense',
+                'keyword' => 'youtube description link monetization',
+                'cluster_key' => 'creator-platforms',
+                'is_pillar' => false,
+                'category' => 'Monetization Guides',
+                'visual_categories' => ['tools', 'dashboard'],
+                'recommended_visual_keys' => ['mrshort-tools', 'mrshort-dashboard'],
+                'force_visual' => true,
+            ],
+            [
+                'topic_key' => 'monetize-discord-server-downloads',
+                'topic' => 'Monetizing Discord Server Resource Channels & Mod Releases Cleanly',
+                'keyword' => 'monetize discord server links',
+                'cluster_key' => 'creator-platforms',
+                'is_pillar' => false,
+                'category' => 'Monetization Guides',
+                'visual_categories' => ['dashboard', 'gamification'],
+                'recommended_visual_keys' => ['mrshort-dashboard', 'mrshort-gamification'],
+                'force_visual' => true,
+            ],
+            [
+                'topic_key' => 'monetize-whatsapp-channels-short-links',
+                'topic' => 'How to Monetize WhatsApp Channels & Broadcast Groups with Mobile-First Short Links',
+                'keyword' => 'monetize whatsapp channel links',
+                'cluster_key' => 'creator-platforms',
+                'is_pillar' => false,
+                'category' => 'Monetization Guides',
+                'visual_categories' => ['homepage', 'calculator'],
+                'recommended_visual_keys' => ['mrshort-homepage', 'mrshort-cpm-calculator'],
+                'force_visual' => false,
+            ],
+            [
+                'topic_key' => 'monetize-tiktok-bio-links',
+                'topic' => 'Turning TikTok Viral Traffic & Bio Links into Recurring USD Revenue',
+                'keyword' => 'monetize tiktok bio links',
+                'cluster_key' => 'creator-platforms',
+                'is_pillar' => false,
+                'category' => 'Monetization Guides',
+                'visual_categories' => ['dashboard', 'calculator'],
+                'recommended_visual_keys' => ['mrshort-dashboard', 'mrshort-cpm-calculator'],
+                'force_visual' => true,
+            ],
+            [
+                'topic_key' => 'monetize-gaming-mod-file-sharing',
+                'topic' => 'How Gaming, Preset & File-Sharing Creators Monetize Downloads Without Losing Trust',
+                'keyword' => 'monetize gaming mod download links',
+                'cluster_key' => 'creator-platforms',
+                'is_pillar' => false,
+                'category' => 'Monetization Guides',
+                'visual_categories' => ['homepage', 'tools'],
+                'recommended_visual_keys' => ['mrshort-homepage', 'mrshort-tools'],
+                'force_visual' => true,
+            ],
+
+            // --- Publisher Automation & API Supporting Guides ---
+            [
+                'topic_key' => 'wordpress-link-monetization-seo-safe',
+                'topic' => 'WordPress Outbound Link Monetization: Keeping Internal SEO 100% Untouched',
+                'keyword' => 'wordpress link shortener monetization seo',
+                'cluster_key' => 'publisher-automation-api',
+                'is_pillar' => false,
+                'category' => 'Publisher Tools',
+                'visual_categories' => ['tools', 'homepage'],
+                'recommended_visual_keys' => ['mrshort-tools', 'mrshort-homepage'],
+                'force_visual' => true,
+            ],
+            [
+                'topic_key' => 'dead-link-checker-shortener-revenue',
+                'topic' => 'Dead Links Are Killing Your Shortener Revenue: Automated Scanning & Recovery',
+                'keyword' => 'dead link checker for url shorteners',
+                'cluster_key' => 'publisher-automation-api',
+                'is_pillar' => false,
+                'category' => 'Publisher Tools',
+                'visual_categories' => ['tools', 'dashboard'],
+                'recommended_visual_keys' => ['mrshort-tools', 'mrshort-dashboard'],
+                'force_visual' => true,
+            ],
+            [
+                'topic_key' => 'rest-api-bulk-shortening-pipelines',
+                'topic' => 'Automating Bulk Link Creation via Sanctum REST API & Mass Shortener',
+                'keyword' => 'url shortener rest api automation',
+                'cluster_key' => 'publisher-automation-api',
+                'is_pillar' => false,
+                'category' => 'Publisher Tools',
+                'visual_categories' => ['tools'],
+                'recommended_visual_keys' => ['mrshort-tools'],
+                'force_visual' => false,
+            ],
+
+            // --- Traffic Safety & Self-Serve Advertiser Supporting Guides ---
+            [
+                'topic_key' => 'self-serve-pop-under-advertising-guide',
+                'topic' => 'Self-Serve Pop-Under & Interstitial Advertising: Geo-Targeting & Budget Control',
+                'keyword' => 'self serve pop under advertising traffic',
+                'cluster_key' => 'traffic-safety-fraud',
+                'is_pillar' => false,
+                'category' => 'Growth Strategies',
+                'visual_categories' => ['payouts', 'homepage'],
+                'recommended_visual_keys' => ['mrshort-payout-rates', 'mrshort-homepage'],
+                'force_visual' => true,
+            ],
+            [
+                'topic_key' => 'improving-visitor-completion-rates',
+                'topic' => 'How Content-Aware Ad Themes Boost Shortlink Completion Rates on Mobile',
+                'keyword' => 'improve short link completion rate',
+                'cluster_key' => 'traffic-safety-fraud',
+                'is_pillar' => false,
+                'category' => 'Publisher Tips',
+                'visual_categories' => ['dashboard', 'tools'],
+                'recommended_visual_keys' => ['mrshort-dashboard', 'mrshort-tools'],
+                'force_visual' => false,
+            ],
+            [
+                'topic_key' => 'weekly-competitions-mystery-box-strategy',
+                'topic' => 'Maximizing Weekly Publisher Competitions, Mystery Boxes & Battle Pass Rewards',
+                'keyword' => 'url shortener gamification weekly rewards',
+                'cluster_key' => 'cpm-payout-optimization',
+                'is_pillar' => false,
+                'category' => 'Growth Strategies',
+                'visual_categories' => ['gamification', 'dashboard'],
+                'recommended_visual_keys' => ['mrshort-gamification', 'mrshort-dashboard'],
                 'force_visual' => true,
             ],
         ];
     }
 
     /**
-     * Ensure default built-in site & dashboard visual assets exist in DB.
+     * Ensure default built-in site & dashboard PNG visual assets exist in DB
+     * and upgrade legacy .svg asset paths to real .png screenshots idempotently.
      */
     public function ensureDefaultVisualAssets(): void
     {
@@ -141,82 +412,114 @@ class SeoBlogAutopilotService
         $defaults = [
             [
                 'key' => 'mrshort-homepage',
-                'title' => 'MrShort Homepage & Quick URL Shortener',
+                'title' => 'MRShort Homepage & Quick URL Shortener',
                 'category' => 'homepage',
-                'image_path' => '/images/blog-assets/mrshort-homepage.svg',
-                'alt_text' => 'MrShort homepage URL shortener interface showing high CPM rates and instant link shortening',
-                'caption' => 'MrShort homepage: shorten any URL in seconds with Tier-1 CPM rates and instant payout options.',
-                'tags' => ['homepage', 'shortener', 'overview', 'alternatives', 'comparison'],
+                'image_path' => '/images/blog-assets/mrshort-homepage.png',
+                'alt_text' => 'MRShort homepage URL shortener interface showing high CPM rates and instant link shortening',
+                'caption' => 'MRShort homepage: shorten any URL in seconds with Tier-1 CPM rates and instant payout options.',
+                'tags' => ['homepage', 'shortener', 'overview', 'alternatives', 'comparison', 'link'],
             ],
             [
                 'key' => 'mrshort-dashboard',
-                'title' => 'MrShort Publisher Dashboard & Earnings Chart',
+                'title' => 'MRShort Publisher Dashboard & Earnings Chart',
                 'category' => 'dashboard',
-                'image_path' => '/images/blog-assets/mrshort-dashboard.svg',
-                'alt_text' => 'MrShort user dashboard displaying real-time daily earnings, valid views, eCPM, and referral income chart',
-                'caption' => 'Inside the MrShort Publisher Dashboard: track base earnings, VIP/Telegram bonuses, and per-click referral commissions in real time.',
-                'tags' => ['dashboard', 'earnings', 'analytics', 'views', 'referral', 'chart'],
+                'image_path' => '/images/blog-assets/mrshort-dashboard.png',
+                'alt_text' => 'MRShort user dashboard displaying real-time daily earnings, valid views, eCPM, and referral income chart',
+                'caption' => 'Inside the MRShort Publisher Dashboard: track base earnings, VIP/Telegram bonuses, and per-click referral commissions in real time.',
+                'tags' => ['dashboard', 'earnings', 'analytics', 'views', 'referral', 'chart', 'clicks'],
             ],
             [
                 'key' => 'mrshort-payout-rates',
-                'title' => 'MrShort Live Country CPM Payout Rates',
+                'title' => 'MRShort Live Country CPM Payout Rates',
                 'category' => 'payouts',
-                'image_path' => '/images/blog-assets/mrshort-payout-rates.svg',
-                'alt_text' => 'MrShort country-by-country CPM payout table comparing base rates and stacked VIP plus Telegram bonuses',
-                'caption' => 'Live country CPM tiers on MrShort: combine base country payouts with VIP and +10% Telegram traffic multipliers.',
-                'tags' => ['cpm', 'payouts', 'rates', 'countries', 'tier-1', 'crypto'],
+                'image_path' => '/images/blog-assets/mrshort-payout-rates.png',
+                'alt_text' => 'MRShort country-by-country CPM payout table comparing desktop and mobile rates plus VIP and Telegram bonuses',
+                'caption' => 'Live country CPM tiers on MRShort: combine desktop/mobile country payouts with VIP and +10% Telegram traffic multipliers.',
+                'tags' => ['cpm', 'payouts', 'rates', 'countries', 'tier-1', 'crypto', 'paypal', 'withdrawal'],
             ],
             [
                 'key' => 'mrshort-tools',
-                'title' => 'MrShort Publisher Automation Tools Suite',
+                'title' => 'MRShort Publisher Automation Tools Suite',
                 'category' => 'tools',
-                'image_path' => '/images/blog-assets/mrshort-tools.svg',
-                'alt_text' => 'MrShort publisher tools including Mass Shortener, Full Page Script, WordPress plugin, Dead Link Checker, and REST API',
-                'caption' => 'MrShort Publisher Tools: scale faster with Mass Shortener, Full Page Script, WordPress integration, REST API, and Async Dead Link Checker.',
-                'tags' => ['tools', 'wordpress', 'api', 'script', 'dead-link', 'youtube', 'mass'],
+                'image_path' => '/images/blog-assets/mrshort-tools.png',
+                'alt_text' => 'MRShort publisher tools including Mass Shortener, Full Page Script, WordPress plugin, Dead Link Checker, and REST API',
+                'caption' => 'MRShort Publisher Tools: scale faster with Mass Shortener, Full Page Script, WordPress integration, REST API, and Async Dead Link Checker.',
+                'tags' => ['tools', 'wordpress', 'api', 'script', 'dead-link', 'youtube', 'mass', 'automation'],
             ],
             [
                 'key' => 'mrshort-gamification',
-                'title' => 'MrShort VIP Tiers, Telegram +10% Bonus & Gamification',
+                'title' => 'MRShort VIP Tiers, Telegram +10% Bonus & Gamification',
                 'category' => 'gamification',
-                'image_path' => '/images/blog-assets/mrshort-gamification.svg',
-                'alt_text' => 'MrShort VIP CPM boosts, verified +10% Telegram traffic bonus, daily spin, and streak rewards dashboard',
+                'image_path' => '/images/blog-assets/mrshort-gamification.png',
+                'alt_text' => 'MRShort VIP CPM boosts, verified +10% Telegram traffic bonus, daily spin, and streak rewards dashboard',
                 'caption' => 'Stack extra revenue beyond base CPM using Monthly VIP Tiers, verified +10% Telegram traffic boosts, and daily streak rewards.',
-                'tags' => ['telegram', 'vip', 'gamification', 'bonus', 'streak', 'spin', 'referral'],
+                'tags' => ['telegram', 'vip', 'gamification', 'bonus', 'streak', 'spin', 'referral', 'discord'],
+            ],
+            [
+                'key' => 'mrshort-cpm-calculator',
+                'title' => 'MRShort Interactive CPM Earnings Calculator',
+                'category' => 'calculator',
+                'image_path' => '/images/blog-assets/mrshort-cpm-calculator.png',
+                'alt_text' => 'MRShort interactive CPM calculator estimating daily, monthly, and yearly publisher earnings by country and VIP tier',
+                'caption' => 'Estimate daily and monthly link monetization revenue across Tier-1 and global traffic with stacked VIP & Telegram multipliers.',
+                'tags' => ['calculator', 'cpm', 'estimate', 'earnings', 'tiktok', 'whatsapp', 'payout'],
             ],
         ];
 
         foreach ($defaults as $item) {
-            BlogVisualAsset::firstOrCreate(
-                ['key' => $item['key']],
-                array_merge($item, ['is_active' => true])
-            );
+            $asset = BlogVisualAsset::where('key', $item['key'])->first();
+            if (!$asset) {
+                BlogVisualAsset::create(array_merge($item, ['is_active' => true]));
+            } elseif (str_ends_with(strtolower((string) $asset->image_path), '.svg') && file_exists(public_path(ltrim($item['image_path'], '/')))) {
+                $asset->update(['image_path' => $item['image_path']]);
+            }
         }
     }
 
     /**
      * Execute one full autonomous (FULL_AUTO) blog generation & publishing run.
      */
-    public function runAutonomousPublish(?string $customTopic = null, ?string $customKeyword = null, ?bool $forceVisuals = null): SeoAutopilotLog
+    public function runAutonomousPublish(?string $customTopic = null, ?string $customKeyword = null, ?bool $forceVisuals = null, ?string $locale = null): SeoAutopilotLog
     {
         $startedAt = microtime(true);
         $this->ensureDefaultVisualAssets();
 
-        $siteName = setting('site_name', 'MrShort');
-        $baseUrl = rtrim(config('app.url', url('/')), '/');
-        $language = (string) setting('seo_autopilot_language', 'en');
+        $siteName = $this->resolveSetting('site_name', 'MRShort');
+        $baseUrl = rtrim((string) config('app.url', url('/')), '/');
+        $language = ($locale !== null && trim($locale) !== '')
+            ? trim($locale)
+            : $this->resolveSetting('seo_autopilot_language', config('seo.autopilot.language', 'en'));
+        if ($language === '') {
+            $language = 'en';
+        }
 
-        // 1. Pick non-duplicate topic
-        $plan = $this->selectNextTopic($customTopic, $customKeyword);
+        // 1. Pick non-duplicate topic (pool + multi-layer dedup + 3-attempt AI ideation fallback)
+        $plan = $this->selectNextTopic($customTopic, $customKeyword, $language);
+
+        if ($plan === null) {
+            return $this->recordLog([
+                'task' => 'autonomous_blog',
+                'status' => 'WARN',
+                'title' => $customTopic ?: 'Otomatik Konu Seçimi',
+                'model_used' => 'dedup-guard',
+                'summary' => 'Tüm havuz konuları tüketildi ve AI konu üretimi 3 denemede de mevcut yazılarla çakıştı. Mükerrer yayın önlendi.',
+                'duration_ms' => (int) round((microtime(true) - $startedAt) * 1000),
+            ]);
+        }
 
         // 2. Gather live platform data for factual grounding
         $liveContext = $this->buildLivePlatformContext($siteName, $baseUrl);
 
-        // 3. Choose whether to embed site/dashboard visuals in this post
-        $visualRatio = (int) setting('seo_autopilot_visual_ratio', 75);
-        $shouldEmbedVisuals = $forceVisuals ?? ($plan['force_visual'] || random_int(1, 100) <= max(0, min(100, $visualRatio)));
+        // 3. Choose whether to embed real .png site/dashboard visuals
+        $visualRatio = (int) $this->resolveSetting('seo_autopilot_visual_ratio', config('seo.autopilot.visual_ratio', 75));
+        $shouldEmbedVisuals = $forceVisuals ?? (($plan['force_visual'] ?? false) || random_int(1, 100) <= max(0, min(100, $visualRatio)));
         $selectedVisuals = $shouldEmbedVisuals
-            ? $this->pickVisualAssets($plan['visual_categories'] ?? ['dashboard', 'homepage'], $plan['topic'], 2)
+            ? $this->pickVisualAssets(
+                $plan['visual_categories'] ?? ['dashboard', 'homepage'],
+                $plan['topic'],
+                2,
+                $plan['recommended_visual_keys'] ?? []
+            )
             : collect();
 
         // 4. Generate article via configured AI provider (with fallback model chain)
@@ -249,30 +552,72 @@ class SeoBlogAutopilotService
             ]);
         }
 
-        // 6. Sanitize HTML, weave site/dashboard visuals, and run quality gate
-        $html = $this->sanitizeArticleHtml((string) $parsed['content_html']);
-        $embeddedCount = 0;
+        // 6. Meta validation & HTML sanitization + internal link sanitization
+        $candidateTitle = trim((string) $parsed['title']);
+        $candidateMetaDesc = trim((string) ($parsed['meta_description'] ?? $parsed['excerpt'] ?? ''));
+        $metaCheck = $this->quality->validateMeta($candidateTitle, $candidateMetaDesc);
 
-        if ($selectedVisuals->isNotEmpty()) {
-            [$html, $embeddedCount] = $this->injectVisualFigures($html, $selectedVisuals);
-        }
-
-        $plainText = trim(preg_replace('/\s+/', ' ', strip_tags($html)));
-        $wordCount = str_word_count($plainText);
-
-        if ($wordCount < 450 || $this->hasRepetitionLoop($plainText)) {
+        if (!$metaCheck['ok']) {
             return $this->recordLog([
                 'task' => 'autonomous_blog',
                 'status' => 'WARN',
-                'title' => (string) $parsed['title'],
+                'title' => $candidateTitle,
                 'model_used' => $aiResult['model'],
-                'word_count' => $wordCount,
-                'summary' => "Kalite kapısı reddetti (kelime: {$wordCount}, tekrar döngüsü veya yetersiz derinlik). Yayınlanmadı.",
+                'summary' => 'Meta kalite kapısı reddetti: ' . implode(' ', $metaCheck['reasons']),
+                'details' => ['meta_reasons' => $metaCheck['reasons']],
                 'duration_ms' => (int) round((microtime(true) - $startedAt) * 1000),
             ]);
         }
 
-        // 7. Create or resolve category & author
+        $html = $this->sanitizeArticleHtml((string) $parsed['content_html']);
+        $linkSanitized = $this->quality->sanitizeInternalLinks($html);
+        $html = $linkSanitized['html'];
+
+        // 7. Embed real .png screenshots before final quality gate
+        $embeddedCount = 0;
+        if ($selectedVisuals->isNotEmpty()) {
+            [$html, $embeddedCount] = $this->injectVisualFigures($html, $selectedVisuals);
+        }
+
+        // 8. Long-form content quality gate (missing <table> is ONLY soft deduction, never hard reject)
+        $contentGate = $this->quality->gateLongContent($html, ['min_words' => 450, 'min_h2' => 3]);
+        $wordCount = $contentGate['word_count'];
+
+        if (!$contentGate['ok']) {
+            return $this->recordLog([
+                'task' => 'autonomous_blog',
+                'status' => 'WARN',
+                'title' => $metaCheck['title'],
+                'model_used' => $aiResult['model'],
+                'word_count' => $wordCount,
+                'summary' => 'İçerik kalite kapısı reddetti: ' . implode(' ', $contentGate['reasons']),
+                'details' => [
+                    'reasons' => $contentGate['reasons'],
+                    'warnings' => $contentGate['warnings'],
+                    'score' => $contentGate['score'],
+                ],
+                'duration_ms' => (int) round((microtime(true) - $startedAt) * 1000),
+            ]);
+        }
+
+        // 9. Similarity guard against recent posts (bigram Jaccard >= 0.38)
+        $recentContents = Schema::hasTable('blog_posts')
+            ? BlogPost::published()->orderByDesc('published_at')->limit(12)->pluck('content')->all()
+            : [];
+
+        if (!empty($recentContents) && $this->quality->tooSimilarToRecent($html, $recentContents, 0.38)) {
+            return $this->recordLog([
+                'task' => 'autonomous_blog',
+                'status' => 'WARN',
+                'title' => $metaCheck['title'],
+                'model_used' => $aiResult['model'],
+                'word_count' => $wordCount,
+                'summary' => 'Kalite kapısı reddetti: içerik son yayınlanan yazılarla aşırı benzer (>= 0.38 bigram benzerliği).',
+                'duration_ms' => (int) round((microtime(true) - $startedAt) * 1000),
+            ]);
+        }
+
+        // 10. Resolve category, author, cluster parent, FAQs & PNG featured image
         $categoryName = $plan['category'] ?? ($parsed['category'] ?? 'Monetization Guides');
         $category = BlogCategory::firstOrCreate(
             ['slug' => Str::slug($categoryName)],
@@ -284,37 +629,76 @@ class SeoBlogAutopilotService
         );
 
         $authorId = User::where('is_admin', true)->value('id') ?? User::query()->value('id');
-        $slug = $this->uniqueSlug((string) ($parsed['slug'] ?? $parsed['title']));
-        $featuredImage = $selectedVisuals->first()?->image_path ?? '/images/blog-assets/mrshort-dashboard.svg';
+        $slug = $this->uniqueSlug((string) ($parsed['slug'] ?? $metaCheck['title']));
+        $featuredImage = $selectedVisuals->first()?->resolved_path ?? '/images/blog-assets/mrshort-dashboard.png';
+        if (str_ends_with(strtolower($featuredImage), '.svg')) {
+            $featuredImage = '/images/blog-assets/mrshort-dashboard.png';
+        }
 
-        // 8. Publish immediately (FULL_AUTO)
-        $post = BlogPost::create([
+        $clusterKey = (string) ($plan['cluster_key'] ?? $this->clusters->classifyCluster(($plan['keyword'] ?? '') . ' ' . $metaCheck['title']));
+        $isPillar = (bool) ($plan['is_pillar'] ?? false);
+        // parent_post_id is strictly reserved for cross-locale translations, not same-locale cluster linking
+        $parentPostId = null;
+
+        $faqJson = $this->normalizeFaqJson($parsed['faqs'] ?? null);
+        $plainText = $this->quality->plainText($html);
+
+        $payload = [
             'category_id' => $category->id,
             'author_id' => $authorId,
-            'title' => Str::limit(trim((string) $parsed['title']), 250, ''),
+            'title' => Str::limit($metaCheck['title'], 250, ''),
             'slug' => $slug,
-            'excerpt' => Str::limit(trim((string) ($parsed['excerpt'] ?? Str::limit($plainText, 160))), 480, ''),
+            'excerpt' => Str::limit(trim((string) ($parsed['excerpt'] ?? $metaCheck['description'] ?: Str::limit($plainText, 160))), 480, ''),
             'content' => $html,
             'featured_image' => $featuredImage,
             'meta_tags' => [
-                'description' => Str::limit(trim((string) ($parsed['meta_description'] ?? $parsed['excerpt'] ?? '')), 160, ''),
+                'description' => Str::limit($metaCheck['description'], 165, ''),
                 'keywords' => trim((string) ($parsed['keywords'] ?? $plan['keyword'] ?? '')),
             ],
             'is_published' => true,
-            'is_featured' => false,
+            'is_featured' => $isPillar,
             'published_at' => now(),
-        ]);
+        ];
 
-        // Increment usage counter on embedded visual assets
+        if (Schema::hasColumn('blog_posts', 'locale')) {
+            $payload['locale'] = $language;
+        }
+        if (Schema::hasColumn('blog_posts', 'focus_keyword')) {
+            $payload['focus_keyword'] = Str::limit((string) ($plan['keyword'] ?? ''), 180, '');
+        }
+        if (Schema::hasColumn('blog_posts', 'topic_key')) {
+            $payload['topic_key'] = Str::limit((string) ($plan['topic_key'] ?? Str::slug($plan['topic'])), 180, '');
+        }
+        if (Schema::hasColumn('blog_posts', 'cluster_key')) {
+            $payload['cluster_key'] = Str::limit($clusterKey, 80, '');
+        }
+        if (Schema::hasColumn('blog_posts', 'is_pillar')) {
+            $payload['is_pillar'] = $isPillar;
+        }
+        if (Schema::hasColumn('blog_posts', 'parent_post_id')) {
+            $payload['parent_post_id'] = $parentPostId;
+        }
+        if (Schema::hasColumn('blog_posts', 'faq_json') && !empty($faqJson)) {
+            $payload['faq_json'] = $faqJson;
+        }
+
+        // 11. Publish immediately (FULL_AUTO) & weave bidirectional cluster links
+        $post = BlogPost::create($payload);
+        $this->clusters->weaveClusterInternalLinks($post);
+        $post->refresh();
+
         foreach ($selectedVisuals->take($embeddedCount ?: 1) as $asset) {
             $asset->increment('usage_count');
         }
 
-        // 9. Refresh sitemap / llms.txt caches & ping IndexNow automatically
-        Cache::forget('seo_sitemap_xml_v1');
-        Cache::forget('seo_llms_txt_v1');
+        // 12. Non-blocking internal post-publish verification (no loopback Http::get)
+        $verify = $this->verifyPublishedInternally($post);
 
-        $postUrl = "{$baseUrl}/blog/{$post->slug}";
+        // 13. Bust modular sitemap/llms caches & ping IndexNow
+        SeoSitemapService::forgetCaches();
+
+        $postPath = ($language !== 'en' ? "/{$language}" : '') . "/blog/{$post->slug}";
+        $postUrl = "{$baseUrl}{$postPath}";
         $indexNowRes = $this->indexNow->submit([$postUrl, "{$baseUrl}/blog"]);
 
         return $this->recordLog([
@@ -327,10 +711,18 @@ class SeoBlogAutopilotService
             'word_count' => $wordCount,
             'visuals_embedded' => $embeddedCount,
             'indexnow_sent' => (bool) ($indexNowRes['ok'] ?? false),
-            'summary' => "Tam otomatik yayınlandı ({$wordCount} kelime, {$embeddedCount} site/panel görseli).",
+            'summary' => "Tam otomatik yayınlandı ({$wordCount} kelime, {$embeddedCount} PNG görsel, kalite skoru: {$contentGate['score']}/100).",
             'details' => [
                 'url' => $postUrl,
+                'topic_key' => $plan['topic_key'] ?? null,
                 'keyword' => $plan['keyword'] ?? null,
+                'cluster_key' => $clusterKey,
+                'is_pillar' => $isPillar,
+                'quality_score' => $contentGate['score'],
+                'quality_warnings' => $contentGate['warnings'],
+                'removed_links' => $linkSanitized['removed'],
+                'rewritten_links' => $linkSanitized['rewritten'],
+                'internal_verify' => $verify,
                 'indexnow' => $indexNowRes,
                 'visuals' => $selectedVisuals->pluck('key')->toArray(),
             ],
@@ -338,61 +730,190 @@ class SeoBlogAutopilotService
         ]);
     }
 
-    protected function selectNextTopic(?string $customTopic, ?string $customKeyword): array
+    /**
+     * Multi-layer topic selection & deduplication with 3-attempt dynamic AI ideation fallback.
+     */
+    protected function selectNextTopic(?string $customTopic, ?string $customKeyword, string $language = 'en'): ?array
     {
-        if ($customTopic) {
+        if ($customTopic !== null && trim($customTopic) !== '') {
+            $cleanTopic = trim($customTopic);
+            $cleanKeyword = trim($customKeyword ?: $cleanTopic);
+
             return [
-                'topic' => trim($customTopic),
-                'keyword' => trim($customKeyword ?: $customTopic),
+                'topic_key' => Str::slug($cleanKeyword ?: $cleanTopic),
+                'topic' => $cleanTopic,
+                'keyword' => $cleanKeyword,
+                'cluster_key' => $this->clusters->classifyCluster($cleanTopic . ' ' . $cleanKeyword),
+                'is_pillar' => false,
                 'category' => 'Monetization Guides',
                 'visual_categories' => ['dashboard', 'homepage', 'tools'],
+                'recommended_visual_keys' => ['mrshort-dashboard', 'mrshort-homepage'],
                 'force_visual' => true,
             ];
         }
 
-        $existingSlugs = BlogPost::pluck('slug')->map(fn ($s) => strtolower((string) $s))->toArray();
-        $existingTitles = BlogPost::pluck('title')->map(fn ($t) => strtolower((string) $t))->toArray();
+        $existingPosts = [];
+        $existingTopicKeys = [];
+        $existingKeywords = [];
+        $existingSlugs = [];
 
-        foreach ($this->topicPool() as $item) {
-            $candidateSlug = Str::slug($item['topic']);
-            $keywordPart = Str::slug($item['keyword']);
-            $alreadyExists = false;
-
-            foreach ($existingSlugs as $es) {
-                if ($es === $candidateSlug || str_contains($es, $keywordPart)) {
-                    $alreadyExists = true;
-                    break;
-                }
+        if (Schema::hasTable('blog_posts')) {
+            $cols = ['title', 'slug'];
+            if (Schema::hasColumn('blog_posts', 'topic_key')) {
+                $cols[] = 'topic_key';
             }
-            if (!$alreadyExists) {
-                foreach ($existingTitles as $et) {
-                    if (similar_text($et, strtolower($item['topic'])) / max(1, strlen($item['topic'])) > 0.72) {
-                        $alreadyExists = true;
-                        break;
-                    }
-                }
+            if (Schema::hasColumn('blog_posts', 'focus_keyword')) {
+                $cols[] = 'focus_keyword';
             }
 
-            if (!$alreadyExists) {
-                return $item;
+            $rows = BlogPost::query()->get($cols);
+            foreach ($rows as $row) {
+                $existingSlugs[] = strtolower((string) $row->slug);
+                if (!empty($row->topic_key)) {
+                    $existingTopicKeys[] = strtolower((string) $row->topic_key);
+                }
+                if (!empty($row->focus_keyword)) {
+                    $existingKeywords[] = strtolower(trim((string) $row->focus_keyword));
+                }
+                $existingPosts[] = [
+                    'title' => (string) $row->title,
+                    'focus_keyword' => (string) ($row->focus_keyword ?? ''),
+                ];
             }
         }
 
-        // Dynamic evergreen fallback topic with current month/year if pool is exhausted
-        $monthYear = now()->format('F Y');
-        return [
-            'topic' => "Link Monetization Playbook ({$monthYear}): Maximizing CPM & Referral Revenue",
-            'keyword' => 'link monetization strategies ' . now()->year,
-            'category' => 'Growth Strategies',
-            'visual_categories' => ['dashboard', 'payouts'],
-            'force_visual' => true,
-        ];
+        if (Schema::hasTable('seo_autopilot_logs')) {
+            $recentLogs = SeoAutopilotLog::where('task', 'autonomous_blog')
+                ->whereIn('status', ['OK'])
+                ->latest('created_at')
+                ->limit(40)
+                ->get(['title', 'slug', 'details']);
+
+            foreach ($recentLogs as $log) {
+                if (!empty($log->title)) {
+                    $existingPosts[] = [
+                        'title' => (string) $log->title,
+                        'focus_keyword' => (string) data_get($log->details, 'keyword', ''),
+                    ];
+                }
+                $logTopicKey = strtolower((string) data_get($log->details, 'topic_key', ''));
+                if ($logTopicKey !== '') {
+                    $existingTopicKeys[] = $logTopicKey;
+                }
+            }
+        }
+
+        $existingTopicKeys = array_flip(array_unique($existingTopicKeys));
+        $existingKeywords = array_flip(array_unique($existingKeywords));
+
+        foreach ($this->topicPool() as $item) {
+            $topicKey = strtolower((string) ($item['topic_key'] ?? Str::slug($item['topic'])));
+            $kwLower = strtolower(trim((string) $item['keyword']));
+            $candidateSlug = Str::slug($item['topic']);
+            $keywordSlug = Str::slug($item['keyword']);
+
+            if (isset($existingTopicKeys[$topicKey]) || isset($existingKeywords[$kwLower])) {
+                continue;
+            }
+
+            $slugCollision = false;
+            foreach ($existingSlugs as $es) {
+                if ($es === $candidateSlug || $es === $topicKey || ($keywordSlug !== '' && str_contains($es, $keywordSlug))) {
+                    $slugCollision = true;
+                    break;
+                }
+            }
+            if ($slugCollision) {
+                continue;
+            }
+
+            if ($this->clusters->isNearDuplicateTopic($item['topic'], $item['keyword'], $existingPosts)) {
+                continue;
+            }
+
+            return $item;
+        }
+
+        // Pool exhausted -> dynamic AI topic ideation with up to 3 deduplicated attempts
+        return $this->ideateFreshTopicWithAi($existingPosts, $language);
+    }
+
+    /**
+     * Ask AI for a brand-new, non-overlapping MRShort topic when the curated pool is exhausted.
+     *
+     * @param  array<int, array{title: string, focus_keyword: string}>  $existingRecords
+     */
+    protected function ideateFreshTopicWithAi(array $existingRecords, string $language = 'en'): ?array
+    {
+        $recentSummary = collect($existingRecords)
+            ->take(25)
+            ->map(fn (array $r) => '- ' . $r['title'] . ($r['focus_keyword'] ? " [{$r['focus_keyword']}]" : ''))
+            ->implode("\n");
+
+        $clusterKeys = implode(', ', array_keys($this->clusters->clusters()));
+        $langMeta = $this->resolveLanguageMeta($language);
+        $langNote = $langMeta['label'];
+
+        for ($attempt = 1; $attempt <= 3; $attempt++) {
+            $prompt = <<<PROMPT
+You are the editorial strategist for MRShort (https://mrshort.io), a high-CPM URL shortener, link monetization, and self-serve pop-under ad network.
+All curated blueprint topics are already published. Propose 1 completely fresh, non-overlapping {$langNote} SEO blog topic (attempt #{$attempt}).
+
+Already Published Topics (MUST NOT overlap in intent or angle):
+{$recentSummary}
+
+Allowed cluster_key values: {$clusterKeys}
+
+Return ONLY strict JSON (no markdown fences):
+{
+  "topic": "Specific actionable article title (45-68 chars)",
+  "keyword": "distinct long-tail focus keyword",
+  "cluster_key": "one of the allowed cluster_key values",
+  "category": "Monetization Guides|CPM & Payouts|Publisher Tools|Growth Strategies|Comparisons|Publisher Tips"
+}
+PROMPT;
+
+            $aiRes = $this->callAiWithFallback($prompt, 500);
+            if (!$aiRes['ok']) {
+                continue;
+            }
+
+            $parsed = $this->extractJson($aiRes['text']);
+            if (!$parsed || empty($parsed['topic']) || empty($parsed['keyword'])) {
+                continue;
+            }
+
+            $topic = trim((string) $parsed['topic']);
+            $keyword = trim((string) $parsed['keyword']);
+            $clusterKey = (string) ($parsed['cluster_key'] ?? '');
+            if (!array_key_exists($clusterKey, $this->clusters->clusters())) {
+                $clusterKey = $this->clusters->classifyCluster($topic . ' ' . $keyword);
+            }
+
+            if ($this->clusters->isNearDuplicateTopic($topic, $keyword, $existingRecords)) {
+                continue;
+            }
+
+            return [
+                'topic_key' => Str::slug($keyword ?: $topic),
+                'topic' => $topic,
+                'keyword' => $keyword,
+                'cluster_key' => $clusterKey,
+                'is_pillar' => false,
+                'category' => trim((string) ($parsed['category'] ?? 'Growth Strategies')),
+                'visual_categories' => ['dashboard', 'payouts'],
+                'recommended_visual_keys' => ['mrshort-dashboard', 'mrshort-payout-rates'],
+                'force_visual' => true,
+            ];
+        }
+
+        return null;
     }
 
     protected function buildLivePlatformContext(string $siteName, string $baseUrl): string
     {
-        $minWithdraw = setting('min_withdrawal_amount', '5.00');
-        $refRate = setting('referral_commission_rate', '15');
+        $minWithdraw = $this->resolveSetting('min_withdrawal_amount', '5.00');
+        $refRate = $this->resolveSetting('referral_commission_rate', '15');
 
         $topRates = [];
         if (Schema::hasTable('cpm_rates') && Schema::hasTable('countries')) {
@@ -411,27 +932,40 @@ class SeoBlogAutopilotService
         return <<<TXT
 Platform Name: {$siteName}
 Base URL: {$baseUrl}
-Minimum Payout: \${$minWithdraw} USD (PayPal, Crypto USDT/Cryptomus, Bank Transfer, Papara)
+Minimum Payout: \${$minWithdraw} USD (PayPal, Crypto USDT/Cryptomus, Bank Transfer, Papara; 0% fee)
 Referral Commission: {$refRate}% lifetime (tracked per-click in referral ledger)
 Live Top Country CPM Rates: {$ratesLine}
-Key Features: Monthly VIP CPM Boosts, Verified +10% Telegram Traffic Bonus, Daily Spin, Mystery Boxes, Streaks, Weekly Competitions, Mass Shortener, Full Page Script, WordPress Plugin, Async Dead Link Checker, Sanctum REST API.
-Internal Links You May Naturally Include (use relative URLs):
-- /payout-rates (Live Country CPM Rates)
+Key Features: Monthly VIP CPM Boosts (up to +20%), Verified +10% Telegram Traffic Bonus, Daily Spin, Mystery Boxes, Streaks, Weekly Competitions, Mass Shortener, Full Page Script, WordPress Plugin, Async Dead Link Checker, Sanctum REST API.
+Allowed Internal Links (use ONLY these real relative URLs):
+- /payout-rates (Live Desktop & Mobile Country CPM Rates)
 - /cpm-calculator (Interactive CPM Earnings Calculator)
+- /payment-proof (Verified Payment Proof & Payout Methods)
+- /faq (Publisher & Advertiser FAQ)
+- /advertising-rates (Self-Serve Pop-Under Advertising Rates)
+- /api-documentation (REST API & Quick-Link Docs)
+- /alternatives (Compare MRShort vs Competitors)
+- /alternatives/ouo-io (MRShort vs Ouo.io)
+- /alternatives/shrinkme-io (MRShort vs ShrinkMe.io)
+- /alternatives/exe-io (MRShort vs Exe.io)
+- /alternatives/cuty-io (MRShort vs Cuty.io)
+- /alternatives/shrinkearn (MRShort vs ShrinkEarn)
+- /alternatives/linkvertise (MRShort vs Linkvertise)
+- /alternatives/adf-ly (MRShort vs Adf.ly)
 - /monetize/telegram (Monetize Telegram Channels)
 - /monetize/youtube (Monetize YouTube Links)
 - /monetize/wordpress (WordPress Link Monetization)
-- /alternatives/ouo-io (MrShort vs Ouo.io)
-- /alternatives/shrinkme-io (MrShort vs ShrinkMe.io)
+- /monetize/discord (Monetize Discord Communities)
+- /monetize/whatsapp (Monetize WhatsApp Channels)
+- /monetize/tiktok (Monetize TikTok Bio Links)
+- /monetize/file-sharing (Monetize File Sharing Downloads)
 - /register (Free Publisher Sign-Up)
 TXT;
     }
 
     protected function buildArticlePrompt(array $plan, string $liveContext, string $language, string $siteName, string $baseUrl): string
     {
-        $langInstruction = $language === 'tr'
-            ? 'Write the entire article in natural, fluent, expert Turkish (Türkçe).'
-            : 'Write the entire article in crisp, authoritative, natural English.';
+        $langMeta = $this->resolveLanguageMeta($language);
+        $langInstruction = $langMeta['instruction'];
 
         return <<<PROMPT
 You are a senior SaaS & Creator Economy SEO editor writing for {$siteName} ({$baseUrl}).
@@ -449,38 +983,45 @@ Requirements:
    - Start with a concise TL;DR / Key Takeaways callout box (<div class="p-5 rounded-xl bg-white/5 border border-white/10 mb-6">...</div>).
    - Use 4 to 6 well-structured <h2> sections (never include <h1> in content_html; the template renders H1).
    - Include at least one clean HTML comparison or strategy <table> and actionable bullet lists (<ul><li>).
-   - Naturally weave 2–3 internal links from the provided list (<a href="/cpm-calculator">...</a>).
+   - Naturally weave 2–4 internal links strictly from the Allowed Internal Links list above (<a href="/cpm-calculator">...</a>). Never invent URLs.
    - End with a short FAQ section (3 real publisher questions) and a subtle CTA linking to /register.
-3. Tone: Direct, practical, zero fluff, zero robotic clichés ("In today's digital landscape", "delve into", "unlock the power of").
+3. Tone & Formatting:
+   - Pure HTML only (no Markdown syntax like ## or ** or ```).
+   - Title must be 40-65 characters; meta_description must be 120-160 characters.
+   - Direct, practical, zero fluff, zero robotic clichés ("In today's digital landscape", "delve into", "unlock the power of").
 
 Return ONLY a valid JSON object (no markdown fences) with this exact schema:
 {
-  "title": "SEO title (45-65 chars, natural & compelling)",
+  "title": "SEO title (40-65 chars, natural & compelling)",
   "slug": "url-friendly-slug",
   "excerpt": "Compelling 130-155 char summary",
-  "meta_description": "CTR-optimized meta description (125-158 chars)",
+  "meta_description": "CTR-optimized meta description (120-160 chars)",
   "keywords": "comma, separated, 5, relevant, keywords",
   "category": "{$plan['category']}",
+  "faqs": [
+    {"question": "Short realistic question 1?", "answer": "Concise accurate answer 1."},
+    {"question": "Short realistic question 2?", "answer": "Concise accurate answer 2."},
+    {"question": "Short realistic question 3?", "answer": "Concise accurate answer 3."}
+  ],
   "content_html": "<div class=\"...\">...</div><h2>...</h2>..."
 }
 PROMPT;
     }
 
-    protected function callAiWithFallback(string $prompt): array
+    protected function callAiWithFallback(string $prompt, int $maxTokens = 3800): array
     {
-        $provider = (string) setting('seo_ai_provider', config('seo.ai.provider', 'litellm_openai'));
+        $provider = $this->resolveSetting('seo_ai_provider', config('seo.ai.provider', 'litellm_openai'));
 
         if ($provider === 'gemini') {
-            return $this->callGemini($prompt);
+            return $this->callGemini($prompt, $maxTokens);
         }
 
-        // OpenAI-compatible / LiteLLM proxy with fallback model chain
-        $baseUrl = rtrim((string) setting('seo_ai_base_url', config('seo.ai.base_url', 'https://api.openai.com/v1')), '/');
-        $apiKey = (string) setting('seo_ai_api_key', config('seo.ai.api_key', ''));
-        $modelsRaw = (string) setting('seo_ai_models', config('seo.ai.models', 'claude-sonnet-5,document-generator,gemini-3.5-flash-lite,groq-qwen3.8-27b'));
+        $baseUrl = rtrim($this->resolveSetting('seo_ai_base_url', config('seo.ai.base_url', 'https://api.openai.com/v1')), '/');
+        $apiKey = $this->resolveSetting('seo_ai_api_key', config('seo.ai.api_key', ''));
+        $modelsRaw = $this->resolveSetting('seo_ai_models', config('seo.ai.models', 'claude-sonnet-5,document-generator,gemini-3.5-flash-lite,groq-qwen3.8-27b'));
         $models = array_values(array_filter(array_map('trim', explode(',', $modelsRaw))));
 
-        if (empty($apiKey)) {
+        if ($apiKey === '') {
             return ['ok' => false, 'error' => 'AI API anahtarı ayarlanmamış (SEO & Otonom Blog ayarlarından ekleyin).'];
         }
 
@@ -493,7 +1034,7 @@ PROMPT;
                     ->post("{$baseUrl}/chat/completions", [
                         'model' => $model,
                         'temperature' => 0.55,
-                        'max_tokens' => 3800,
+                        'max_tokens' => $maxTokens,
                         'messages' => [
                             ['role' => 'system', 'content' => 'You return ONLY strict valid JSON without markdown fences.'],
                             ['role' => 'user', 'content' => $prompt],
@@ -516,13 +1057,13 @@ PROMPT;
         return ['ok' => false, 'error' => $lastError, 'model' => $models[0] ?? 'unknown'];
     }
 
-    protected function callGemini(string $prompt): array
+    protected function callGemini(string $prompt, int $maxTokens = 4096): array
     {
-        $apiKey = (string) setting('seo_ai_api_key', config('seo.ai.api_key', ''));
-        $modelsRaw = (string) setting('seo_ai_models', config('seo.ai.models', 'gemini-2.5-flash'));
+        $apiKey = $this->resolveSetting('seo_ai_api_key', config('seo.ai.api_key', ''));
+        $modelsRaw = $this->resolveSetting('seo_ai_models', config('seo.ai.models', 'gemini-2.5-flash'));
         $models = array_values(array_filter(array_map('trim', explode(',', $modelsRaw))));
 
-        if (empty($apiKey)) {
+        if ($apiKey === '') {
             return ['ok' => false, 'error' => 'Gemini API anahtarı ayarlanmamış.'];
         }
 
@@ -536,7 +1077,7 @@ PROMPT;
                     ],
                     'generationConfig' => [
                         'temperature' => 0.55,
-                        'maxOutputTokens' => 4096,
+                        'maxOutputTokens' => $maxTokens,
                         'responseMimeType' => 'application/json',
                     ],
                 ]);
@@ -557,7 +1098,7 @@ PROMPT;
         return ['ok' => false, 'error' => $lastError, 'model' => $models[0] ?? 'gemini'];
     }
 
-    protected function pickVisualAssets(array $preferredCategories, string $topic, int $limit = 2)
+    protected function pickVisualAssets(array $preferredCategories, string $topic, int $limit = 2, array $recommendedKeys = [])
     {
         if (!Schema::hasTable('blog_visual_assets')) {
             return collect();
@@ -571,8 +1112,11 @@ PROMPT;
         $topicLower = strtolower($topic);
 
         return $assets
-            ->sortByDesc(function (BlogVisualAsset $asset) use ($preferredCategories, $topicLower) {
+            ->sortByDesc(function (BlogVisualAsset $asset) use ($preferredCategories, $topicLower, $recommendedKeys) {
                 $score = 0;
+                if (in_array($asset->key, $recommendedKeys, true)) {
+                    $score += 18;
+                }
                 if (in_array($asset->category, $preferredCategories, true)) {
                     $score += 10;
                 }
@@ -581,8 +1125,11 @@ PROMPT;
                         $score += 5;
                     }
                 }
-                // Favor less-used visuals slightly for freshness
+                if (str_ends_with(strtolower($asset->resolved_path), '.png')) {
+                    $score += 3;
+                }
                 $score -= min(4, $asset->usage_count * 0.25);
+
                 return $score;
             })
             ->take($limit)
@@ -590,7 +1137,7 @@ PROMPT;
     }
 
     /**
-     * Inject responsive <figure> site/dashboard screenshots after the 1st and 3rd <h2> sections.
+     * Inject responsive <figure> site/dashboard PNG screenshots after the 1st and 3rd <h2> sections.
      *
      * @return array{0: string, 1: int}
      */
@@ -604,7 +1151,7 @@ PROMPT;
         }
 
         $buildFigure = function (BlogVisualAsset $asset): string {
-            $src = e($asset->public_url);
+            $src = e($asset->resolved_url);
             $alt = e($asset->alt_text);
             $caption = e($asset->caption ?: $asset->title);
 
@@ -614,34 +1161,151 @@ PROMPT;
                 . "</figure>\n";
         };
 
-        // Split around closing </p> or </ul> after H2 headings
         $parts = preg_split('/(<h2\b[^>]*>.*?<\/h2>)/is', $html, -1, PREG_SPLIT_DELIM_CAPTURE);
 
-        if (count($parts) >= 3) {
-            // Insert 1st visual after the first H2's body (before 2nd H2, which is index 3)
+        if (is_array($parts) && count($parts) >= 3) {
             if (isset($assets[0]) && isset($parts[2])) {
                 $parts[2] .= $buildFigure($assets[0]);
                 $embedded++;
             }
-            // Insert 2nd visual after the 3rd H2's body (index 6) if present
             if (isset($assets[1]) && isset($parts[6])) {
                 $parts[6] .= $buildFigure($assets[1]);
                 $embedded++;
             }
+
             return [implode('', $parts), $embedded];
         }
 
-        // Fallback: append first visual cleanly
         $html .= $buildFigure($assets[0]);
+
         return [$html, 1];
+    }
+
+    /**
+     * Non-blocking internal verification (safe in unit tests and single-thread artisan serve).
+     *
+     * @return array{ok: bool, message: string}
+     */
+    protected function verifyPublishedInternally(BlogPost $post): array
+    {
+        try {
+            $exists = BlogPost::published()->where('slug', $post->slug)->exists();
+            if (!$exists) {
+                return ['ok' => false, 'message' => 'Published scope lookup failed'];
+            }
+
+            if (view()->exists('blog.show')) {
+                $rendered = view('blog.show', [
+                    'post' => $post->loadMissing(['category', 'author']),
+                    'relatedPosts' => collect(),
+                    'commentsEnabled' => false,
+                    'disqusShortname' => '',
+                ])->render();
+
+                if (str_contains($rendered, '<?php') || str_contains($rendered, '__contextArgs')) {
+                    return ['ok' => false, 'message' => 'Blade @context leakage detected in rendered output'];
+                }
+            }
+
+            return ['ok' => true, 'message' => 'Internal route/view verification passed'];
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'message' => Str::limit($e->getMessage(), 180)];
+        }
+    }
+
+    /**
+     * Map all 8 active locales to explicit language names and writing instructions.
+     *
+     * @return array{label: string, instruction: string}
+     */
+    protected function resolveLanguageMeta(string $locale): array
+    {
+        $code = strtolower(trim($locale));
+
+        return match ($code) {
+            'tr' => [
+                'label' => 'Turkish (tr)',
+                'instruction' => 'Write the entire article in natural, fluent, expert Turkish (Türkçe).',
+            ],
+            'es' => [
+                'label' => 'Spanish (es)',
+                'instruction' => 'Write the entire article in natural, fluent, authoritative Spanish (Español).',
+            ],
+            'pt' => [
+                'label' => 'Portuguese (pt)',
+                'instruction' => 'Write the entire article in natural, fluent, authoritative Portuguese (Português).',
+            ],
+            'de' => [
+                'label' => 'German (de)',
+                'instruction' => 'Write the entire article in natural, fluent, authoritative German (Deutsch).',
+            ],
+            'fr' => [
+                'label' => 'French (fr)',
+                'instruction' => 'Write the entire article in natural, fluent, authoritative French (Français).',
+            ],
+            'ar' => [
+                'label' => 'Arabic (ar)',
+                'instruction' => 'Write the entire article in natural, fluent, authoritative Modern Standard Arabic (العربية).',
+            ],
+            'hi' => [
+                'label' => 'Hindi (hi)',
+                'instruction' => 'Write the entire article in natural, fluent, authoritative Hindi (हिन्दी).',
+            ],
+            default => [
+                'label' => 'English (en)',
+                'instruction' => 'Write the entire article in crisp, authoritative, natural English.',
+            ],
+        };
+    }
+
+    /**
+     * Ensure empty or whitespace-only DB SiteSettings fall back cleanly to config('seo.ai.*').
+     */
+    protected function resolveSetting(string $key, mixed $default = null): string
+    {
+        $val = function_exists('setting') ? setting($key) : null;
+        if (is_string($val)) {
+            $trimmed = trim($val);
+            if ($trimmed !== '') {
+                return $trimmed;
+            }
+        } elseif ($val !== null && $val !== '') {
+            return (string) $val;
+        }
+
+        return (string) ($default ?? '');
+    }
+
+    /**
+     * @return array<int, array{question: string, answer: string}>
+     */
+    protected function normalizeFaqJson(mixed $raw): array
+    {
+        if (!is_array($raw)) {
+            return [];
+        }
+
+        $out = [];
+        foreach (array_slice($raw, 0, 6) as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $q = trim((string) ($item['question'] ?? $item['q'] ?? ''));
+            $a = trim((string) ($item['answer'] ?? $item['a'] ?? ''));
+            if ($q !== '' && $a !== '') {
+                $out[] = ['question' => $q, 'answer' => $a];
+            }
+        }
+
+        return $out;
     }
 
     protected function sanitizeArticleHtml(string $html): string
     {
-        $html = preg_replace('/<script\b[^>]*>.*?<\/script>/is', '', $html);
-        $html = preg_replace('/<style\b[^>]*>.*?<\/style>/is', '', $html);
-        $html = preg_replace('/<iframe\b[^>]*>.*?<\/iframe>/is', '', $html);
-        $html = preg_replace('/\son\w+\s*=\s*("[^"]*"|\'[^\']*\')/i', '', $html);
+        $html = preg_replace('/<script\b[^>]*>.*?<\/script>/is', '', $html) ?? $html;
+        $html = preg_replace('/<style\b[^>]*>.*?<\/style>/is', '', $html) ?? $html;
+        $html = preg_replace('/<iframe\b[^>]*>.*?<\/iframe>/is', '', $html) ?? $html;
+        $html = preg_replace('/\son\w+\s*=\s*("[^"]*"|\'[^\']*\')/i', '', $html) ?? $html;
 
         return trim($html);
     }
@@ -660,22 +1324,8 @@ PROMPT;
         }
 
         $decoded = json_decode($clean, true);
-        return is_array($decoded) ? $decoded : null;
-    }
 
-    protected function hasRepetitionLoop(string $text): bool
-    {
-        $sentences = array_filter(array_map('trim', preg_split('/[.!?]+/', strtolower($text))));
-        if (count($sentences) < 10) {
-            return false;
-        }
-        $counts = array_count_values($sentences);
-        foreach ($counts as $sentence => $cnt) {
-            if (strlen($sentence) > 35 && $cnt >= 4) {
-                return true;
-            }
-        }
-        return false;
+        return is_array($decoded) ? $decoded : null;
     }
 
     protected function uniqueSlug(string $source): string
@@ -687,6 +1337,7 @@ PROMPT;
             $slug = "{$base}-{$i}";
             $i++;
         }
+
         return $slug;
     }
 
@@ -694,6 +1345,7 @@ PROMPT;
     {
         if (!Schema::hasTable('seo_autopilot_logs')) {
             Log::info('SeoAutopilotRun', $data);
+
             return new SeoAutopilotLog($data);
         }
 

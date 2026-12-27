@@ -1,14 +1,27 @@
 @php
     $siteName = setting('site_name') ?: (config('app.name') && config('app.name') !== 'Laravel' ? config('app.name') : 'MRShort');
+    $localeService = app(\App\Services\Seo\SeoLocaleService::class);
+    $schemaBuilder = app(\App\Services\Seo\SeoSchemaBuilder::class);
+    $currentLocale = $localeService->currentLocale();
+    $isRtl = $localeService->isRtl($currentLocale);
+    $canonicalUrl = $localeService->localizedUrl('privacy.policy');
+    $schemas = [
+        $schemaBuilder->breadcrumb([
+            ['name' => 'Home', 'url' => $localeService->localizedUrl('home')],
+            ['name' => __('seo.footer.privacy_policy'), 'url' => $canonicalUrl],
+        ]),
+    ];
 @endphp
 <!DOCTYPE html>
-<html class="dark" lang="en">
+<html class="dark" lang="{{ $currentLocale }}" dir="{{ $isRtl ? 'rtl' : 'ltr' }}">
 <head>
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
     <x-seo-head
         :title="'Privacy Policy - ' . $siteName"
         :description="$siteName . ' Privacy Policy — Learn how we collect, use, and protect your personal information.'"
+        :canonical="$canonicalUrl"
+        :schemas="$schemas"
     />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&display=swap" rel="stylesheet"/>
@@ -99,7 +112,7 @@
                             Cookies and Tracking
                         </h2>
                         <p class="text-gray-300 leading-relaxed">
-                            We use cookies and local storage to maintain your session, remember your cookie consent preferences, prevent automated click fraud, and analyze service performance. See our <a href="{{ url('/cookie-policy') }}" class="text-cyan-400 hover:underline">Cookie Policy</a> for full details.
+                            We use cookies and local storage to maintain your session, remember your cookie consent preferences, prevent automated click fraud, and analyze service performance. See our <a href="{{ $localeService->localizedUrl('cookie.policy') }}" class="text-cyan-400 hover:underline">Cookie Policy</a> for full details.
                         </p>
                     </section>
 
@@ -133,7 +146,7 @@
                             Contact Us
                         </h2>
                         <p class="text-gray-300 leading-relaxed">
-                            If you have any questions about this Privacy Policy, please reach out via our <a href="{{ url('/contact') }}" class="text-cyan-400 hover:underline">Contact Page</a> or email <a href="mailto:support@mrshort.io" class="text-cyan-400 hover:underline">support@mrshort.io</a>.
+                            If you have any questions about this Privacy Policy, please reach out via our <a href="{{ $localeService->localizedUrl('contact') }}" class="text-cyan-400 hover:underline">Contact Page</a> or email <a href="mailto:support@mrshort.io" class="text-cyan-400 hover:underline">support@mrshort.io</a>.
                         </p>
                     </section>
 

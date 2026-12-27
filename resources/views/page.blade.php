@@ -1,12 +1,21 @@
 @php
     $siteName = setting('site_name') ?: (config('app.name') && config('app.name') !== 'Laravel' ? config('app.name') : 'MRShort');
+    $localeService = app(\App\Services\Seo\SeoLocaleService::class);
+    $currentLocale = $localeService->currentLocale();
+    $isRtl = $localeService->isRtl($currentLocale);
+    $resolvedCanonical = $canonicalUrl ?? $localeService->localizedUrl('page.show', ['slug' => $page->slug]);
 @endphp
 <!DOCTYPE html>
-<html class="dark" lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html class="dark" lang="{{ $currentLocale }}" dir="{{ $isRtl ? 'rtl' : 'ltr' }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <x-seo-head :title="$page->title . ' - ' . $siteName" :description="Str::limit(strip_tags($page->content), 155)" />
+    <x-seo-head
+        :title="$page->title . ' - ' . $siteName"
+        :description="Str::limit(strip_tags($page->content), 155)"
+        :canonical="$resolvedCanonical"
+        :schemas="$schemas ?? []"
+    />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet"/>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
