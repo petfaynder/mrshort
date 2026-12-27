@@ -19,6 +19,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet"/>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
+    {!! setting('front_head_code', '') !!}
 </head>
 <body class="bg-[#050505] text-white font-display overflow-x-hidden">
     @include('partials.header')
@@ -90,7 +91,7 @@
                     <div>
                         <div class="flex justify-between items-center mb-2">
                             <label for="daily-clicks-range" class="text-sm font-medium text-gray-300">{{ __('seo.cpm_calculator.daily_views_label') }}</label>
-                            <span class="font-mono text-lg font-bold text-electric-blue tabular-nums" x-text="fmtInt(dailyViews) + ' / day'">2,500 / day</span>
+                            <span class="font-mono text-lg font-bold text-electric-blue tabular-nums" x-text="fmtInt(dailyViews) + ' ' + @js(__('pages.cpm_calculator_ui.per_day'))">2,500 {{ __('pages.cpm_calculator_ui.per_day') }}</span>
                         </div>
                         <input id="daily-clicks-range" type="range" min="100" max="50000" step="100" x-model="dailyViews" class="w-full accent-sky-400 cursor-pointer">
                         <div class="flex justify-between text-xs text-gray-400 font-mono mt-1 tabular-nums">
@@ -122,7 +123,7 @@
                     <label class="flex items-center justify-between p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 cursor-pointer">
                         <div>
                             <p class="font-semibold text-white">{{ __('seo.cpm_calculator.telegram_bonus_label') }}</p>
-                            <p class="text-xs text-gray-300">Stacks automatically on verified Telegram channels &amp; groups</p>
+                            <p class="text-xs text-gray-300">{{ __('pages.cpm_calculator_ui.telegram_sub') }}</p>
                         </div>
                         <input type="checkbox" x-model="telegramBonus" class="h-5 w-5 rounded border-white/20 text-emerald-500 bg-black">
                     </label>
@@ -136,7 +137,7 @@
 
                         <div class="space-y-4 border-t border-white/10 pt-6 text-sm">
                             <div class="flex justify-between">
-                                <span class="text-gray-300">Effective CPM (with bonuses)</span>
+                                <span class="text-gray-300">{{ __('pages.cpm_calculator_ui.effective_cpm') }}</span>
                                 <span class="font-mono font-semibold text-emerald-400 tabular-nums" x-text="fmtUsd(effectiveCpm)"></span>
                             </div>
                             <div class="flex justify-between">
@@ -149,10 +150,10 @@
                             </div>
                             <div class="flex justify-between">
                                 <span class="text-gray-300">{{ __('seo.cpm_calculator.referral_est') }} ({{ $refRate }}%)</span>
-                                <span class="font-mono font-semibold text-sky-400 tabular-nums" x-text="'+' + fmtUsd(monthlyReferralBonus) + ' / mo'"></span>
+                                <span class="font-mono font-semibold text-sky-400 tabular-nums" x-text="'+' + fmtUsd(monthlyReferralBonus)"></span>
                             </div>
                             <div class="flex justify-between">
-                                <span class="text-gray-300">Minimum Withdrawal</span>
+                                <span class="text-gray-300">{{ __('pages.cpm_calculator_ui.min_withdrawal') }}</span>
                                 <span class="font-mono text-gray-200 tabular-nums">${{ number_format($minWithdraw, 2) }}</span>
                             </div>
                         </div>
@@ -172,21 +173,22 @@
             {{-- Cross Links --}}
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <a href="{{ $localeService->localizedUrl('seo.monetize', ['channel' => 'telegram']) }}" class="p-6 rounded-2xl bg-white/[0.03] border border-white/10 hover:border-electric-blue/40 transition">
-                    <h2 class="text-lg font-bold text-white mb-2">Monetize Telegram →</h2>
-                    <p class="text-sm text-gray-400">Stack an automatic +10% CPM bonus on verified Telegram traffic.</p>
+                    <h2 class="text-lg font-bold text-white mb-2">{{ __('pages.cpm_calculator_ui.cross_tg_title') }}</h2>
+                    <p class="text-sm text-gray-400">{{ __('pages.cpm_calculator_ui.cross_tg_desc') }}</p>
                 </a>
                 <a href="{{ $localeService->localizedUrl('seo.payment-proof') }}" class="p-6 rounded-2xl bg-white/[0.03] border border-white/10 hover:border-electric-blue/40 transition">
                     <h2 class="text-lg font-bold text-white mb-2">{{ __('seo.nav.payment_proof') }} →</h2>
-                    <p class="text-sm text-gray-400">Verify real payouts and supported withdrawal SLAs.</p>
+                    <p class="text-sm text-gray-400">{{ __('pages.cpm_calculator_ui.cross_proof_desc') }}</p>
                 </a>
                 <a href="{{ $localeService->localizedUrl('seo.comparison', ['competitor' => 'ouo-io']) }}" class="p-6 rounded-2xl bg-white/[0.03] border border-white/10 hover:border-electric-blue/40 transition">
                     <h2 class="text-lg font-bold text-white mb-2">{{ $siteName }} vs Ouo.io →</h2>
-                    <p class="text-sm text-gray-400">See how our CPM rates, payouts, and bonuses compare.</p>
+                    <p class="text-sm text-gray-400">{{ __('pages.cpm_calculator_ui.cross_ouo_desc') }}</p>
                 </a>
             </div>
         </div>
     </main>
 
     @include('partials.footer')
+    {!! setting('footer_code', '') !!}
 </body>
 </html>

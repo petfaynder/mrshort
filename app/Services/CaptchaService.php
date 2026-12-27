@@ -98,7 +98,7 @@ class CaptchaService
             return false;
         }
 
-        $onShortlink = filter_var(setting('captcha_on_shortlink', false), FILTER_VALIDATE_BOOLEAN);
+        $onShortlink = filter_var(setting('captcha_on_shortlink', true), FILTER_VALIDATE_BOOLEAN);
 
         return $onShortlink && $this->isConfigured();
     }

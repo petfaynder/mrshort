@@ -1,3 +1,6 @@
+@php
+    $localeService = app(\App\Services\Seo\SeoLocaleService::class);
+@endphp
 <div class="py-10">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         @if (session()->has('message'))
@@ -11,7 +14,7 @@
             <!-- Left Sidebar (Metadata & Actions) -->
             <div class="lg:col-span-1 space-y-6">
                  <div>
-                   <a href="{{ route('feedback.index') }}" class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-white flex items-center gap-2 mb-4 text-sm font-medium">
+                   <a href="{{ $localeService->localizedUrl('feedback.index') }}" class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-white flex items-center gap-2 mb-4 text-sm font-medium">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
                         Back to Feedback
                    </a>

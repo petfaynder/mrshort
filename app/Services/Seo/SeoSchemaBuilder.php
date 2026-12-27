@@ -50,6 +50,20 @@ class SeoSchemaBuilder
         return $json !== false ? $json : '{}';
     }
 
+    public function brandLogoUrl(): string
+    {
+        $configured = function_exists('setting') ? trim((string) setting('logo_url', '')) : '';
+        if ($configured !== '') {
+            if (str_starts_with($configured, 'http://') || str_starts_with($configured, 'https://')) {
+                return $configured;
+            }
+
+            return url('/' . ltrim($configured, '/'));
+        }
+
+        return $this->defaultOgImage();
+    }
+
     public function organization(?string $logoUrl = null): array
     {
         $baseUrl = $this->baseUrl();
@@ -59,7 +73,7 @@ class SeoSchemaBuilder
             '@id' => $baseUrl . '/#organization',
             'name' => $this->siteName(),
             'url' => $baseUrl,
-            'logo' => $logoUrl ?: $this->defaultOgImage(),
+            'logo' => $logoUrl ?: $this->brandLogoUrl(),
         ];
     }
 

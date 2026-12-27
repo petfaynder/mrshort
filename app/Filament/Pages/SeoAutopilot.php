@@ -77,6 +77,7 @@ class SeoAutopilot extends Page implements HasForms
             'seo_ai_api_key' => $this->resolveSettingWithFallback('seo_ai_api_key', config('seo.ai.api_key', '')),
             'seo_ai_models' => $this->resolveSettingWithFallback('seo_ai_models', config('seo.ai.models', 'claude-sonnet-5,document-generator,gemini-3.5-flash-lite,groq-qwen3.8-27b')),
             'seo_indexnow_key' => app(IndexNowService::class)->getKey(),
+            'seo_og_image' => $this->resolveSettingWithFallback('seo_og_image', config('seo.default_og_image', '/images/og/mrshort-og-default.png')),
         ]);
     }
 
@@ -162,10 +163,17 @@ class SeoAutopilot extends Page implements HasForms
 
                 Section::make('Teknik SEO & IndexNow')
                     ->schema([
-                        TextInput::make('seo_indexnow_key')
-                            ->label('IndexNow Doğrulama Anahtarı')
-                            ->helperText('Otomatik üretilir; /indexnow-key.txt üzerinden arama motorlarına sunulur.')
-                            ->maxLength(128),
+                        Grid::make(2)->schema([
+                            TextInput::make('seo_indexnow_key')
+                                ->label('IndexNow Doğrulama Anahtarı')
+                                ->helperText('Otomatik üretilir; /indexnow-key.txt ve /{key}.txt üzerinden arama motorlarına sunulur.')
+                                ->maxLength(128),
+                            TextInput::make('seo_og_image')
+                                ->label('Varsayılan OpenGraph Görseli (PNG)')
+                                ->placeholder('/images/og/mrshort-og-default.png')
+                                ->helperText('Sosyal ağ paylaşımları ve varsayılan görsel site haritası için PNG yolu.')
+                                ->maxLength(255),
+                        ]),
                     ]),
             ])
             ->statePath('data');

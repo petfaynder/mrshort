@@ -7,25 +7,44 @@ use Illuminate\Support\Facades\Log;
 
 class GumroadService
 {
-    protected $productId;
-    protected $accessToken;
-    protected $baseUrl = 'https://api.gumroad.com/v2';
+    protected string $baseUrl = 'https://api.gumroad.com/v2';
 
-    public function __construct()
+    protected function getProductId(): string
     {
-        $this->productId = config('services.gumroad.product_id');
-        $this->accessToken = config('services.gumroad.access_token');
+        $fromSetting = setting('gumroad_product_id');
+        if (is_string($fromSetting) && trim($fromSetting) !== '') {
+            return trim($fromSetting);
+        }
+
+        return trim((string) config('services.gumroad.product_id', ''));
+    }
+
+    protected function getAccessToken(): string
+    {
+        $fromSetting = setting('gumroad_access_token');
+        if (is_string($fromSetting) && trim($fromSetting) !== '') {
+            return trim($fromSetting);
+        }
+
+        return trim((string) config('services.gumroad.access_token', ''));
+    }
+
+    public function isConfigured(): bool
+    {
+        return $this->getProductId() !== '';
     }
 
     public function createPaymentUrl($amount, $orderId): string
     {
-        if (!$this->productId) {
+        $productId = $this->getProductId();
+
+        if ($productId === '') {
             throw new \Exception('Gumroad product ID not configured.');
         }
 
         $priceInCents = max(100, (int) round(((float) $amount) * 100));
 
-        return "https://gumroad.com/l/{$this->productId}?" . http_build_query([
+        return "https://gumroad.com/l/{$productId}?" . http_build_query([
             'wanted' => 'true',
             'price' => $priceInCents,
             'campaign_id' => $orderId,
@@ -38,7 +57,10 @@ class GumroadService
      */
     public function verifySale(array $data, int $expectedCampaignId, float $expectedAmountUsd): array|false
     {
-        if (!$this->accessToken) {
+        $productId = $this->getProductId();
+        $accessToken = $this->getAccessToken();
+
+        if ($accessToken === '') {
             if (app()->environment('production')) {
                 Log::error('Gumroad access token not configured in production — rejecting webhook.');
                 return false;
@@ -59,7 +81,7 @@ class GumroadService
 
         try {
             $response = Http::timeout(10)->get($this->baseUrl . '/sales/' . urlencode($saleId), [
-                'access_token' => $this->accessToken,
+                'access_token' => $accessToken,
             ]);
 
             if (!$response->successful()) {
@@ -73,7 +95,7 @@ class GumroadService
 
             $sale = $payload['sale'];
 
-            if ($this->productId && !empty($sale['product_permalink']) && $sale['product_permalink'] !== $this->productId) {
+            if ($productId !== '' && !empty($sale['product_permalink']) && $sale['product_permalink'] !== $productId) {
                 Log::warning('Gumroad sale product mismatch', ['sale_id' => $saleId]);
                 return false;
             }

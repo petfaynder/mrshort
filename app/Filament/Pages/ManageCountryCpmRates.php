@@ -140,9 +140,13 @@ class ManageCountryCpmRates extends Page implements HasForms
         }
 
         Cache::forget('public_payout_rates_v1');
+        Cache::forget('public_payout_rates_v2');
+        Cache::forget('welcome_top_cpm_rates_v1');
         Cache::forget('admin_country_adv_rates_map');
         Cache::forget('seo_live_country_cpm_rates');
+        Cache::forget('seo_live_advertiser_cpm_rates');
         Cache::forget('seo_llms_txt_v1');
+        \App\Services\Seo\SeoSitemapService::forgetCaches();
     }
 
     public function startCampaign(array $data)

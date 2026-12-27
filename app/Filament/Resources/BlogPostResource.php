@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\BlogPostResource\Pages;
 use App\Models\BlogPost;
+use App\Models\BlogVisualAsset;
 use App\Services\Seo\SeoLocaleService;
 use App\Services\Seo\SeoSitemapService;
 use App\Services\Seo\SeoTopicClusterService;
@@ -12,7 +13,11 @@ use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Unique;
 
 class BlogPostResource extends Resource
 {
@@ -31,6 +36,69 @@ class BlogPostResource extends Resource
         SeoSitemapService::forgetCaches();
     }
 
+    /**
+     * Detect rich autopilot HTML elements that Trix RichEditor would strip on mount.
+     */
+    public static function hasRichHtmlContent(?string $html): bool
+    {
+        if ($html === null || trim($html) === '') {
+            return false;
+        }
+
+        return (bool) preg_match(
+            '/<(table|thead|tbody|tr|th|td|figure|figcaption|section|aside|details|summary)\b|<!--cluster-|class\s*=/i',
+            $html
+        );
+    }
+
+    /**
+     * Normalize virtual editor/upload fields back onto canonical BlogPost columns.
+     */
+    public static function normalizeFormPayload(array $data): array
+    {
+        if (array_key_exists('content_visual', $data)) {
+            $data['content'] = (string) ($data['content_visual'] ?? '');
+            unset($data['content_visual']);
+        }
+
+        if (array_key_exists('uploaded_featured_image', $data)) {
+            $uploaded = $data['uploaded_featured_image'];
+            if (is_array($uploaded)) {
+                $uploaded = reset($uploaded) ?: null;
+            }
+            if (is_string($uploaded) && trim($uploaded) !== '') {
+                $data['featured_image'] = trim($uploaded);
+            }
+            unset($data['uploaded_featured_image']);
+        }
+
+        if (array_key_exists('featured_image', $data)) {
+            $feat = is_string($data['featured_image']) ? trim($data['featured_image']) : $data['featured_image'];
+            $data['featured_image'] = ($feat === '' || $feat === []) ? null : $feat;
+        }
+
+        unset($data['editor_mode']);
+
+        return $data;
+    }
+
+    public static function resolvePreviewUrl(?string $path): ?string
+    {
+        if ($path === null || trim($path) === '') {
+            return null;
+        }
+
+        $clean = trim($path);
+        if (str_starts_with($clean, 'http://') || str_starts_with($clean, 'https://') || str_starts_with($clean, '/')) {
+            return $clean;
+        }
+        if (str_starts_with($clean, 'images/')) {
+            return '/' . $clean;
+        }
+
+        return Storage::url($clean);
+    }
+
     public static function getGloballySearchableAttributes(): array
     {
         return ['title', 'slug', 'excerpt', 'focus_keyword'];
@@ -45,6 +113,19 @@ class BlogPostResource extends Resource
         $clusterOptions = collect(SeoTopicClusterService::CLUSTERS)
             ->mapWithKeys(fn (array $meta, string $key) => [$key => $meta['label']])
             ->all();
+
+        $builtInAssetOptions = [];
+        try {
+            if (Schema::hasTable('blog_visual_assets')) {
+                $builtInAssetOptions = BlogVisualAsset::where('is_active', true)
+                    ->orderBy('title')
+                    ->get(['title', 'image_path'])
+                    ->mapWithKeys(fn (BlogVisualAsset $a) => [$a->resolved_path => $a->title . ' (' . $a->resolved_path . ')'])
+                    ->all();
+            }
+        } catch (\Throwable) {
+            $builtInAssetOptions = [];
+        }
 
         return $form
             ->schema([
@@ -66,16 +147,55 @@ class BlogPostResource extends Resource
                                     ->label('Kısa Ad (URL Slug)')
                                     ->required()
                                     ->maxLength(255)
-                                    ->unique(ignoreRecord: true),
+                                    ->unique(
+                                        table: BlogPost::class,
+                                        column: 'slug',
+                                        ignoreRecord: true,
+                                        modifyRuleUsing: fn (Unique $rule, Forms\Get $get) => $rule->where('locale', $get('locale') ?: 'en')
+                                    ),
                                 Forms\Components\Textarea::make('excerpt')
                                     ->label('Özet')
                                     ->rows(3)
                                     ->maxLength(500)
                                     ->helperText('Liste sayfalarında gösterilecek kısa özet')
                                     ->columnSpanFull(),
-                                Forms\Components\RichEditor::make('content')
+                                Forms\Components\ToggleButtons::make('editor_mode')
+                                    ->label('Editör Modu')
+                                    ->options([
+                                        'html' => 'Zengin HTML Kodu (Tablo, Görsel Kartı & Küme Korumalı)',
+                                        'visual' => 'Görsel Editör (Basit Metin)',
+                                    ])
+                                    ->inline()
+                                    ->default(fn (?BlogPost $record): string => self::hasRichHtmlContent($record?->content) ? 'html' : 'visual')
+                                    ->dehydrated(false)
+                                    ->live()
+                                    ->afterStateUpdated(function (?string $state, Forms\Get $get, Forms\Set $set): void {
+                                        if ($state === 'html') {
+                                            $visual = (string) ($get('content_visual') ?? '');
+                                            if ($visual !== '' && blank($get('content'))) {
+                                                $set('content', $visual);
+                                            }
+                                        } elseif ($state === 'visual') {
+                                            $set('content_visual', (string) ($get('content') ?? ''));
+                                        }
+                                    })
+                                    ->helperText(fn (Forms\Get $get): string => ($get('editor_mode') ?? 'html') === 'html'
+                                        ? 'HTML Koruma Modu aktif: <table>, <figure>/<figcaption> ekran görüntüleri, Tailwind kutuları ve konu kümesi bağlantıları bozulmadan korunur.'
+                                        : 'Uyarı: Görsel editör (Trix) tablo ve özel HTML kutularını sadeleştirebilir. Otonom blog yazılarında Zengin HTML Kodu modunu kullanın.')
+                                    ->columnSpanFull(),
+                                Forms\Components\Textarea::make('content')
+                                    ->label('İçerik (HTML)')
+                                    ->rows(22)
+                                    ->extraAttributes(['class' => 'font-mono text-xs'])
+                                    ->visible(fn (Forms\Get $get): bool => ($get('editor_mode') ?? 'html') === 'html')
+                                    ->dehydrated(fn (Forms\Get $get): bool => ($get('editor_mode') ?? 'html') === 'html')
+                                    ->required(fn (Forms\Get $get): bool => ($get('editor_mode') ?? 'html') === 'html')
+                                    ->columnSpanFull(),
+                                Forms\Components\RichEditor::make('content_visual')
                                     ->label('İçerik')
-                                    ->required()
+                                    ->visible(fn (Forms\Get $get): bool => ($get('editor_mode') ?? 'html') === 'visual')
+                                    ->dehydrated(fn (Forms\Get $get): bool => ($get('editor_mode') ?? 'html') === 'visual')
+                                    ->required(fn (Forms\Get $get): bool => ($get('editor_mode') ?? 'html') === 'visual')
                                     ->columnSpanFull()
                                     ->fileAttachmentsDisk('public')
                                     ->fileAttachmentsDirectory('blog-attachments'),
@@ -88,6 +208,7 @@ class BlogPostResource extends Resource
                                         ->label('İçerik Dili')
                                         ->options($localeOptions)
                                         ->default('en')
+                                        ->live()
                                         ->required(),
                                     Forms\Components\TextInput::make('translation_group_id')
                                         ->label('Çeviri Grup Kimliği')
@@ -105,7 +226,8 @@ class BlogPostResource extends Resource
                                         ->options($clusterOptions)
                                         ->searchable(),
                                     Forms\Components\Select::make('parent_post_id')
-                                        ->label('Ana Yazı / Pillar Referansı')
+                                        ->label('Kaynak Çeviri Yazısı (Üst Dil Yazısı)')
+                                        ->helperText('Yalnızca farklı dildeki çeviri yazılarını kaynak yazıya (hreflang) bağlamak için seçin; aynı dildeki yazılarda boş bırakın.')
                                         ->relationship('parentPost', 'title')
                                         ->searchable()
                                         ->preload(),
@@ -188,12 +310,45 @@ class BlogPostResource extends Resource
                             ]),
                         Forms\Components\Section::make('Öne Çıkan Görsel')
                             ->schema([
-                                Forms\Components\FileUpload::make('featured_image')
-                                    ->label('Kapak Görseli')
+                                Forms\Components\Placeholder::make('featured_image_preview')
+                                    ->label('Mevcut Kapak Önizlemesi')
+                                    ->visible(fn (Forms\Get $get): bool => filled($get('featured_image')))
+                                    ->content(function (Forms\Get $get): HtmlString {
+                                        $url = self::resolvePreviewUrl((string) ($get('featured_image') ?? ''));
+                                        if (!$url) {
+                                            return new HtmlString('<span class="text-xs text-gray-500">Görsel seçilmedi</span>');
+                                        }
+                                        $escaped = e($url);
+
+                                        return new HtmlString(
+                                            '<div class="rounded-lg overflow-hidden border border-gray-200 dark:border-white/10 bg-gray-950">'
+                                            . '<img src="' . $escaped . '" alt="Kapak Önizleme" class="w-full h-36 object-cover block" />'
+                                            . '<div class="px-2.5 py-1.5 text-[11px] font-mono text-gray-400 truncate">' . $escaped . '</div>'
+                                            . '</div>'
+                                        );
+                                    }),
+                                Forms\Components\TextInput::make('featured_image')
+                                    ->label('Kapak Görseli Yolu / URL')
+                                    ->placeholder('/images/blog-assets/mrshort-dashboard.png')
+                                    ->maxLength(255)
+                                    ->live(onBlur: true)
+                                    ->datalist(array_keys($builtInAssetOptions))
+                                    ->helperText('Mevcut görsel yolunu korur; kaldırmak için alanı temizleyin veya aşağıdan yeni dosya yükleyin.')
+                                    ->suffixAction(
+                                        Forms\Components\Actions\Action::make('clearFeaturedImage')
+                                            ->icon('heroicon-o-x-mark')
+                                            ->tooltip('Görseli Kaldır')
+                                            ->visible(fn (Forms\Get $get): bool => filled($get('featured_image')))
+                                            ->action(fn (Forms\Set $set) => $set('featured_image', null))
+                                    ),
+                                Forms\Components\FileUpload::make('uploaded_featured_image')
+                                    ->label('Yeni Kapak Görseli Yükle (İsteğe Bağlı)')
                                     ->image()
+                                    ->disk('public')
                                     ->directory('blog-posts')
                                     ->imageResizeMode('cover')
-                                    ->imageCropAspectRatio('16:9'),
+                                    ->imageCropAspectRatio('16:9')
+                                    ->helperText('Yüklendiğinde yukarıdaki kapak görselinin yerini alır.'),
                             ]),
                     ])->columnSpan(1),
             ])->columns(3);

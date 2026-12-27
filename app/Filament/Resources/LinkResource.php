@@ -67,6 +67,11 @@ class LinkResource extends Resource
                             ->alphaDash()
                             ->maxLength(32)
                             ->unique(ignoreRecord: true)
+                            ->rule(static fn () => function (string $attribute, $value, \Closure $fail): void {
+                                if (filled($value) && Link::isReservedCode((string) $value)) {
+                                    $fail('Bu kısa kod sistem tarafından rezerve edilmiştir ve kullanılamaz.');
+                                }
+                            })
                             ->nullable(),
                         FormTextInput::make('title')
                             ->label('Başlık')
@@ -85,6 +90,9 @@ class LinkResource extends Resource
                             ->default(false),
                         Forms\Components\Toggle::make('is_blocked')
                             ->label('Engelli (DMCA / İhlal)')
+                            ->default(false),
+                        Forms\Components\Toggle::make('use_wordpress')
+                            ->label('WordPress Geçişini Kullan')
                             ->default(false),
                     ])->columns(2),
             ]);

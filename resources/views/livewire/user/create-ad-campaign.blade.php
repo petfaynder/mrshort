@@ -237,6 +237,7 @@
                     </label>
 
                     <!-- Pay with Crypto -->
+                    @if($isCryptoConfigured ?? false)
                     <label class="relative flex items-center p-4 rounded-lg border {{ $payment_method === 'crypto' ? 'border-[#3B82F6] bg-blue-50 dark:bg-blue-900/20' : 'border-[#E5E7EB] dark:border-[#374151] hover:bg-gray-50 dark:hover:bg-gray-800' }} cursor-pointer transition-all">
                         <input type="radio" wire:model.live="payment_method" value="crypto" class="h-4 w-4 text-[#3B82F6] border-gray-300 focus:ring-[#3B82F6] bg-gray-100 dark:bg-gray-700">
                         <div class="ml-4 flex-1">
@@ -253,8 +254,10 @@
                             </p>
                         </div>
                     </label>
+                    @endif
 
                     <!-- Pay with Credit Card (Gumroad) -->
+                    @if($isCardConfigured ?? false)
                     <label class="relative flex items-center p-4 rounded-lg border {{ $payment_method === 'card' ? 'border-[#3B82F6] bg-blue-50 dark:bg-blue-900/20' : 'border-[#E5E7EB] dark:border-[#374151] hover:bg-gray-50 dark:hover:bg-gray-800' }} cursor-pointer transition-all">
                         <input type="radio" wire:model.live="payment_method" value="card" class="h-4 w-4 text-[#3B82F6] border-gray-300 focus:ring-[#3B82F6] bg-gray-100 dark:bg-gray-700">
                         <div class="ml-4 flex-1">
@@ -284,6 +287,7 @@
                             </p>
                         </div>
                     </label>
+                    @endif
 
                     <!-- Pay via Bank Wire / EFT -->
                     <label class="relative flex flex-col p-4 rounded-lg border {{ $payment_method === 'bank_transfer' ? 'border-[#3B82F6] bg-blue-50 dark:bg-blue-900/20' : 'border-[#E5E7EB] dark:border-[#374151] hover:bg-gray-50 dark:hover:bg-gray-800' }} cursor-pointer transition-all">

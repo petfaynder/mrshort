@@ -1,5 +1,6 @@
 @php
     $siteName = setting('site_name') ?: (config('app.name') && config('app.name') !== 'Laravel' ? config('app.name') : 'MRShort');
+    $localeService = app(\App\Services\Seo\SeoLocaleService::class);
 @endphp
 <div class="py-8">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -67,7 +68,7 @@
                 </div>
 
                 <!-- Roadmap Link -->
-                <a href="{{ route('feedback.roadmap') }}" class="block bg-gradient-to-r from-blue-500 to-indigo-600 text-white rounded-lg p-4 shadow-md hover:shadow-lg transition-all duration-200 hover:scale-[1.02]">
+                <a href="{{ $localeService->localizedUrl('feedback.roadmap') }}" class="block bg-gradient-to-r from-blue-500 to-indigo-600 text-white rounded-lg p-4 shadow-md hover:shadow-lg transition-all duration-200 hover:scale-[1.02]">
                     <div class="flex items-center gap-3">
                         <span class="material-symbols-outlined text-2xl">map</span>
                         <div>

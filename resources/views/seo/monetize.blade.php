@@ -19,6 +19,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet"/>
+    {!! setting('front_head_code', '') !!}
 </head>
 <body class="bg-[#050505] text-white font-display overflow-x-hidden">
     @include('partials.header')
@@ -27,7 +28,7 @@
         <div class="max-w-5xl mx-auto">
             <nav class="mb-6" aria-label="Breadcrumb">
                 <ol class="flex items-center gap-2 text-sm text-gray-400">
-                    <li><a href="{{ $localeService->localizedUrl('home') }}" class="hover:text-electric-blue transition-colors">Home</a></li>
+                    <li><a href="{{ $localeService->localizedUrl('home') }}" class="hover:text-electric-blue transition-colors">{{ __('seo.nav.home') }}</a></li>
                     <li><span class="text-gray-600">/</span></li>
                     <li><a href="{{ $localeService->localizedUrl('seo.monetize.index') }}" class="hover:text-electric-blue transition-colors">{{ __('seo.nav.monetize') }}</a></li>
                     @if(!$isIndexPage)
@@ -82,7 +83,7 @@
 
             {{-- Step-by-Step --}}
             <div class="p-8 sm:p-10 rounded-3xl bg-white/[0.02] border border-white/10 mb-16">
-                <h2 class="text-2xl font-bold text-white mb-6">How to Get Started in 4 Steps</h2>
+                <h2 class="text-2xl font-bold text-white mb-6">{{ __('pages.monetize_ui.steps_heading') }}</h2>
                 <ol class="space-y-4">
                     @foreach($data['steps'] as $i => $step)
                         <li class="flex items-start gap-4">
@@ -122,5 +123,6 @@
     </main>
 
     @include('partials.footer')
+    {!! setting('footer_code', '') !!}
 </body>
 </html>

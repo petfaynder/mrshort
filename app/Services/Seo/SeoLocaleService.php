@@ -150,13 +150,9 @@ class SeoLocaleService
             return route($localizedRoute, array_merge(['locale' => $target], $cleanParams));
         }
 
-        // Graceful fallback before localized routes are registered or for routes without localized variant
+        // Unlocalized registered route (e.g. login, register, dmca.complaint): return valid route instead of 404 /{locale}/...
         if (Route::has($baseRoute)) {
-            $relative = route($baseRoute, $cleanParams, false);
-            $relative = '/' . ltrim((string) $relative, '/');
-            $suffix = $relative === '/' ? '' : $relative;
-
-            return $this->baseUrl() . '/' . $target . $suffix;
+            return route($baseRoute, $cleanParams);
         }
 
         return $this->baseUrl() . '/' . $target;
@@ -201,7 +197,7 @@ class SeoLocaleService
             unset($params['locale']);
 
             $localizedRoute = 'localized.' . $baseRoute;
-            if ($target === $this->defaultLocale() || Route::has($localizedRoute)) {
+            if ($target === $this->defaultLocale() || Route::has($localizedRoute) || Route::has($baseRoute)) {
                 return $this->localizedUrl($baseRoute, $params, $target);
             }
         }
@@ -222,9 +218,20 @@ class SeoLocaleService
      */
     public function alternatesForCurrentRoute(?string $customBaseRoute = null, array $params = [], ?array $onlyLocales = null): array
     {
-        $allowed = $onlyLocales !== null
-            ? array_values(array_intersect($this->activeLocales(), $onlyLocales))
-            : $this->activeLocales();
+        if ($onlyLocales !== null) {
+            $allowed = array_values(array_intersect($this->activeLocales(), $onlyLocales));
+        } else {
+            $routeName = $customBaseRoute ?: request()->route()?->getName();
+            $baseRoute = $routeName
+                ? (str_starts_with($routeName, 'localized.') ? substr($routeName, strlen('localized.')) : $routeName)
+                : null;
+
+            if ($baseRoute && Route::has($baseRoute) && !Route::has('localized.' . $baseRoute)) {
+                $allowed = [$this->defaultLocale()];
+            } else {
+                $allowed = $this->activeLocales();
+            }
+        }
 
         if (empty($allowed)) {
             $allowed = [$this->defaultLocale()];

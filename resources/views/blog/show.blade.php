@@ -39,7 +39,7 @@
             <!-- Breadcrumb -->
             <nav class="mb-8" aria-label="Breadcrumb">
                 <ol class="flex items-center gap-2 text-sm text-gray-400">
-                    <li><a href="{{ $localeService->localizedUrl('home', [], $resolvedPostLocale) }}" class="hover:text-electric-blue transition-colors">Home</a></li>
+                    <li><a href="{{ $localeService->localizedUrl('home', [], $resolvedPostLocale) }}" class="hover:text-electric-blue transition-colors">{{ \Illuminate\Support\Facades\Lang::has('seo.nav.home') ? __('seo.nav.home') : 'Home' }}</a></li>
                     <li><span class="text-gray-600">/</span></li>
                     <li><a href="{{ $localeService->localizedUrl('blog.index', [], $resolvedPostLocale) }}" class="hover:text-electric-blue transition-colors">{{ __('seo.nav.blog') }}</a></li>
                     @if($post->category)
@@ -128,8 +128,11 @@
                 </article>
             </div>
 
-            <!-- Optional Structured FAQ Section if faq_json is present -->
-            @if(!empty($post->faq_json) && is_array($post->faq_json))
+            <!-- Optional Structured FAQ Section if faq_json is present and article body does not already render an FAQ section -->
+            @php
+                $bodyAlreadyHasFaq = (bool) preg_match('/<h2\b[^>]*>[^<]*(?:\bFAQ\b|Frequently\s+Asked|Common\s+Questions|Sıkça\s+Sorulan|Preguntas\s+Frecuentes|Perguntas\s+Frequentes|Häufig\s+gestellte|Questions\s+Fréquentes|الأسئلة\s+الشائعة|अक्सर\s+पूछे\s+जाने)/iu', (string) ($processedContent ?? $post->content));
+            @endphp
+            @if(!$bodyAlreadyHasFaq && !empty($post->faq_json) && is_array($post->faq_json))
             <div class="mb-12 space-y-4">
                 <h2 class="text-2xl font-bold text-white mb-4">{{ __('seo.nav.faq') }}</h2>
                 @foreach($post->faq_json as $faq)

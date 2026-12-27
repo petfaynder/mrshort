@@ -126,7 +126,7 @@ class SiteSettings extends Page implements HasForms
             'price_decimals' => 2,
             'link_code_length' => 6,
             'alias_min_length' => 4,
-            'alias_max_length' => 8,
+            'alias_max_length' => 16,
             'mass_shrinker_limit' => 20,
             'default_cpm_rate' => 0.001,
             'enable_referrals' => true,
@@ -163,6 +163,11 @@ class SiteSettings extends Page implements HasForms
             'min_withdrawal_amount' => 5,
             'withdraw_business_days' => 4,
             'bank_transfer_instructions' => '',
+            'cryptomus_merchant_id' => config('services.cryptomus.merchant_id', ''),
+            'cryptomus_api_key' => config('services.cryptomus.payment_key', ''),
+            'gumroad_product_id' => config('services.gumroad.product_id', ''),
+            'gumroad_access_token' => config('services.gumroad.access_token', ''),
+            'seo_og_image' => config('seo.default_og_image', '/images/og/mrshort-og-default.png'),
             'adblock_detection_enabled' => true,
             'popup_admin_weight' => 70,
             'popup_user_campaigns_enabled' => true,
@@ -358,6 +363,10 @@ class SiteSettings extends Page implements HasForms
                             ->rows(3)
                             ->maxLength(160)
                             ->helperText('Google arama sonuçlarında görünen açıklama (maks. 160 karakter)'),
+                        TextInput::make('seo_og_image')
+                            ->label('Varsayılan OpenGraph / Sosyal Paylaşım Görseli (PNG)')
+                            ->placeholder('/images/og/mrshort-og-default.png')
+                            ->helperText('Özel görseli olmayan sayfalar için kullanılan 1200x630 PNG sosyal paylaşım görseli yolu veya URL\'si.'),
                     ]),
             ]);
     }
@@ -419,7 +428,7 @@ class SiteSettings extends Page implements HasForms
                         TextInput::make('alias_max_length')
                             ->label('Maks. Özel Kod Uzunluğu')
                             ->numeric()
-                            ->default(8),
+                            ->default(16),
                         TextInput::make('mass_shrinker_limit')
                             ->label('Toplu Kısaltıcı Limiti')
                             ->numeric()
@@ -836,6 +845,26 @@ class SiteSettings extends Page implements HasForms
                             ->rows(4)
                             ->columnSpanFull(),
                     ])->columns(3),
+                Section::make('Reklamveren Ödeme Geçitleri (Cryptomus & Gumroad)')
+                    ->description('Self-serve reklamveren kampanya ödemeleri için kripto (Cryptomus) ve kredi kartı (Gumroad) bağlantı bilgileri. Yapılandırılmayan geçitler reklamveren panelinde otomatik gizlenir.')
+                    ->schema([
+                        TextInput::make('cryptomus_merchant_id')
+                            ->label('Cryptomus Merchant ID')
+                            ->placeholder('xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'),
+                        TextInput::make('cryptomus_api_key')
+                            ->label('Cryptomus Payment API Key')
+                            ->password()
+                            ->revealable()
+                            ->placeholder('Şifreli saklanır'),
+                        TextInput::make('gumroad_product_id')
+                            ->label('Gumroad Ürün Kodu (Permalink / ID)')
+                            ->placeholder('mrshort-ads'),
+                        TextInput::make('gumroad_access_token')
+                            ->label('Gumroad Access Token')
+                            ->password()
+                            ->revealable()
+                            ->placeholder('Webhook doğrulaması için şifreli saklanır'),
+                    ])->columns(2),
             ]);
     }
 
@@ -1188,6 +1217,8 @@ class SiteSettings extends Page implements HasForms
             'min_withdrawal_' => 'withdraw',
             'withdraw_' => 'withdraw',
             'bank_transfer_' => 'withdraw',
+            'cryptomus_' => 'withdraw',
+            'gumroad_' => 'withdraw',
             'front_' => 'integration',
             'member_' => 'integration',
             'footer_' => 'integration',

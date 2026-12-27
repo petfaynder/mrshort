@@ -44,7 +44,7 @@
     
     @php
         $captchaService = app(\App\Services\CaptchaService::class);
-        $isFirstStep = ($stepNumber ?? 1) === 1;
+        $isFirstStep = isset($isFirstStep) ? (bool) $isFirstStep : (($stepNumber ?? 1) === ($firstStepNum ?? 1));
         $showCaptcha = $isFirstStep && $captchaService->requiresShortlinkVerification($link->code);
     @endphp
     
@@ -280,6 +280,7 @@
                 
                 {{-- Info Section --}}
                 @include('partials.info_section')
+                @include('partials.shortlink_blog_card')
             </div>
             
             {{-- Right Skyscraper Ad (Desktop) --}}

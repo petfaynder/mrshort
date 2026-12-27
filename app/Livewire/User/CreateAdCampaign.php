@@ -91,8 +91,12 @@ class CreateAdCampaign extends Component
 
         if ($this->isBalancePaymentAvailable()) {
             $this->payment_method = 'balance';
-        } else {
+        } elseif ($this->isCryptoConfigured()) {
             $this->payment_method = 'crypto';
+        } elseif ($this->isCardConfigured()) {
+            $this->payment_method = 'card';
+        } else {
+            $this->payment_method = 'bank_transfer';
         }
     }
 
@@ -100,6 +104,16 @@ class CreateAdCampaign extends Component
     {
         $user = Auth::user();
         return $user && $user->earnings >= 10 && $user->earnings >= (float) $this->calculated_cost;
+    }
+
+    public function isCryptoConfigured(): bool
+    {
+        return app(CryptomusService::class)->isConfigured();
+    }
+
+    public function isCardConfigured(): bool
+    {
+        return app(GumroadService::class)->isConfigured();
     }
 
     public function updatedDesiredClicks(): void
@@ -248,6 +262,12 @@ class CreateAdCampaign extends Component
                 $this->addError('payment_method', 'Insufficient balance to cover the campaign cost ($' . number_format($finalCost, 2) . ').');
                 return;
             }
+        } elseif ($this->payment_method === 'crypto' && !$this->isCryptoConfigured()) {
+            $this->addError('payment_method', 'Crypto checkout is currently unavailable. Please choose Balance or Bank Transfer.');
+            return;
+        } elseif ($this->payment_method === 'card' && !$this->isCardConfigured()) {
+            $this->addError('payment_method', 'Card checkout is currently unavailable. Please choose Balance or Bank Transfer.');
+            return;
         }
 
         $targetingRules = [
@@ -384,6 +404,8 @@ class CreateAdCampaign extends Component
                 'other' => 'Other',
             ],
             'bankInstructions' => setting('bank_transfer_instructions', 'Please include your Campaign Name & Email in the wire transfer description and paste your transaction reference below.'),
+            'isCryptoConfigured' => $this->isCryptoConfigured(),
+            'isCardConfigured' => $this->isCardConfigured(),
         ]);
     }
 }

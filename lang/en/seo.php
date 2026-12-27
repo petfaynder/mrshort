@@ -2,6 +2,7 @@
 
 return [
     'nav' => [
+        'home' => 'Home',
         'payout_rates' => 'Payout Rates',
         'cpm_calculator' => 'CPM Calculator',
         'payment_proof' => 'Payment Proof',
@@ -49,6 +50,17 @@ return [
         'links_label' => 'Links',
         'clicks_label' => 'Clicks',
     ],
+    'meta' => [
+        'home_title' => ':site - Monetize Your Links | Highest CPM Rates',
+        'home_desc' => 'Turn your links into revenue. Get the highest CPM rates in the industry, instant payouts, and powerful analytics.',
+        'payout_rates_title' => 'Payout Rates & Country CPM Table - :site',
+        'payout_rates_desc' => 'Check live Desktop and Mobile CPM payout rates per country on :site. Earn high revenue per 1,000 valid clicks with instant PayPal, Crypto, Papara, and Bank payouts.',
+    ],
+    'feedback_ui' => [
+        'roadmap_nav' => 'Roadmap',
+        'meta_desc' => 'Submit feature requests, vote on publisher ideas, and track the :site product roadmap.',
+        'roadmap_meta_desc' => 'Explore planned, in-progress, and recently shipped features on the :site product roadmap.',
+    ],
     'hero' => [
         'badge' => 'Next-Gen Link Monetization',
         'title_line_1' => 'SHORTEN.',
@@ -73,6 +85,16 @@ return [
         'countries_listed' => ':count countries listed',
         'all_other_countries' => 'All Other Countries (Worldwide Default)',
         'cta_start' => 'Start Earning Now',
+        'card1_title' => 'Fast Withdrawals',
+        'card1_desc' => 'Reach $:amount and withdraw via PayPal, Crypto (USDT/BTC), Papara, or Bank Transfer with 0% platform fee.',
+        'card2_title' => 'Desktop & Mobile Parity',
+        'card2_desc' => 'Equal high CPM across Desktop, Tablet, and Mobile browsers — ideal for Telegram, TikTok, and WhatsApp traffic.',
+        'card3_title' => ':rate% Referral Bonus',
+        'card3_desc' => 'Invite fellow creators and earn :rate% lifetime commission on their publisher revenue.',
+        'cross_calc_desc' => 'Calculate monthly earnings & bonuses',
+        'cross_proof_desc' => 'Inspect verified completed payouts',
+        'cross_faq_desc' => 'View counting & withdrawal rules',
+        'cross_ads_desc' => 'Buy geo-targeted Pop-Under & Banner ads',
     ],
     'cpm_calculator' => [
         'badge' => 'LIVE DATABASE CPM RATES',
@@ -117,6 +139,13 @@ return [
         'badge' => 'KNOWLEDGE BASE & ANSWERS',
         'title' => 'Frequently Asked Questions',
         'subtitle' => 'Clear answers on how views are counted, minimum payouts, Telegram +10% bonuses, REST API tools, and advertiser traffic safety.',
+        'all_label' => 'All',
+        'cross_rates_desc' => 'Desktop & Mobile CPM per country',
+        'cross_proof_desc' => 'Live completed withdrawal ledger',
+        'cross_ads_desc' => 'Self-serve Pop-Under & Banner CPMs',
+        'cross_api_desc' => 'REST API & Telegram Bot Quick API',
+        'still_questions_title' => 'Still have questions?',
+        'still_questions_desc' => 'Reach our 24/7 publisher & advertiser desk or create a free account starting from $:amount min payout.',
         'items' => [
             [
                 'category' => 'Counting & CPM',
@@ -177,6 +206,21 @@ return [
                 'category' => 'Advertisers & Safety',
                 'q' => 'How do you handle DMCA and unsafe destination URLs?',
                 'a' => 'We provide a dedicated public DMCA reporting portal, automated phishing/malware screening, and Cloudflare Turnstile bot protection on transition steps.',
+            ],
+            [
+                'category' => 'Tools & API',
+                'q' => 'Can I set custom aliases, passwords, or expiration dates on shortened links?',
+                'a' => 'Yes. From your publisher dashboard or API, you can customize short aliases, protect links with a password, set automatic expiration dates, and run our async Dead Link Checker to catch broken destination URLs.',
+            ],
+            [
+                'category' => 'Counting & CPM',
+                'q' => 'Why are VPN, proxy, and bot clicks filtered out?',
+                'a' => 'Automated bots, proxy farms, and paid-to-click exchanges degrade advertiser ROI and lower publisher CPMs. Filtering invalid traffic keeps advertiser demand strong so real human clicks earn higher payouts.',
+            ],
+            [
+                'category' => 'Payouts & Proof',
+                'q' => 'How easy is it to migrate links from Ouo.io, ShrinkMe.io, Exe.io, or Adf.ly?',
+                'a' => 'Migration takes under five minutes. Replace your old Full-Page Script or swap your Quick API base URL to MRShort while keeping your existing Telegram bots, WordPress posts, or download pages intact.',
             ],
         ],
     ],

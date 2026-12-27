@@ -117,7 +117,7 @@ class EnsureSystemDefaultsCommand extends Command
                 ]
             );
         }
-        if (Schema::hasTable('blog_categories') && \App\Models\BlogCategory::count() === 0) {
+        if (Schema::hasTable('blog_categories')) {
             $categories = [
                 ['name' => 'Monetization Guides', 'slug' => 'monetization-guides', 'description' => 'Strategies to maximize short link CPM and publisher revenue.', 'is_active' => true, 'order' => 1],
                 ['name' => 'Traffic & SEO', 'slug' => 'traffic-and-seo', 'description' => 'Organic traffic growth, Telegram channels, and SEO case studies.', 'is_active' => true, 'order' => 2],
@@ -128,15 +128,149 @@ class EnsureSystemDefaultsCommand extends Command
             }
         }
         if (Schema::hasTable('blog_posts')) {
-            // Deduplicate identical-title AI blog posts that may have been created by earlier retry_after timeouts
-            $dupes = \Illuminate\Support\Facades\DB::table('blog_posts')
-                ->select('title', \Illuminate\Support\Facades\DB::raw('MIN(id) as keep_id'), \Illuminate\Support\Facades\DB::raw('COUNT(*) as cnt'))
-                ->groupBy('title')
-                ->havingRaw('COUNT(*) > 1')
-                ->get();
-            foreach ($dupes as $d) {
-                \App\Models\BlogPost::where('title', $d->title)->where('id', '!=', $d->keep_id)->delete();
+            $hasLocaleCol = Schema::hasColumn('blog_posts', 'locale');
+
+            // Deduplicate identical (locale, title) AI blog posts and preserve 301 redirects for deleted duplicate slugs
+            $dupeQuery = \Illuminate\Support\Facades\DB::table('blog_posts');
+            if ($hasLocaleCol) {
+                $dupes = $dupeQuery
+                    ->select(
+                        \Illuminate\Support\Facades\DB::raw("COALESCE(NULLIF(locale, ''), 'en') as norm_locale"),
+                        'title',
+                        \Illuminate\Support\Facades\DB::raw('MIN(id) as keep_id'),
+                        \Illuminate\Support\Facades\DB::raw('COUNT(*) as cnt')
+                    )
+                    ->groupBy(\Illuminate\Support\Facades\DB::raw("COALESCE(NULLIF(locale, ''), 'en')"), 'title')
+                    ->havingRaw('COUNT(*) > 1')
+                    ->get();
+            } else {
+                $dupes = $dupeQuery
+                    ->select('title', \Illuminate\Support\Facades\DB::raw('MIN(id) as keep_id'), \Illuminate\Support\Facades\DB::raw('COUNT(*) as cnt'))
+                    ->groupBy('title')
+                    ->havingRaw('COUNT(*) > 1')
+                    ->get();
             }
+
+            foreach ($dupes as $d) {
+                $keptPost = \App\Models\BlogPost::find($d->keep_id);
+                $dupRowsQuery = \App\Models\BlogPost::where('title', $d->title)->where('id', '!=', $d->keep_id);
+                if ($hasLocaleCol && isset($d->norm_locale)) {
+                    if ($d->norm_locale === 'en') {
+                        $dupRowsQuery->where(fn ($q) => $q->where('locale', 'en')->orWhereNull('locale')->orWhere('locale', ''));
+                    } else {
+                        $dupRowsQuery->where('locale', $d->norm_locale);
+                    }
+                }
+
+                $dupPosts = $dupRowsQuery->get(['id', 'slug', 'locale']);
+                foreach ($dupPosts as $dupPost) {
+                    if ($keptPost && $dupPost->slug !== $keptPost->slug && Schema::hasTable('seo_redirects')) {
+                        $loc = strtolower(trim((string) ($dupPost->locale ?: 'en')));
+                        $prefix = ($loc !== '' && $loc !== 'en') ? "/{$loc}" : '';
+                        \App\Models\SeoRedirect::updateOrCreate(
+                            ['from_path' => "{$prefix}/blog/{$dupPost->slug}"],
+                            [
+                                'to_url' => "{$prefix}/blog/{$keptPost->slug}",
+                                'status_code' => 301,
+                                'is_active' => true,
+                                'notes' => 'Tekilleştirilen mükerrer blog yazısı 301 yönlendirmesi',
+                            ]
+                        );
+                    }
+                    $dupPost->delete();
+                }
+            }
+
+            // Seed 301 redirects for legacy removed WordPress duplicate slugs when the canonical WordPress guide exists
+            if (Schema::hasTable('seo_redirects')) {
+                $canonicalWpPost = \App\Models\BlogPost::where('slug', 'wordpress-link-monetization-full-page-script-seo')->first();
+                if ($canonicalWpPost) {
+                    $legacyWpSlugs = [
+                        'wordpress-link-monetization-without-seo-damage',
+                        'wordpress-link-monetization-seo-full-page-script',
+                        'wordpress-link-monetization-seo-guide',
+                    ];
+                    foreach ($legacyWpSlugs as $legacySlug) {
+                        if (!\App\Models\BlogPost::where('slug', $legacySlug)->exists()) {
+                            \App\Models\SeoRedirect::updateOrCreate(
+                                ['from_path' => '/blog/' . $legacySlug],
+                                [
+                                    'to_url' => '/blog/' . $canonicalWpPost->slug,
+                                    'status_code' => 301,
+                                    'is_active' => true,
+                                    'notes' => 'Eski mükerrer WordPress blog yazısı 301 yönlendirmesi',
+                                ]
+                            );
+                        }
+                    }
+                }
+            }
+
+            // Backfill missing faq_json & topic_key on existing published blog posts
+            $hasFaqCol = Schema::hasColumn('blog_posts', 'faq_json');
+            $hasTopicKeyCol = Schema::hasColumn('blog_posts', 'topic_key');
+            if ($hasFaqCol || $hasTopicKeyCol) {
+                $qualitySvc = app(\App\Services\Seo\SeoContentQualityService::class);
+                $clusterSvc = app(\App\Services\Seo\SeoTopicClusterService::class);
+                $pool = app(\App\Services\Seo\SeoBlogAutopilotService::class)->topicPool();
+                $knownSlugTopicMap = [
+                    'monetize-telegram-channel-links' => 'monetize-telegram-channel-links',
+                    'highest-paying-url-shortener-cpm-rates-country' => 'highest-paying-url-shortener-cpm-rates',
+                    'youtube-description-link-monetization-without-adsense' => 'youtube-description-link-monetization',
+                    'wordpress-link-monetization-full-page-script-seo' => 'wordpress-link-monetization-seo-safe',
+                ];
+
+                \App\Models\BlogPost::query()->get()->each(function (\App\Models\BlogPost $post) use ($hasFaqCol, $hasTopicKeyCol, $qualitySvc, $clusterSvc, $pool, $knownSlugTopicMap): void {
+                    $updates = [];
+
+                    if ($hasFaqCol && empty($post->faq_json)) {
+                        $extracted = $qualitySvc->extractFaqsFromHtml((string) $post->content);
+                        if (!empty($extracted)) {
+                            $updates['faq_json'] = $extracted;
+                        }
+                    }
+
+                    if ($hasTopicKeyCol && empty($post->topic_key)) {
+                        $matchedKey = $knownSlugTopicMap[$post->slug] ?? null;
+                        if ($matchedKey === null) {
+                            foreach ($pool as $item) {
+                                if ($clusterSvc->isNearDuplicateTopic((string) $post->title, (string) ($post->focus_keyword ?? ''), [[
+                                    'title' => $item['topic'],
+                                    'focus_keyword' => $item['keyword'],
+                                ]])) {
+                                    $matchedKey = $item['topic_key'];
+                                    break;
+                                }
+                            }
+                        }
+                        $updates['topic_key'] = $matchedKey ?: \Illuminate\Support\Str::limit(\Illuminate\Support\Str::slug((string) ($post->slug ?: $post->title)), 180, '');
+                    }
+
+                    if (!empty($updates)) {
+                        $post->update($updates);
+                    }
+                });
+            }
+        }
+
+        // Resolve legacy shortlink.redirect 404 noise rows (e.g. /abc123 crawled from old DMCA placeholder)
+        if (Schema::hasTable('seo_404_logs')) {
+            \App\Models\Seo404Log::where('is_resolved', false)
+                ->get(['id', 'path', 'is_resolved'])
+                ->each(function (\App\Models\Seo404Log $log): void {
+                    $trimmed = trim((string) parse_url((string) $log->path, PHP_URL_PATH), '/');
+                    if ($trimmed !== '' && !str_contains($trimmed, '/') && preg_match('/^[A-Za-z0-9_-]{2,32}$/', $trimmed) && !\App\Models\Link::isReservedCode($trimmed)) {
+                        try {
+                            $matched = \Illuminate\Support\Facades\Route::getRoutes()->match(\Illuminate\Http\Request::create('/' . $trimmed, 'GET'));
+                            if ($matched->getName() === 'shortlink.redirect') {
+                                $log->update(['is_resolved' => true]);
+                            }
+                        } catch (\Throwable) {
+                            // Keep unresolved if not matched by shortlink.redirect
+                        }
+                    }
+                });
+            \Illuminate\Support\Facades\Cache::forget('admin_nav_unresolved_404');
         }
 
         // Seed/upgrade built-in BlogVisualAsset records & existing blog_posts from legacy .svg to real .png screenshots
@@ -221,6 +355,7 @@ class EnsureSystemDefaultsCommand extends Command
             ['group' => 'users', 'key' => 'signup_bonus', 'value' => '0', 'type' => 'number', 'label' => 'Signup Bonus', 'order' => 3],
             ['group' => 'captcha', 'key' => 'captcha_enabled', 'value' => '0', 'type' => 'boolean', 'label' => 'Captcha Enabled', 'order' => 1],
             ['group' => 'captcha', 'key' => 'captcha_provider', 'value' => 'turnstile', 'type' => 'select', 'label' => 'Provider', 'order' => 2],
+            ['group' => 'captcha', 'key' => 'captcha_on_shortlink', 'value' => '1', 'type' => 'boolean', 'label' => 'Shortlink Captcha', 'order' => 3],
             ['group' => 'blog', 'key' => 'blog_enabled', 'value' => '1', 'type' => 'boolean', 'label' => 'Blog Enabled', 'order' => 1],
             ['group' => 'blog', 'key' => 'blog_posts_per_page', 'value' => '10', 'type' => 'number', 'label' => 'Posts Per Page', 'order' => 2],
             ['group' => 'withdraw', 'key' => 'withdrawals_enabled', 'value' => '1', 'type' => 'boolean', 'label' => 'Withdrawals Enabled', 'order' => 1],

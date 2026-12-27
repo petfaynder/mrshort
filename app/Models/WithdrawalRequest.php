@@ -65,6 +65,17 @@ class WithdrawalRequest extends Model
             }
             LinkClick::where('withdrawal_id', $withdrawal->id)->update(['withdrawal_id' => null]);
         });
+
+        static::saved(function (self $withdrawal) {
+            \Illuminate\Support\Facades\Cache::forget('seo_payment_proof_ledger_v1');
+            if ($withdrawal->wasChanged('status') && in_array($withdrawal->status, ['completed', 'paid'], true)) {
+                \App\Services\Seo\SeoSitemapService::forgetCaches();
+            }
+        });
+
+        static::deleted(function () {
+            \Illuminate\Support\Facades\Cache::forget('seo_payment_proof_ledger_v1');
+        });
     }
 
     /**

@@ -190,7 +190,7 @@
             <div class="flex flex-wrap items-center gap-2">
                 <span class="text-xs uppercase tracking-wider text-gray-500 mr-2">{{ __('seo.nav.language') }}:</span>
                 @foreach($allLocales as $locCode => $locMeta)
-                <a href="{{ $localeService->localizedCurrentUrl($locCode) }}"
+                <a href="{{ (isset($alternates) && is_array($alternates) && !empty($alternates[$locCode])) ? $alternates[$locCode] : $localeService->localizedCurrentUrl($locCode) }}"
                    hreflang="{{ $locMeta['hreflang'] }}"
                    class="px-2.5 py-1 rounded-lg text-xs font-medium transition-colors {{ $locCode === $currentLocale ? 'bg-electric-blue/15 text-electric-blue border border-electric-blue/40' : 'text-gray-400 hover:text-white bg-gray-900/70 border border-gray-800' }}">
                     {{ $locMeta['native'] }}

@@ -1,3 +1,7 @@
+@php
+    $localeService = app(\App\Services\Seo\SeoLocaleService::class);
+    $detailUrl = $localeService->localizedUrl('feedback.show', ['slug' => $post->slug]);
+@endphp
 <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-100 dark:border-gray-700 p-4 transition-all duration-200 hover:shadow-md hover:border-gray-200 dark:hover:border-gray-600">
     <div class="flex items-start gap-4">
         <!-- Vote Button -->
@@ -12,7 +16,7 @@
         <!-- Content -->
         <div class="flex-1 min-w-0">
             <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
-                <a href="{{ route('feedback.show', $post->slug) }}" class="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">{{ $post->title }}</a>
+                <a href="{{ $detailUrl }}" class="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">{{ $post->title }}</a>
             </h3>
 
             <p class="mt-1 text-gray-500 dark:text-gray-400 text-sm line-clamp-2">
@@ -51,7 +55,7 @@
                 </span>
 
                 <!-- Comments -->
-                <a href="{{ route('feedback.show', $post->slug) }}" class="flex items-center gap-1 text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors ml-auto">
+                <a href="{{ $detailUrl }}" class="flex items-center gap-1 text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors ml-auto">
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z" /></svg>
                     <span class="font-medium">{{ $post->comments_count ?? $post->comment_count ?? 0 }}</span>
                 </a>

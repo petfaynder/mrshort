@@ -267,11 +267,17 @@ class SeoSitemapService
 
             $recentPosts = [];
             if (Schema::hasTable('blog_posts') && (!function_exists('setting') || setting('blog_enabled', true))) {
+                $hasLocaleCol = Schema::hasColumn('blog_posts', 'locale');
+                $postCols = $hasLocaleCol ? ['title', 'slug', 'excerpt', 'locale'] : ['title', 'slug', 'excerpt'];
                 $recentPosts = BlogPost::published()
                     ->orderByDesc('published_at')
                     ->limit(15)
-                    ->get(['title', 'slug', 'excerpt'])
-                    ->map(fn ($p) => "- [{$p->title}]({$baseUrl}/blog/{$p->slug})" . ($p->excerpt ? ': ' . trim((string) $p->excerpt) : ''))
+                    ->get($postCols)
+                    ->map(function ($p) use ($baseUrl, $hasLocaleCol) {
+                        $loc = ($hasLocaleCol && !empty($p->locale) && $p->locale !== 'en') ? "/{$p->locale}" : '';
+
+                        return "- [{$p->title}]({$baseUrl}{$loc}/blog/{$p->slug})" . ($p->excerpt ? ': ' . trim((string) $p->excerpt) : '');
+                    })
                     ->toArray();
             }
 
@@ -456,13 +462,34 @@ class SeoSitemapService
             Page::query()
                 ->when(Schema::hasColumn('pages', 'is_published'), fn ($q) => $q->where('is_published', true))
                 ->get(['slug', 'updated_at'])
-                ->each(function ($page) use (&$items, $baseUrl) {
-                    $items[] = [
-                        'loc' => "{$baseUrl}/page/{$page->slug}",
-                        'lastmod' => ($page->updated_at ?? now())->toAtomString(),
-                        'changefreq' => 'monthly',
-                        'priority' => '0.6',
-                    ];
+                ->each(function ($page) use (&$items, $baseUrl, $locales) {
+                    $lastmod = ($page->updated_at ?? now())->toAtomString();
+                    $pagePath = "/page/{$page->slug}";
+
+                    if ($page->slug === 'about') {
+                        $alternates = $this->buildPathAlternates($pagePath, $locales);
+                        foreach ($locales as $locale) {
+                            $items[] = [
+                                'loc' => $this->localeService->localizedPath($pagePath, $locale),
+                                'lastmod' => $lastmod,
+                                'changefreq' => 'monthly',
+                                'priority' => $locale === 'en' ? '0.60' : $this->secondaryLocalePriority('0.60'),
+                                'alternates' => $alternates,
+                            ];
+                        }
+                    } else {
+                        $enUrl = "{$baseUrl}/page/{$page->slug}";
+                        $items[] = [
+                            'loc' => $enUrl,
+                            'lastmod' => $lastmod,
+                            'changefreq' => 'monthly',
+                            'priority' => '0.60',
+                            'alternates' => [
+                                'en' => $enUrl,
+                                'x-default' => $enUrl,
+                            ],
+                        ];
+                    }
                 });
         }
 
@@ -551,6 +578,7 @@ class SeoSitemapService
         $hasLocaleCol = Schema::hasColumn('blog_posts', 'locale');
         $hasGroupCol = Schema::hasColumn('blog_posts', 'translation_group_id');
         $hasPillarCol = Schema::hasColumn('blog_posts', 'is_pillar');
+        $hasCategoryCol = Schema::hasColumn('blog_posts', 'category_id');
 
         $columns = ['id', 'slug', 'updated_at', 'published_at'];
         if ($hasLocaleCol) {
@@ -561,6 +589,9 @@ class SeoSitemapService
         }
         if ($hasPillarCol) {
             $columns[] = 'is_pillar';
+        }
+        if ($hasCategoryCol) {
+            $columns[] = 'category_id';
         }
 
         $posts = BlogPost::published()
@@ -594,14 +625,31 @@ class SeoSitemapService
             ];
         }
 
-        // Blog categories only for locales with published posts
+        // Blog categories ONLY for locales that actually have >= 1 published post in that category (excludes noindex empty categories)
         if (Schema::hasTable('blog_categories')) {
-            BlogCategory::where('is_active', true)->get(['slug', 'updated_at'])->each(function ($cat) use (&$items, $availableLocales) {
+            BlogCategory::where('is_active', true)->get(['id', 'slug', 'updated_at'])->each(function ($cat) use (&$items, $posts, $availableLocales, $hasLocaleCol, $hasCategoryCol) {
+                if ($hasCategoryCol) {
+                    $catPosts = $posts->where('category_id', $cat->id);
+                    if ($catPosts->isEmpty()) {
+                        return;
+                    }
+                    $catLocales = $hasLocaleCol
+                        ? $catPosts->map(fn ($p) => !empty($p->locale) ? (string) $p->locale : 'en')->unique()->values()->all()
+                        : ['en'];
+                    $catLocales = array_values(array_intersect($availableLocales, $catLocales));
+                } else {
+                    $catLocales = $availableLocales;
+                }
+
+                if (empty($catLocales)) {
+                    return;
+                }
+
                 $path = "/blog/category/{$cat->slug}";
-                $alternates = $this->buildPathAlternates($path, $availableLocales);
+                $alternates = $this->buildPathAlternates($path, $catLocales);
                 $lastmod = ($cat->updated_at ?? now())->toAtomString();
 
-                foreach ($availableLocales as $loc) {
+                foreach ($catLocales as $loc) {
                     $items[] = [
                         'loc' => $this->localeService->localizedPath($path, $loc),
                         'lastmod' => $lastmod,

@@ -18,6 +18,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet"/>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
+    {!! setting('front_head_code', '') !!}
 </head>
 <body class="bg-[#050505] text-white font-display overflow-x-hidden">
     @include('partials.header')
@@ -26,7 +27,7 @@
         <div class="max-w-6xl mx-auto">
             <nav class="mb-6" aria-label="Breadcrumb">
                 <ol class="flex items-center gap-2 text-sm text-gray-400">
-                    <li><a href="{{ $localeService->localizedUrl('home') }}" class="hover:text-electric-blue transition-colors">Home</a></li>
+                    <li><a href="{{ $localeService->localizedUrl('home') }}" class="hover:text-electric-blue transition-colors">{{ __('seo.nav.home') }}</a></li>
                     <li><span class="text-gray-600">/</span></li>
                     <li class="text-white">{{ __('seo.nav.advertising_rates') }}</li>
                 </ol>
@@ -60,7 +61,7 @@
                     <div class="p-7 rounded-3xl bg-white/[0.03] border border-white/10 hover:border-white/20 transition">
                         <div class="flex items-center justify-between mb-4">
                             <span class="material-symbols-outlined text-4xl text-electric-blue">{{ $fmt['icon'] }}</span>
-                            <span class="text-xs font-mono px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">From {{ $fmt['min_cpm'] }} CPM</span>
+                            <span class="text-xs font-mono px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">{{ __('pages.advertising_rates_ui.from_cpm', ['cpm' => $fmt['min_cpm']]) }}</span>
                         </div>
                         <h3 class="text-xl font-bold text-white mb-2">{{ $fmt['name'] }}</h3>
                         <p class="text-sm text-gray-400 leading-relaxed">{{ $fmt['desc'] }}</p>
@@ -140,8 +141,8 @@
             {{-- Bottom CTA --}}
             <div class="p-8 sm:p-10 rounded-3xl bg-gradient-to-r from-fuchsia-600/20 via-indigo-600/15 to-cyan-600/20 border border-white/15 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
                 <div>
-                    <h2 class="text-2xl font-bold text-white mb-2">Launch a targeted campaign in minutes</h2>
-                    <p class="text-gray-300 text-sm sm:text-base">Deposit funds, configure geo/device targeting, and monitor verified human clicks in real time.</p>
+                    <h2 class="text-2xl font-bold text-white mb-2">{{ __('pages.advertising_rates_ui.cta_title') }}</h2>
+                    <p class="text-gray-300 text-sm sm:text-base">{{ __('pages.advertising_rates_ui.cta_sub') }}</p>
                 </div>
                 <a href="{{ auth()->check() ? route('user.ads.create') : route('register') }}" class="px-7 py-4 rounded-xl bg-white text-black font-bold hover:bg-gray-200 transition whitespace-nowrap">
                     {{ __('seo.advertising_rates.cta_launch') }} →
@@ -151,5 +152,6 @@
     </main>
 
     @include('partials.footer')
+    {!! setting('footer_code', '') !!}
 </body>
 </html>

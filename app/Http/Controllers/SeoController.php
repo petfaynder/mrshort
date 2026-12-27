@@ -91,6 +91,7 @@ class SeoController extends Controller
             'Disallow: /login',
             'Disallow: /register',
             'Disallow: /livewire/',
+            'Disallow: /dmca',
             'Disallow: /dmca/',
         ];
 
@@ -177,11 +178,27 @@ class SeoController extends Controller
     }
 
     /**
-     * IndexNow ownership verification file.
+     * IndexNow ownership verification file (/indexnow-key.txt).
      */
     public function indexNowKey(IndexNowService $indexNow): Response
     {
         return response($indexNow->getKey(), 200, [
+            'Content-Type' => 'text/plain; charset=utf-8',
+            'Cache-Control' => 'public, max-age=86400',
+        ]);
+    }
+
+    /**
+     * Root IndexNow ownership verification file (/{indexnowKey}.txt).
+     */
+    public function indexNowRootKey(string $indexnowKey, IndexNowService $indexNow): Response
+    {
+        $activeKey = $indexNow->getKey();
+        if ($activeKey === '' || !hash_equals($activeKey, $indexnowKey)) {
+            abort(404);
+        }
+
+        return response($activeKey, 200, [
             'Content-Type' => 'text/plain; charset=utf-8',
             'Cache-Control' => 'public, max-age=86400',
         ]);

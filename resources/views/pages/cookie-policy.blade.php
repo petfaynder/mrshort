@@ -1,5 +1,6 @@
 @php
     $siteName = setting('site_name') ?: (config('app.name') && config('app.name') !== 'Laravel' ? config('app.name') : 'MRShort');
+    $supportEmail = setting('contact_email') ?: setting('support_email') ?: 'support@mrshort.io';
     $localeService = app(\App\Services\Seo\SeoLocaleService::class);
     $schemaBuilder = app(\App\Services\Seo\SeoSchemaBuilder::class);
     $currentLocale = $localeService->currentLocale();
@@ -7,10 +8,12 @@
     $canonicalUrl = $localeService->localizedUrl('cookie.policy');
     $schemas = [
         $schemaBuilder->breadcrumb([
-            ['name' => 'Home', 'url' => $localeService->localizedUrl('home')],
+            ['name' => __('seo.nav.home'), 'url' => $localeService->localizedUrl('home')],
             ['name' => __('seo.footer.cookie_policy'), 'url' => $canonicalUrl],
         ]),
     ];
+    $cookieTypes = __('pages.cookies.types');
+    $cookieTypes = is_array($cookieTypes) ? $cookieTypes : [];
 @endphp
 <!DOCTYPE html>
 <html class="dark" lang="{{ $currentLocale }}" dir="{{ $isRtl ? 'rtl' : 'ltr' }}">
@@ -18,14 +21,15 @@
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
     <x-seo-head
-        :title="'Cookie Policy - ' . $siteName"
-        :description="$siteName . ' Cookie Policy — Learn how we use essential, preference, analytics, and advertising cookies.'"
+        :title="__('pages.cookies.meta_title', ['site' => $siteName])"
+        :description="__('pages.cookies.meta_desc', ['site' => $siteName])"
         :canonical="$canonicalUrl"
         :schemas="$schemas"
     />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet"/>
+    {!! setting('front_head_code', '') !!}
 </head>
 <body class="bg-[#050505] text-white font-display overflow-x-hidden">
     @include('partials.header')
@@ -34,86 +38,64 @@
         <div class="max-w-4xl mx-auto">
             <div class="mb-12">
                 <h1 class="text-5xl md:text-7xl font-bold tracking-tighter text-white mb-6 leading-none">
-                    COOKIE<br/>
-                    <span class="text-cyan-400">POLICY.</span>
+                    {{ __('pages.cookies.h1_1') }}<br/>
+                    <span class="text-cyan-400">{{ __('pages.cookies.h1_2') }}</span>
                 </h1>
-                <p class="text-gray-400 text-lg">Last updated: 2026</p>
+                <p class="text-gray-400 text-lg">{{ __('pages.cookies.updated') }}</p>
             </div>
 
             <div class="prose prose-invert prose-lg max-w-none">
                 <div class="bg-white/5 border border-white/10 rounded-3xl p-8 md:p-12 space-y-8">
-
                     <section>
                         <h2 class="text-2xl font-bold text-white mb-4 flex items-center gap-3">
                             <span class="material-symbols-outlined text-electric-blue">cookie</span>
-                            What Are Cookies?
+                            {{ __('pages.cookies.intro_title') }}
                         </h2>
                         <p class="text-gray-300 leading-relaxed">
-                            Cookies are small text files stored by your browser when you visit a website. They keep your login session secure, remember your consent choices, protect publishers against automated click fraud, and help deliver relevant advertisements.
+                            {{ __('pages.cookies.intro_body') }}
                         </p>
                     </section>
 
                     <section>
                         <h2 class="text-2xl font-bold text-white mb-4 flex items-center gap-3">
                             <span class="material-symbols-outlined text-electric-blue">list</span>
-                            Types of Cookies We Use
+                            {{ __('pages.cookies.types_title') }}
                         </h2>
                         <div class="space-y-6">
-                            <div class="bg-gray-900/50 rounded-2xl p-6 border border-gray-800">
-                                <h3 class="text-xl font-bold text-electric-blue mb-3">Essential Cookies</h3>
-                                <p class="text-gray-300 leading-relaxed">
-                                    Required for core functionality including CSRF protection, session authentication, referral attribution (<code class="text-cyan-300">mrshort_ref</code>), and storing your cookie banner choice (<code class="text-cyan-300">mrshort_cookie_consent</code>).
-                                </p>
-                            </div>
-
-                            <div class="bg-gray-900/50 rounded-2xl p-6 border border-gray-800">
-                                <h3 class="text-xl font-bold text-bright-magenta mb-3">Analytics Cookies</h3>
-                                <p class="text-gray-300 leading-relaxed">
-                                    Help us understand aggregate traffic patterns, page load performance, and feature usage so we can improve {{ $siteName }}.
-                                </p>
-                            </div>
-
-                            <div class="bg-gray-900/50 rounded-2xl p-6 border border-gray-800">
-                                <h3 class="text-xl font-bold text-electric-blue mb-3">Advertising &amp; Frequency-Cap Cookies</h3>
-                                <p class="text-gray-300 leading-relaxed">
-                                    Used on monetized short-link interstitial pages to cap how often a visitor sees an ad, verify unique human visits, and accurately credit publisher earnings.
-                                </p>
-                            </div>
-
-                            <div class="bg-gray-900/50 rounded-2xl p-6 border border-gray-800">
-                                <h3 class="text-xl font-bold text-bright-magenta mb-3">Preference Cookies</h3>
-                                <p class="text-gray-300 leading-relaxed">
-                                    Remember your interface preferences such as dark/light dashboard theme and display settings across visits.
-                                </p>
-                            </div>
+                            @foreach($cookieTypes as $idx => $type)
+                                <div class="bg-gray-900/50 rounded-2xl p-6 border border-gray-800">
+                                    <h3 class="text-xl font-bold {{ $idx % 2 === 0 ? 'text-electric-blue' : 'text-bright-magenta' }} mb-3">{{ $type['title'] ?? '' }}</h3>
+                                    <p class="text-gray-300 leading-relaxed">
+                                        {{ $type['desc'] ?? '' }}
+                                    </p>
+                                </div>
+                            @endforeach
                         </div>
                     </section>
 
                     <section>
                         <h2 class="text-2xl font-bold text-white mb-4 flex items-center gap-3">
                             <span class="material-symbols-outlined text-electric-blue">settings</span>
-                            Managing Your Cookie Preferences
+                            {{ __('pages.cookies.manage_title') }}
                         </h2>
                         <p class="text-gray-300 leading-relaxed">
-                            When you first visit {{ $siteName }}, our consent banner lets you choose between <strong class="text-white">Accept All</strong> and <strong class="text-white">Essential Only</strong>. You can also clear or block cookies anytime in your browser settings. Note that blocking essential cookies may prevent logging into your publisher dashboard.
+                            {{ __('pages.cookies.manage_body') }}
                         </p>
                     </section>
 
-                    <section>
-                        <h2 class="text-2xl font-bold text-white mb-4 flex items-center gap-3">
-                            <span class="material-symbols-outlined text-electric-blue">mail</span>
-                            Contact Us
-                        </h2>
-                        <p class="text-gray-300 leading-relaxed">
-                            Questions about our use of cookies? Visit our <a href="{{ $localeService->localizedUrl('contact') }}" class="text-cyan-400 hover:underline">Contact Page</a> or email <a href="mailto:support@mrshort.io" class="text-cyan-400 hover:underline">support@mrshort.io</a>.
-                        </p>
+                    <section class="pt-4 border-t border-white/10 flex flex-wrap gap-4 text-sm">
+                        <a href="{{ $localeService->localizedUrl('privacy.policy') }}" class="text-cyan-400 hover:underline">{{ __('seo.footer.privacy_policy') }}</a>
+                        <span class="text-gray-600">•</span>
+                        <a href="{{ $localeService->localizedUrl('contact') }}" class="text-cyan-400 hover:underline">{{ __('seo.footer.contact') }}</a>
+                        <span class="text-gray-600">•</span>
+                        <a href="mailto:{{ $supportEmail }}" class="text-cyan-400 hover:underline">{{ $supportEmail }}</a>
                     </section>
-
                 </div>
             </div>
         </div>
     </main>
 
     @include('partials.footer')
+    {!! setting('footer_code', '') !!}
 </body>
 </html>

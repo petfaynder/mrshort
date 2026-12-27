@@ -255,7 +255,11 @@
         {{-- Logo + Close button --}}
         <div class="flex items-center justify-between px-2 py-2 mb-6">
             <a href="{{ route('dashboard') }}" class="flex items-center gap-2 min-w-0" @click="sidebarOpen = false">
-                <span class="material-symbols-outlined text-primary text-3xl flex-shrink-0">link</span>
+                @if(filled(setting('logo_url')))
+                    <x-application-logo class="w-8 h-8 flex-shrink-0" />
+                @else
+                    <span class="material-symbols-outlined text-primary text-3xl flex-shrink-0">link</span>
+                @endif
                 <h1 class="text-lg font-bold text-heading-light dark:text-heading-dark truncate">{{ $siteBrandName }}</h1>
             </a>
             {{-- Close button - mobile only --}}

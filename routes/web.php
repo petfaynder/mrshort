@@ -26,6 +26,9 @@ Route::get('/robots.txt', [SeoController::class, 'robots'])->name('seo.robots');
 Route::get('/llms.txt', [SeoController::class, 'llms'])->name('seo.llms');
 Route::get('/llms-full.txt', [SeoController::class, 'llmsFull'])->name('seo.llms-full');
 Route::get('/indexnow-key.txt', [SeoController::class, 'indexNowKey'])->name('seo.indexnow');
+Route::get('/{indexnowKey}.txt', [SeoController::class, 'indexNowRootKey'])
+    ->where('indexnowKey', '[A-Za-z0-9-]{16,128}')
+    ->name('seo.indexnow.root');
 
 // Canonical 301 Redirects for explicit /en prefix (English is default at root /)
 Route::get('/en', [SeoLandingController::class, 'redirectDefaultLocale'])->name('seo.en-root-redirect');
@@ -110,6 +113,7 @@ Route::prefix('{locale}')
 
         Route::get('/feedback', \App\Livewire\Feedback\FeedbackBoard::class)->name('feedback.index');
         Route::get('/feedback/roadmap', \App\Livewire\Feedback\Roadmap::class)->name('feedback.roadmap');
+        Route::get('/feedback/{slug}', \App\Livewire\Feedback\FeedbackDetail::class)->name('feedback.show');
     });
 
 // Tutorial completion route

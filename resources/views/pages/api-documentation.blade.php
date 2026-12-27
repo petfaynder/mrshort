@@ -8,7 +8,7 @@
     $canonicalUrl = $localeService->localizedUrl('api.documentation');
     $apiSchemas = [
         $schemaBuilder->breadcrumb([
-            ['name' => 'Home', 'url' => $localeService->localizedUrl('home')],
+            ['name' => __('seo.nav.home'), 'url' => $localeService->localizedUrl('home')],
             ['name' => __('seo.nav.api_documentation'), 'url' => $canonicalUrl],
         ]),
     ];
@@ -19,8 +19,8 @@
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
     <x-seo-head
-        :title="'Developer & Telegram Bot API Documentation - ' . $siteName"
-        :description="$siteName . ' API Documentation — Integrate REST link shortening, click analytics, and AdLinkFly / Telegram Bot Quick API endpoints into your apps.'"
+        :title="__('pages.api_docs.meta_title', ['site' => $siteName])"
+        :description="__('pages.api_docs.meta_desc', ['site' => $siteName])"
         :canonical="$canonicalUrl"
         :schemas="$apiSchemas"
     />
@@ -29,6 +29,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet"/>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    {!! setting('front_head_code', '') !!}
 </head>
 <body class="bg-[#050505] text-white font-display overflow-x-hidden">
     @include('partials.header')
@@ -37,10 +38,10 @@
         <div class="max-w-6xl mx-auto">
             <div class="mb-12">
                 <h1 class="text-5xl md:text-7xl font-bold tracking-tighter text-white mb-6 leading-none">
-                    API<br/>
-                    <span class="text-cyan-400">DOCUMENTATION.</span>
+                    {{ __('pages.api_docs.h1_1') }}<br/>
+                    <span class="text-cyan-400">{{ __('pages.api_docs.h1_2') }}</span>
                 </h1>
-                <p class="text-gray-300 text-lg max-w-2xl">Integrate {{ $siteName }}'s link shortening, click analytics, and monetization engine into your apps, sites, and Telegram bots via our REST API or Quick API.</p>
+                <p class="text-gray-300 text-lg max-w-2xl">{{ __('pages.api_docs.subtitle', ['site' => $siteName]) }}</p>
             </div>
 
             <!-- Quick Start -->
@@ -48,21 +49,21 @@
                 <div class="bg-gradient-to-r from-electric-blue/20 to-bright-magenta/20 border border-electric-blue/30 rounded-3xl p-8 md:p-12">
                     <div class="flex items-center gap-4 mb-6">
                         <span class="material-symbols-outlined text-4xl text-electric-blue">rocket_launch</span>
-                        <h2 class="text-3xl font-bold text-white">Quick Start</h2>
+                        <h2 class="text-3xl font-bold text-white">{{ __('pages.api_docs.quickstart_title') }}</h2>
                     </div>
-                    <p class="text-gray-300 text-lg mb-6">Get started with the {{ $siteName }} API in under two minutes.</p>
+                    <p class="text-gray-300 text-lg mb-6">{{ __('pages.api_docs.quickstart_sub', ['site' => $siteName]) }}</p>
                     <div class="grid md:grid-cols-3 gap-6">
                         <div class="bg-black/30 rounded-2xl p-6 text-center">
                             <div class="text-4xl font-bold text-electric-blue mb-2">1</div>
-                            <p class="text-gray-300">Create a free publisher account on {{ $siteName }}</p>
+                            <p class="text-gray-300">{{ __('pages.api_docs.qs_1', ['site' => $siteName]) }}</p>
                         </div>
                         <div class="bg-black/30 rounded-2xl p-6 text-center">
                             <div class="text-4xl font-bold text-bright-magenta mb-2">2</div>
-                            <p class="text-gray-300">Copy your personal API token from Dashboard → Tools</p>
+                            <p class="text-gray-300">{{ __('pages.api_docs.qs_2') }}</p>
                         </div>
                         <div class="bg-black/30 rounded-2xl p-6 text-center">
                             <div class="text-4xl font-bold text-electric-blue mb-2">3</div>
-                            <p class="text-gray-300">Shorten links via REST JSON or Telegram Bot Quick API</p>
+                            <p class="text-gray-300">{{ __('pages.api_docs.qs_3') }}</p>
                         </div>
                     </div>
                 </div>
@@ -72,10 +73,10 @@
             <div class="mb-12">
                 <h2 class="text-2xl font-bold text-white mb-4 flex items-center gap-3">
                     <span class="material-symbols-outlined text-electric-blue">link</span>
-                    Base URL
+                    {{ __('pages.api_docs.base_url') }}
                 </h2>
                 <div class="bg-gray-900 rounded-xl p-6 border border-gray-800 font-mono">
-                    <span class="text-gray-400 select-none">Base URL: </span>
+                    <span class="text-gray-400 select-none">{{ __('pages.api_docs.base_url') }}: </span>
                     <span class="text-cyan-400">{{ $apiBaseUrl }}</span>
                 </div>
             </div>
@@ -84,19 +85,19 @@
             <div class="mb-12 bg-white/5 border border-white/10 rounded-3xl p-8 md:p-12">
                 <h2 class="text-2xl font-bold text-white mb-4 flex items-center gap-3">
                     <span class="material-symbols-outlined text-electric-blue">key</span>
-                    Authentication
+                    {{ __('pages.api_docs.auth_title') }}
                 </h2>
                 <p class="text-gray-300 leading-relaxed mb-6">
-                    REST API endpoints authenticate via a Sanctum Bearer token in the <code class="text-cyan-300">Authorization</code> header (while the Quick API endpoint accepts your token via the <code class="text-cyan-300">?api=YOUR_API_TOKEN</code> query parameter):
+                    {{ __('pages.api_docs.auth_desc') }}
                 </p>
-                <div class="bg-gray-900 rounded-xl p-6 border border-gray-800 overflow-x-auto">
+                <div class="bg-gray-900 rounded-xl p-6 border border-gray-800 overflow-x-auto" dir="ltr">
                     <pre class="text-sm"><code class="language-http">Authorization: Bearer YOUR_API_TOKEN
 Content-Type: application/json
 Accept: application/json</code></pre>
                 </div>
                 <div class="mt-6 p-4 bg-yellow-500/10 border border-yellow-500/30 rounded-xl flex items-start gap-3">
                     <span class="material-symbols-outlined text-yellow-500">warning</span>
-                    <p class="text-yellow-200 text-sm">Keep your API token confidential. Never expose it in client-side browser code or public repositories.</p>
+                    <p class="text-yellow-200 text-sm">{{ __('pages.api_docs.auth_warn') }}</p>
                 </div>
             </div>
 
@@ -107,10 +108,10 @@ Accept: application/json</code></pre>
                 <div class="bg-white/5 border border-cyan-500/30 rounded-3xl p-8 md:p-12">
                     <div class="flex flex-wrap items-center gap-3 mb-6">
                         <span class="px-3 py-1 bg-cyan-500 text-black text-sm font-bold rounded-lg">GET</span>
-                        <h3 class="text-2xl font-bold text-white">/api <span class="text-sm font-normal text-cyan-300 ml-2">(AdLinkFly &amp; Telegram Bot Quick API)</span></h3>
+                        <h3 class="text-2xl font-bold text-white">/api <span class="text-sm font-normal text-cyan-300 ms-2">{{ __('pages.api_docs.quick_api_sub') }}</span></h3>
                     </div>
                     <p class="text-gray-300 leading-relaxed mb-6">
-                        Drop-in GET endpoint compatible with AdLinkFly plugins, auto-shortener bots, and Telegram link-converter bots. Supports both JSON and plain-text responses.
+                        {{ __('pages.api_docs.quick_api_desc') }}
                     </p>
 
                     <h4 class="text-lg font-bold text-white mb-4">Query Parameters</h4>
@@ -174,7 +175,7 @@ GET {{ url('/api') }}?api=YOUR_API_TOKEN&amp;url=https://example.com</code></pre
                         <h3 class="text-2xl font-bold text-white">/shorten</h3>
                     </div>
                     <p class="text-gray-300 leading-relaxed mb-6">
-                        Create a new shortened URL via REST JSON. The shortened link is automatically linked to your publisher account for monetization.
+                        {{ __('pages.api_docs.shorten_desc') }}
                     </p>
 
                     <h4 class="text-lg font-bold text-white mb-4">Request Body</h4>
@@ -235,7 +236,7 @@ GET {{ url('/api') }}?api=YOUR_API_TOKEN&amp;url=https://example.com</code></pre
                         <h3 class="text-2xl font-bold text-white">/stats/{code}</h3>
                     </div>
                     <p class="text-gray-300 leading-relaxed mb-6">
-                        Retrieve statistics for a specific shortened link owned by your account, including total &amp; unique clicks, geographic distribution, device breakdown, and publisher earnings. Metrics are returned both inside <code class="text-cyan-300">data</code> and at the top level for SDK convenience.
+                        {{ __('pages.api_docs.stats_desc') }}
                     </p>
 
                     <h4 class="text-lg font-bold text-white mb-4">Path Parameters</h4>
@@ -314,7 +315,7 @@ GET {{ url('/api') }}?api=YOUR_API_TOKEN&amp;url=https://example.com</code></pre
                         <h3 class="text-2xl font-bold text-white">/links</h3>
                     </div>
                     <p class="text-gray-300 leading-relaxed mb-6">
-                        Retrieve a paginated list of all shortened links belonging to your authenticated publisher account.
+                        {{ __('pages.api_docs.links_desc') }}
                     </p>
 
                     <h4 class="text-lg font-bold text-white mb-4">Query Parameters</h4>
@@ -359,7 +360,7 @@ GET {{ url('/api') }}?api=YOUR_API_TOKEN&amp;url=https://example.com</code></pre
             <div class="mt-16 bg-white/5 border border-white/10 rounded-3xl p-8 md:p-12">
                 <h2 class="text-2xl font-bold text-white mb-6 flex items-center gap-3">
                     <span class="material-symbols-outlined text-bright-magenta">error</span>
-                    Error Codes
+                    {{ __('pages.api_docs.errors_title') }}
                 </h2>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left">
@@ -415,21 +416,21 @@ GET {{ url('/api') }}?api=YOUR_API_TOKEN&amp;url=https://example.com</code></pre
             <div class="mt-12 bg-white/5 border border-white/10 rounded-3xl p-8 md:p-12">
                 <h2 class="text-2xl font-bold text-white mb-6 flex items-center gap-3">
                     <span class="material-symbols-outlined text-electric-blue">speed</span>
-                    Rate Limits
+                    {{ __('pages.api_docs.ratelimit_title') }}
                 </h2>
                 <div class="bg-gray-900/60 rounded-2xl p-6 border border-gray-800">
-                    <h3 class="text-xl font-bold text-cyan-400 mb-2">All Publisher Accounts (Free Included)</h3>
-                    <p class="text-gray-300">Up to <strong class="text-white">60 API requests per minute</strong> across REST and Quick API endpoints — included free for every verified publisher.</p>
+                    <h3 class="text-xl font-bold text-cyan-400 mb-2">{{ __('pages.api_docs.ratelimit_tier') }}</h3>
+                    <p class="text-gray-300">{{ __('pages.api_docs.ratelimit_desc') }}</p>
                 </div>
-                <p class="text-gray-400 text-sm mt-6">Live quota headers are returned on every response: <code class="text-gray-300">X-RateLimit-Limit</code> and <code class="text-gray-300">X-RateLimit-Remaining</code>.</p>
+                <p class="text-gray-400 text-sm mt-6"><code class="text-gray-300">X-RateLimit-Limit</code> • <code class="text-gray-300">X-RateLimit-Remaining</code></p>
             </div>
 
             <!-- Support -->
             <div class="mt-12 text-center">
-                <p class="text-gray-400 mb-4">Need help integrating {{ $siteName }} into your bot or site?</p>
+                <p class="text-gray-400 mb-4">{{ __('pages.api_docs.support_prompt', ['site' => $siteName]) }}</p>
                 <a href="{{ $localeService->localizedUrl('contact') }}" class="inline-flex items-center gap-2 text-cyan-400 hover:text-white transition-colors font-semibold">
                     <span class="material-symbols-outlined">mail</span>
-                    Contact Developer Support
+                    {{ __('pages.api_docs.support_cta') }}
                 </a>
             </div>
 
@@ -445,5 +446,6 @@ GET {{ url('/api') }}?api=YOUR_API_TOKEN&amp;url=https://example.com</code></pre
             }
         });
     </script>
+    {!! setting('footer_code', '') !!}
 </body>
 </html>

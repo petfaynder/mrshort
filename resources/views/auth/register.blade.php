@@ -7,6 +7,7 @@
 <head>
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <meta name="robots" content="noindex, nofollow"/>
     <title>Sign Up - {{ $siteName }}</title>
     <link rel="icon" type="image/svg+xml" href="{{ setting('favicon_url') ?: asset('favicon.svg') }}">
     <link rel="alternate icon" href="{{ asset('favicon.ico') }}">
@@ -27,6 +28,7 @@
             animation: spin 0.9s linear infinite;
         }
     </style>
+    {!! setting('front_head_code', '') !!}
 </head>
 <body class="font-display">
 <div class="relative flex h-auto min-h-screen w-full flex-col bg-background-light dark:bg-background-dark group/design-root overflow-x-hidden">
@@ -322,5 +324,6 @@
         });
     });
 </script>
+{!! setting('footer_code', '') !!}
 </body>
 </html>

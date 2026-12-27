@@ -98,6 +98,12 @@ class AdCampaigns extends Component
             return;
         }
 
+        if (!$cryptomusService->isConfigured()) {
+            $this->dispatch('notify', message: 'Crypto checkout is currently not configured. Please use Balance or Bank Transfer.', type: 'warning');
+            session()->flash('error', 'Crypto checkout is currently not configured.');
+            return;
+        }
+
         $cost = round((float) (data_get($campaign->targeting_rules, 'paid_amount') ?? $campaign->budget ?? 1), 2);
 
         try {
@@ -113,6 +119,12 @@ class AdCampaigns extends Component
     {
         $campaign = AdCampaign::where('user_id', auth()->id())->findOrFail($campaignId);
         if ($campaign->payment_status === 'paid') {
+            return;
+        }
+
+        if (!$gumroadService->isConfigured()) {
+            $this->dispatch('notify', message: 'Card checkout is currently not configured. Please use Balance or Bank Transfer.', type: 'warning');
+            session()->flash('error', 'Card checkout is currently not configured.');
             return;
         }
 
@@ -195,6 +207,8 @@ class AdCampaigns extends Component
 
         return view('livewire.user.ad-campaigns', [
             'adCampaigns' => $query->latest()->paginate(10),
+            'isCryptoConfigured' => app(CryptomusService::class)->isConfigured(),
+            'isCardConfigured' => app(GumroadService::class)->isConfigured(),
         ]);
     }
 }

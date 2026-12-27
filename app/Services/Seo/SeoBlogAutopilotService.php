@@ -508,7 +508,7 @@ class SeoBlogAutopilotService
         }
 
         // 2. Gather live platform data for factual grounding
-        $liveContext = $this->buildLivePlatformContext($siteName, $baseUrl);
+        $liveContext = $this->buildLivePlatformContext($siteName, $baseUrl, $language);
 
         // 3. Choose whether to embed real .png site/dashboard visuals
         $visualRatio = (int) $this->resolveSetting('seo_autopilot_visual_ratio', config('seo.autopilot.visual_ratio', 75));
@@ -600,9 +600,20 @@ class SeoBlogAutopilotService
             ]);
         }
 
-        // 9. Similarity guard against recent posts (bigram Jaccard >= 0.38)
+        // 9. Similarity guard against recent posts in the same locale (bigram Jaccard >= 0.38)
         $recentContents = Schema::hasTable('blog_posts')
-            ? BlogPost::published()->orderByDesc('published_at')->limit(12)->pluck('content')->all()
+            ? BlogPost::published()
+                ->when(Schema::hasColumn('blog_posts', 'locale'), function ($q) use ($language) {
+                    if ($language === 'en') {
+                        $q->where(fn ($sub) => $sub->where('locale', 'en')->orWhereNull('locale')->orWhere('locale', ''));
+                    } else {
+                        $q->where('locale', $language);
+                    }
+                })
+                ->orderByDesc('published_at')
+                ->limit(12)
+                ->pluck('content')
+                ->all()
             : [];
 
         if (!empty($recentContents) && $this->quality->tooSimilarToRecent($html, $recentContents, 0.38)) {
@@ -629,7 +640,7 @@ class SeoBlogAutopilotService
         );
 
         $authorId = User::where('is_admin', true)->value('id') ?? User::query()->value('id');
-        $slug = $this->uniqueSlug((string) ($parsed['slug'] ?? $metaCheck['title']));
+        $slug = $this->uniqueSlug((string) ($parsed['slug'] ?? $metaCheck['title']), $language);
         $featuredImage = $selectedVisuals->first()?->resolved_path ?? '/images/blog-assets/mrshort-dashboard.png';
         if (str_ends_with(strtolower($featuredImage), '.svg')) {
             $featuredImage = '/images/blog-assets/mrshort-dashboard.png';
@@ -641,6 +652,9 @@ class SeoBlogAutopilotService
         $parentPostId = null;
 
         $faqJson = $this->normalizeFaqJson($parsed['faqs'] ?? null);
+        if (empty($faqJson)) {
+            $faqJson = $this->quality->extractFaqsFromHtml($html);
+        }
         $plainText = $this->quality->plainText($html);
 
         $payload = [
@@ -678,6 +692,9 @@ class SeoBlogAutopilotService
         if (Schema::hasColumn('blog_posts', 'parent_post_id')) {
             $payload['parent_post_id'] = $parentPostId;
         }
+        if ($customTopic === null && !empty($plan['topic_key']) && Schema::hasColumn('blog_posts', 'translation_group_id')) {
+            $payload['translation_group_id'] = Str::limit((string) $plan['topic_key'], 100, '');
+        }
         if (Schema::hasColumn('blog_posts', 'faq_json') && !empty($faqJson)) {
             $payload['faq_json'] = $faqJson;
         }
@@ -714,6 +731,7 @@ class SeoBlogAutopilotService
             'summary' => "Tam otomatik yayınlandı ({$wordCount} kelime, {$embeddedCount} PNG görsel, kalite skoru: {$contentGate['score']}/100).",
             'details' => [
                 'url' => $postUrl,
+                'locale' => $language,
                 'topic_key' => $plan['topic_key'] ?? null,
                 'keyword' => $plan['keyword'] ?? null,
                 'cluster_key' => $clusterKey,
@@ -757,6 +775,8 @@ class SeoBlogAutopilotService
         $existingKeywords = [];
         $existingSlugs = [];
 
+        $normLang = strtolower(trim($language ?: 'en'));
+
         if (Schema::hasTable('blog_posts')) {
             $cols = ['title', 'slug'];
             if (Schema::hasColumn('blog_posts', 'topic_key')) {
@@ -766,7 +786,16 @@ class SeoBlogAutopilotService
                 $cols[] = 'focus_keyword';
             }
 
-            $rows = BlogPost::query()->get($cols);
+            $query = BlogPost::query();
+            if (Schema::hasColumn('blog_posts', 'locale')) {
+                if ($normLang === 'en') {
+                    $query->where(fn ($q) => $q->where('locale', 'en')->orWhereNull('locale')->orWhere('locale', ''));
+                } else {
+                    $query->where('locale', $normLang);
+                }
+            }
+
+            $rows = $query->get($cols);
             foreach ($rows as $row) {
                 $existingSlugs[] = strtolower((string) $row->slug);
                 if (!empty($row->topic_key)) {
@@ -786,10 +815,14 @@ class SeoBlogAutopilotService
             $recentLogs = SeoAutopilotLog::where('task', 'autonomous_blog')
                 ->whereIn('status', ['OK'])
                 ->latest('created_at')
-                ->limit(40)
+                ->limit(80)
                 ->get(['title', 'slug', 'details']);
 
             foreach ($recentLogs as $log) {
+                $logLocale = strtolower(trim((string) (data_get($log->details, 'locale') ?: 'en')));
+                if ($logLocale !== $normLang) {
+                    continue;
+                }
                 if (!empty($log->title)) {
                     $existingPosts[] = [
                         'title' => (string) $log->title,
@@ -910,10 +943,12 @@ PROMPT;
         return null;
     }
 
-    protected function buildLivePlatformContext(string $siteName, string $baseUrl): string
+    protected function buildLivePlatformContext(string $siteName, string $baseUrl, string $language = 'en'): string
     {
         $minWithdraw = $this->resolveSetting('min_withdrawal_amount', '5.00');
         $refRate = $this->resolveSetting('referral_commission_rate', '15');
+        $normLang = strtolower(trim($language ?: 'en'));
+        $lp = ($normLang !== '' && $normLang !== 'en') ? "/{$normLang}" : '';
 
         $topRates = [];
         if (Schema::hasTable('cpm_rates') && Schema::hasTable('countries')) {
@@ -937,27 +972,27 @@ Referral Commission: {$refRate}% lifetime (tracked per-click in referral ledger)
 Live Top Country CPM Rates: {$ratesLine}
 Key Features: Monthly VIP CPM Boosts (up to +20%), Verified +10% Telegram Traffic Bonus, Daily Spin, Mystery Boxes, Streaks, Weekly Competitions, Mass Shortener, Full Page Script, WordPress Plugin, Async Dead Link Checker, Sanctum REST API.
 Allowed Internal Links (use ONLY these real relative URLs):
-- /payout-rates (Live Desktop & Mobile Country CPM Rates)
-- /cpm-calculator (Interactive CPM Earnings Calculator)
-- /payment-proof (Verified Payment Proof & Payout Methods)
-- /faq (Publisher & Advertiser FAQ)
-- /advertising-rates (Self-Serve Pop-Under Advertising Rates)
-- /api-documentation (REST API & Quick-Link Docs)
-- /alternatives (Compare MRShort vs Competitors)
-- /alternatives/ouo-io (MRShort vs Ouo.io)
-- /alternatives/shrinkme-io (MRShort vs ShrinkMe.io)
-- /alternatives/exe-io (MRShort vs Exe.io)
-- /alternatives/cuty-io (MRShort vs Cuty.io)
-- /alternatives/shrinkearn (MRShort vs ShrinkEarn)
-- /alternatives/linkvertise (MRShort vs Linkvertise)
-- /alternatives/adf-ly (MRShort vs Adf.ly)
-- /monetize/telegram (Monetize Telegram Channels)
-- /monetize/youtube (Monetize YouTube Links)
-- /monetize/wordpress (WordPress Link Monetization)
-- /monetize/discord (Monetize Discord Communities)
-- /monetize/whatsapp (Monetize WhatsApp Channels)
-- /monetize/tiktok (Monetize TikTok Bio Links)
-- /monetize/file-sharing (Monetize File Sharing Downloads)
+- {$lp}/payout-rates (Live Desktop & Mobile Country CPM Rates)
+- {$lp}/cpm-calculator (Interactive CPM Earnings Calculator)
+- {$lp}/payment-proof (Verified Payment Proof & Payout Methods)
+- {$lp}/faq (Publisher & Advertiser FAQ)
+- {$lp}/advertising-rates (Self-Serve Pop-Under Advertising Rates)
+- {$lp}/api-documentation (REST API & Quick-Link Docs)
+- {$lp}/alternatives (Compare MRShort vs Competitors)
+- {$lp}/alternatives/ouo-io (MRShort vs Ouo.io)
+- {$lp}/alternatives/shrinkme-io (MRShort vs ShrinkMe.io)
+- {$lp}/alternatives/exe-io (MRShort vs Exe.io)
+- {$lp}/alternatives/cuty-io (MRShort vs Cuty.io)
+- {$lp}/alternatives/shrinkearn (MRShort vs ShrinkEarn)
+- {$lp}/alternatives/linkvertise (MRShort vs Linkvertise)
+- {$lp}/alternatives/adf-ly (MRShort vs Adf.ly)
+- {$lp}/monetize/telegram (Monetize Telegram Channels)
+- {$lp}/monetize/youtube (Monetize YouTube Links)
+- {$lp}/monetize/wordpress (WordPress Link Monetization)
+- {$lp}/monetize/discord (Monetize Discord Communities)
+- {$lp}/monetize/whatsapp (Monetize WhatsApp Channels)
+- {$lp}/monetize/tiktok (Monetize TikTok Bio Links)
+- {$lp}/monetize/file-sharing (Monetize File Sharing Downloads)
 - /register (Free Publisher Sign-Up)
 TXT;
     }
@@ -1189,7 +1224,10 @@ PROMPT;
     protected function verifyPublishedInternally(BlogPost $post): array
     {
         try {
-            $exists = BlogPost::published()->where('slug', $post->slug)->exists();
+            $exists = BlogPost::published()
+                ->where('slug', $post->slug)
+                ->when(Schema::hasColumn('blog_posts', 'locale') && $post->locale, fn ($q) => $q->where('locale', $post->locale))
+                ->exists();
             if (!$exists) {
                 return ['ok' => false, 'message' => 'Published scope lookup failed'];
             }
@@ -1328,12 +1366,27 @@ PROMPT;
         return is_array($decoded) ? $decoded : null;
     }
 
-    protected function uniqueSlug(string $source): string
+    protected function uniqueSlug(string $source, string $language = 'en'): string
     {
         $base = Str::slug($source) ?: 'guide-' . now()->format('Ymd-His');
+        $normLang = strtolower(trim($language ?: 'en'));
         $slug = $base;
         $i = 2;
-        while (BlogPost::where('slug', $slug)->exists()) {
+
+        $slugExists = function (string $candidate) use ($normLang): bool {
+            $q = BlogPost::where('slug', $candidate);
+            if (Schema::hasColumn('blog_posts', 'locale')) {
+                if ($normLang === 'en') {
+                    $q->where(fn ($sub) => $sub->where('locale', 'en')->orWhereNull('locale')->orWhere('locale', ''));
+                } else {
+                    $q->where('locale', $normLang);
+                }
+            }
+
+            return $q->exists();
+        };
+
+        while ($slugExists($slug)) {
             $slug = "{$base}-{$i}";
             $i++;
         }

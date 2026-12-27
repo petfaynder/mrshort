@@ -135,11 +135,18 @@ class BlogPost extends Model
     }
 
     /**
-     * Get reading time estimate.
+     * Get UTF-8-safe reading time estimate across Latin, Arabic, Devanagari, and all Unicode scripts.
      */
     public function getReadingTimeAttribute(): int
     {
-        $wordCount = str_word_count(strip_tags((string) $this->content));
+        $plain = html_entity_decode(strip_tags((string) $this->content), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $plain = trim((string) preg_replace('/\s+/u', ' ', $plain));
+        if ($plain === '') {
+            return 1;
+        }
+
+        $words = preg_split('/\s+/u', $plain, -1, PREG_SPLIT_NO_EMPTY);
+        $wordCount = is_array($words) ? count($words) : 0;
 
         return max(1, (int) ceil($wordCount / 200));
     }

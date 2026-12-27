@@ -1,5 +1,6 @@
 @php
     $theme = $widgetTheme ?? 'auto';
+    $resolvedIsFirstStep = isset($isFirstStep) ? (bool) $isFirstStep : (($stepNumber ?? 1) === ($firstStepNum ?? 1));
 @endphp
 
 @if($showCaptcha)
@@ -24,7 +25,7 @@
             @endif
         </div>
     </div>
-@elseif(($stepNumber ?? 1) > 1 && $captchaService->isShortlinkCaptchaEnabled())
+@elseif(!$resolvedIsFirstStep && $captchaService->isShortlinkCaptchaEnabled())
     <div style="margin:0.75rem 0 1.25rem;display:flex;justify-content:center;">
         <span style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.35rem 0.85rem;border-radius:9999px;font-size:0.75rem;font-weight:600;color:#34d399;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.3);">
             ✓ Security Check Passed

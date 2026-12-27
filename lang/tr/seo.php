@@ -2,6 +2,7 @@
 
 return [
     'nav' => [
+        'home' => 'Anasayfa',
         'payout_rates' => 'Ödeme Oranları',
         'cpm_calculator' => 'CPM Hesaplayıcı',
         'payment_proof' => 'Ödeme Kanıtları',
@@ -49,6 +50,17 @@ return [
         'links_label' => 'Link',
         'clicks_label' => 'Tıklama',
     ],
+    'meta' => [
+        'home_title' => ':site - Link Kısalt Para Kazan | En Yüksek CPM Oranları',
+        'home_desc' => 'Linklerinizi yüksek ülke CPM oranları, +%20 VIP artışları, +%10 Telegram bonusu ve 24 saatte hızlı ödemelerle kazanca dönüştürün.',
+        'payout_rates_title' => 'Ödeme Oranları ve Ülke CPM Tablosu - :site',
+        'payout_rates_desc' => ':site üzerinde ülke bazlı canlı Masaüstü ve Mobil CPM ödeme oranlarını inceleyin. PayPal, Kripto, Papara ve Banka ile %0 kesintili ödeme alın.',
+    ],
+    'feedback_ui' => [
+        'roadmap_nav' => 'Yol Haritası',
+        'meta_desc' => ':site için özellik önerileri gönderin, fikirlere oy verin ve ürün yol haritasını takip edin.',
+        'roadmap_meta_desc' => ':site ürün yol haritasındaki planlanan, geliştirilen ve tamamlanan özellikleri inceleyin.',
+    ],
     'hero' => [
         'badge' => 'Yeni Nesil Link Gelir Platformu',
         'title_line_1' => 'KISALT.',
@@ -73,6 +85,16 @@ return [
         'countries_listed' => ':count ülke listeleniyor',
         'all_other_countries' => 'Diğer Tüm Ülkeler (Global Standart)',
         'cta_start' => 'Hemen Kazanmaya Başla',
+        'card1_title' => 'Hızlı Para Çekimi',
+        'card1_desc' => '$:amount alt limite ulaşın ve PayPal, Kripto (USDT/BTC), Papara veya Banka Havalesi ile %0 kesintiyle çekim yapın.',
+        'card2_title' => 'Masaüstü ve Mobil Eşitliği',
+        'card2_desc' => 'Masaüstü, Tablet ve Mobil tarayıcılarda eşit yüksek CPM — Telegram, TikTok ve WhatsApp trafiği için idealdir.',
+        'card3_title' => '%:rate Referans Bonusu',
+        'card3_desc' => 'İçerik üreticilerini davet edin ve yayıncı kazançlarından ömür boyu %:rate komisyon elde edin.',
+        'cross_calc_desc' => 'Aylık kazanç ve bonusları hesaplayın',
+        'cross_proof_desc' => 'Doğrulanmış tamamlanan ödemeleri inceleyin',
+        'cross_faq_desc' => 'Sayım ve çekim kurallarını görün',
+        'cross_ads_desc' => 'Ülke hedefli Pop-Under ve Banner reklam alın',
     ],
     'cpm_calculator' => [
         'badge' => 'CANLI VERİTABANI CPM ORANLARI',
@@ -117,6 +139,13 @@ return [
         'badge' => 'BİLGİ BANKASI VE YANITLAR',
         'title' => 'Sıkça Sorulan Sorular',
         'subtitle' => 'Geçerli görüntüleme sayımı, minimum çekim limiti, +%10 Telegram bonusu, REST API ve reklam güvenliği hakkında net yanıtlar.',
+        'all_label' => 'Tümü',
+        'cross_rates_desc' => 'Ülke bazlı Masaüstü ve Mobil CPM',
+        'cross_proof_desc' => 'Canlı tamamlanan ödeme kayıtları',
+        'cross_ads_desc' => 'Self-servis Pop-Under ve Banner CPM’leri',
+        'cross_api_desc' => 'REST API ve Telegram Bot Hızlı API',
+        'still_questions_title' => 'Başka sorularınız mı var?',
+        'still_questions_desc' => '7/24 yayıncı ve reklamveren destek masamıza ulaşın veya $:amount minimum çekimle ücretsiz hesap açın.',
         'items' => [
             [
                 'category' => 'Sayım & CPM',
@@ -177,6 +206,21 @@ return [
                 'category' => 'Reklam & Güvenlik',
                 'q' => 'DMCA ve zararlı bağlantılar nasıl yönetilir?',
                 'a' => 'Açık DMCA bildirim formu, otomatik zararlı URL taraması ve geçiş adımlarında Cloudflare Turnstile koruması sunulmaktadır.',
+            ],
+            [
+                'category' => 'Araçlar & API',
+                'q' => 'Kısa linklere özel takma ad, şifre veya son kullanma tarihi ekleyebilir miyim?',
+                'a' => 'Evet. Yayıncı panelinizden veya REST API üzerinden özel kısa kod tanımlayabilir, şifre koruması ve bitiş tarihi koyabilir, Kırık Link Denetleyicisi ile hedef URL’leri tarayabilirsiniz.',
+            ],
+            [
+                'category' => 'Sayım & CPM',
+                'q' => 'VPN, proxy ve bot tıklamaları neden filtrelenir?',
+                'a' => 'Otomatik botlar ve proxy çiftlikleri reklamveren dönüşümünü düşürür. Geçersiz trafiğin filtrelenmesi reklamveren talebini güçlü tutarak gerçek ziyaretçilere daha yüksek CPM ödenmesini sağlar.',
+            ],
+            [
+                'category' => 'Ödemeler',
+                'q' => 'Ouo.io, ShrinkMe.io, Exe.io veya Adf.ly linklerini taşımak kolay mı?',
+                'a' => 'Taşıma işlemi 5 dakikadan kısa sürer. Eski Tam Sayfa Script kodunuzu veya Hızlı API adresinizi MRShort ile değiştirerek Telegram botlarınızı ve WordPress yazılarınızı bozmadan geçiş yapabilirsiniz.',
             ],
         ],
     ],

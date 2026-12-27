@@ -14,6 +14,8 @@
         :title="$page->title . ' - ' . $siteName"
         :description="Str::limit(strip_tags($page->content), 155)"
         :canonical="$resolvedCanonical"
+        :robotsContent="$robotsContent ?? null"
+        :alternates="$alternates ?? null"
         :schemas="$schemas ?? []"
     />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet"/>
@@ -34,5 +36,6 @@
     </main>
 
     @include('partials.footer')
+    {!! setting('footer_code', '') !!}
 </body>
 </html>

@@ -7,7 +7,7 @@
     $canonicalUrl = $localeService->localizedUrl('payout.rates');
     $payoutSchemas = [
         $schemaBuilder->breadcrumb([
-            ['name' => 'Home', 'url' => $localeService->localizedUrl('home')],
+            ['name' => __('seo.nav.home'), 'url' => $localeService->localizedUrl('home')],
             ['name' => __('seo.nav.payout_rates'), 'url' => $canonicalUrl],
         ]),
     ];
@@ -33,8 +33,8 @@
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
     <x-seo-head
-        :title="__('seo.nav.payout_rates') . ' & Country CPM Table - ' . $siteName"
-        :description="'Check live Desktop and Mobile CPM payout rates per country on ' . $siteName . '. Earn high revenue per 1,000 valid clicks with instant PayPal, Crypto, Papara, and Bank payouts.'"
+        :title="__('seo.meta.payout_rates_title', ['site' => $siteName])"
+        :description="__('seo.meta.payout_rates_desc', ['site' => $siteName])"
         :canonical="$canonicalUrl"
         :schemas="$payoutSchemas"
     />
@@ -42,6 +42,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet"/>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
+    {!! setting('front_head_code', '') !!}
 </head>
 <body class="bg-[#050505] text-white font-display overflow-x-hidden">
     @include('partials.header')
@@ -62,18 +63,18 @@
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-16">
                 <div class="bg-white/5 border border-white/10 rounded-3xl p-8 hover:border-white/20 transition-all duration-300 group">
                     <span class="material-symbols-outlined text-5xl text-electric-blue mb-6 group-hover:scale-110 transition-transform">account_balance_wallet</span>
-                    <h3 class="text-2xl font-bold mb-3 text-white">Fast Withdrawals</h3>
-                    <p class="text-gray-400 leading-relaxed">Reach ${{ number_format($minWithdraw, 2) }} and withdraw via PayPal, Crypto (USDT/BTC), Papara, or Bank Transfer with 0% platform fee.</p>
+                    <h3 class="text-2xl font-bold mb-3 text-white">{{ __('seo.payout_rates.card1_title') }}</h3>
+                    <p class="text-gray-400 leading-relaxed">{{ __('seo.payout_rates.card1_desc', ['amount' => number_format($minWithdraw, 2)]) }}</p>
                 </div>
                 <div class="bg-white/5 border border-white/10 rounded-3xl p-8 hover:border-white/20 transition-all duration-300 group">
                     <span class="material-symbols-outlined text-5xl text-bright-magenta mb-6 group-hover:scale-110 transition-transform">devices</span>
-                    <h3 class="text-2xl font-bold mb-3 text-white">Desktop &amp; Mobile Parity</h3>
-                    <p class="text-gray-400 leading-relaxed">Equal high CPM across Desktop, Tablet, and Mobile browsers — ideal for Telegram, TikTok, and WhatsApp traffic.</p>
+                    <h3 class="text-2xl font-bold mb-3 text-white">{{ __('seo.payout_rates.card2_title') }}</h3>
+                    <p class="text-gray-400 leading-relaxed">{{ __('seo.payout_rates.card2_desc') }}</p>
                 </div>
                 <div class="bg-white/5 border border-white/10 rounded-3xl p-8 hover:border-white/20 transition-all duration-300 group">
                     <span class="material-symbols-outlined text-5xl text-electric-blue mb-6 group-hover:scale-110 transition-transform">group_add</span>
-                    <h3 class="text-2xl font-bold mb-3 text-white">{{ $referralPct }}% Referral Bonus</h3>
-                    <p class="text-gray-400 leading-relaxed">Invite fellow creators and earn {{ $referralPct }}% lifetime commission on their publisher revenue.</p>
+                    <h3 class="text-2xl font-bold mb-3 text-white">{{ __('seo.payout_rates.card3_title', ['rate' => $referralPct]) }}</h3>
+                    <p class="text-gray-400 leading-relaxed">{{ __('seo.payout_rates.card3_desc', ['rate' => $referralPct]) }}</p>
                 </div>
             </div>
 
@@ -196,19 +197,19 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-12">
                 <a href="{{ $localeService->localizedUrl('seo.cpm-calculator') }}" class="p-5 rounded-2xl bg-white/[0.03] border border-white/10 hover:border-electric-blue/40 transition">
                     <h3 class="font-bold text-white mb-1">{{ __('seo.nav.cpm_calculator') }} →</h3>
-                    <p class="text-xs text-gray-400">Calculate monthly earnings &amp; bonuses</p>
+                    <p class="text-xs text-gray-400">{{ __('seo.payout_rates.cross_calc_desc') }}</p>
                 </a>
                 <a href="{{ $localeService->localizedUrl('seo.payment-proof') }}" class="p-5 rounded-2xl bg-white/[0.03] border border-white/10 hover:border-electric-blue/40 transition">
                     <h3 class="font-bold text-white mb-1">{{ __('seo.nav.payment_proof') }} →</h3>
-                    <p class="text-xs text-gray-400">Inspect verified completed payouts</p>
+                    <p class="text-xs text-gray-400">{{ __('seo.payout_rates.cross_proof_desc') }}</p>
                 </a>
                 <a href="{{ $localeService->localizedUrl('seo.faq') }}" class="p-5 rounded-2xl bg-white/[0.03] border border-white/10 hover:border-electric-blue/40 transition">
                     <h3 class="font-bold text-white mb-1">{{ __('seo.nav.faq') }} →</h3>
-                    <p class="text-xs text-gray-400">View counting &amp; withdrawal rules</p>
+                    <p class="text-xs text-gray-400">{{ __('seo.payout_rates.cross_faq_desc') }}</p>
                 </a>
                 <a href="{{ $localeService->localizedUrl('seo.advertising-rates') }}" class="p-5 rounded-2xl bg-white/[0.03] border border-white/10 hover:border-electric-blue/40 transition">
                     <h3 class="font-bold text-white mb-1">{{ __('seo.nav.advertising_rates') }} →</h3>
-                    <p class="text-xs text-gray-400">Buy geo-targeted Pop-Under &amp; Banner ads</p>
+                    <p class="text-xs text-gray-400">{{ __('seo.payout_rates.cross_ads_desc') }}</p>
                 </a>
             </div>
 
@@ -222,5 +223,6 @@
     </main>
 
     @include('partials.footer')
+    {!! setting('footer_code', '') !!}
 </body>
 </html>

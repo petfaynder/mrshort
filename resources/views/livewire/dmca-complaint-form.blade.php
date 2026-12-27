@@ -1,6 +1,7 @@
 @php
     $siteName = setting('site_name') ?: (config('app.name') && config('app.name') !== 'Laravel' ? config('app.name') : 'MRShort');
     $showCaptcha = app(\App\Services\CaptchaService::class)->shouldShow('contact');
+    $exampleShortDomain = parse_url(config('app.url', url('/')), PHP_URL_HOST) ?: 'mrshort.io';
 @endphp
 <div>
     {{-- Background Grid --}}
@@ -70,7 +71,7 @@
                             <h2 class="text-xl font-bold text-white">Locate Shortened Link</h2>
                         </div>
                         <p class="text-sm text-gray-400">
-                            Paste the {{ $siteName }} short URL (e.g. <code class="text-cyan-300">{{ url('/abc123') }}</code>) or its short code below to start a takedown notice.
+                            Paste the {{ $siteName }} short URL (e.g. <code class="text-cyan-300">{{ $exampleShortDomain }}/YOUR_CODE</code>) or its short code below to start a takedown notice.
                         </p>
                     </div>
 
@@ -84,7 +85,7 @@
                                 wire:model="lookupInput"
                                 id="lookupInput"
                                 class="w-full bg-black/40 border border-white/15 rounded-xl px-4 py-3.5 text-white placeholder-gray-500 focus:ring-2 focus:ring-[#00BFFF]/50 focus:border-[#00BFFF]/50 transition-all font-mono"
-                                placeholder="{{ url('/abc123') }}"
+                                placeholder="https://{{ $exampleShortDomain }}/YOUR_CODE"
                                 required
                             >
                         </div>

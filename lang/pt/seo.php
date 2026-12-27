@@ -2,6 +2,7 @@
 
 return [
     'nav' => [
+        'home' => 'Início',
         'payout_rates' => 'Taxas de Pagamento',
         'cpm_calculator' => 'Calculadora CPM',
         'payment_proof' => 'Provas de Pagamento',
@@ -49,6 +50,17 @@ return [
         'links_label' => 'Links',
         'clicks_label' => 'Cliques',
     ],
+    'meta' => [
+        'home_title' => ':site - Monetize seus Links | As Maiores Taxas de CPM',
+        'home_desc' => 'Transforme seus links em receita com altas taxas CPM por país, bônus VIP +20%, bônus Telegram +10% e saques rápidos em 24h.',
+        'payout_rates_title' => 'Taxas de Pagamento e Tabela CPM por País - :site',
+        'payout_rates_desc' => 'Confira as taxas de CPM ao vivo para Desktop e Mobile por país no :site. Saques rápidos via PayPal, Crypto, Papara e Banco com 0% de taxa.',
+    ],
+    'feedback_ui' => [
+        'roadmap_nav' => 'Roteiro',
+        'meta_desc' => 'Envie sugestões de recursos, vote em ideias de criadores e acompanhe o roteiro de produtos do :site.',
+        'roadmap_meta_desc' => 'Explore recursos planejados, em desenvolvimento e lançados no roteiro do :site.',
+    ],
     'hero' => [
         'badge' => 'Monetização de Links de Nova Geração',
         'title_line_1' => 'ENCURTE.',
@@ -73,6 +85,16 @@ return [
         'countries_listed' => ':count países listados',
         'all_other_countries' => 'Demais Países (Taxa Global)',
         'cta_start' => 'Começar a Ganhar',
+        'card1_title' => 'Saques Rápidos',
+        'card1_desc' => 'Alcance $:amount e saque via PayPal, Crypto (USDT/BTC), Papara ou Transferência Bancária com 0% de taxa.',
+        'card2_title' => 'Paridade Desktop e Mobile',
+        'card2_desc' => 'Mesmo CPM elevado em Desktop, Tablet e Mobile — ideal para tráfego do Telegram, TikTok e WhatsApp.',
+        'card3_title' => ':rate% Bônus de Indicação',
+        'card3_desc' => 'Convide outros criadores e ganhe :rate% de comissão vitalícia sobre a receita deles.',
+        'cross_calc_desc' => 'Calcule ganhos mensais e bônus',
+        'cross_proof_desc' => 'Veja pagamentos concluídos verificados',
+        'cross_faq_desc' => 'Consulte regras de contagem e saque',
+        'cross_ads_desc' => 'Compre anúncios Pop-Under e Banner segmentados',
     ],
     'cpm_calculator' => [
         'badge' => 'TAXAS CPM DO BANCO DE DADOS',
@@ -117,6 +139,13 @@ return [
         'badge' => 'CENTRAL DE DÚVIDAS',
         'title' => 'Perguntas Frequentes',
         'subtitle' => 'Respostas objetivas sobre contagem de cliques, saque mínimo, bônus +10% do Telegram, API REST e segurança.',
+        'all_label' => 'Todas',
+        'cross_rates_desc' => 'CPM Desktop e Mobile por país',
+        'cross_proof_desc' => 'Registro ao vivo de saques pagos',
+        'cross_ads_desc' => 'CPM self-serve de Pop-Under e Banner',
+        'cross_api_desc' => 'API REST e Quick API para Bots do Telegram',
+        'still_questions_title' => 'Ainda tem dúvidas?',
+        'still_questions_desc' => 'Fale com nosso suporte 24/7 para editores e anunciantes ou crie uma conta grátis com saque mínimo de $:amount.',
         'items' => [
             ['category' => 'Contagem & CPM', 'q' => 'Como as visualizações válidas são contadas?', 'a' => 'Contabilizamos visitantes humanos legítimos dentro de uma janela de 24h por IP, filtrando bots automaticamente.'],
             ['category' => 'Contagem & CPM', 'q' => 'Tráfego Mobile e Desktop pagam o mesmo CPM?', 'a' => 'Sim, o MRShort oferece paridade de CPM para desktop, celular e tablet em todos os países listados.'],
@@ -130,6 +159,9 @@ return [
             ['category' => 'Ferramentas', 'q' => 'Posso integrar com bots do Telegram e WordPress?', 'a' => 'Sim, use nossa Quick API (/api?api=TOKEN&url=...) ou o Script de Página Inteira no WordPress.'],
             ['category' => 'Anunciantes', 'q' => 'Como os anunciantes segmentam o tráfego?', 'a' => 'Por país, dispositivo, sistema operacional, faixa etária e limite de frequência.'],
             ['category' => 'Segurança', 'q' => 'Como funciona o suporte DMCA e anti-fraude?', 'a' => 'Oferecemos portal público de DMCA, verificação automática de links e proteção Cloudflare Turnstile.'],
+            ['category' => 'Ferramentas', 'q' => 'Posso definir apelidos personalizados, senhas ou validade nos links?', 'a' => 'Sim. Pelo painel ou API você pode criar aliases personalizados, proteger links com senha, definir data de expiração e verificar links quebrados automaticamente.'],
+            ['category' => 'Contagem & CPM', 'q' => 'Por que cliques de VPN, proxy e bots são filtrados?', 'a' => 'Bots e fazendas de proxy reduzem o retorno dos anunciantes. Filtrar tráfego inválido mantém a demanda forte e garante taxas CPM mais altas para cliques humanos reais.'],
+            ['category' => 'Pagamentos', 'q' => 'É fácil migrar links do Ouo.io, ShrinkMe.io, Exe.io ou Adf.ly?', 'a' => 'A migração leva menos de cinco minutos. Substitua seu Script de Página Inteira ou a URL da Quick API pelo MRShort sem precisar editar posts antigos.'],
         ],
     ],
     'alternatives' => [

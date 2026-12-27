@@ -62,6 +62,46 @@
                 </span>
                 <span>{{ $latestAudit->created_at?->diffForHumans() }}</span>
             </div>
+
+            @php
+                $auditIssues = is_array($latestAudit->issues) ? $latestAudit->issues : [];
+            @endphp
+            @if(!empty($auditIssues))
+                <div class="mt-4 pt-4 border-t border-gray-200 dark:border-white/10 overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead>
+                            <tr class="border-b border-gray-200 dark:border-white/10 uppercase text-gray-500 dark:text-gray-400">
+                                <th class="py-2 pr-3">Durum</th>
+                                <th class="py-2 pr-3">Önem</th>
+                                <th class="py-2 pr-3">Boyut</th>
+                                <th class="py-2 pr-3">Hedef</th>
+                                <th class="py-2">Açıklama</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-200/70 dark:divide-white/5">
+                            @foreach($auditIssues as $issue)
+                                <tr>
+                                    <td class="py-2 pr-3 whitespace-nowrap">
+                                        @if(!empty($issue['fixed']))
+                                            <span class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400">Onarıldı</span>
+                                        @else
+                                            <span class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-400">Açık</span>
+                                        @endif
+                                    </td>
+                                    <td class="py-2 pr-3 whitespace-nowrap font-mono">{{ $issue['severity'] ?? 'INFO' }}</td>
+                                    <td class="py-2 pr-3 whitespace-nowrap font-mono">{{ $issue['dimension'] ?? '-' }}</td>
+                                    <td class="py-2 pr-3 font-mono text-indigo-400">{{ $issue['target'] ?? '-' }}</td>
+                                    <td class="py-2 text-gray-700 dark:text-gray-300">{{ $issue['message'] ?? '-' }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @else
+                <div class="mt-4 pt-3 border-t border-gray-200 dark:border-white/10 text-xs text-emerald-500 font-medium">
+                    ✓ Açık teknik SEO bulgusu bulunmuyor (tüm kontroller temiz).
+                </div>
+            @endif
         </x-filament::section>
     @endif
 
@@ -114,7 +154,7 @@
                             </td>
                             <td class="py-3 pr-4">
                                 @if($cluster['pillar'])
-                                    <a href="{{ route('blog.show', $cluster['pillar']['slug']) }}" target="_blank" class="text-indigo-400 hover:underline font-medium">
+                                    <a href="{{ $cluster['pillar']['url'] ?? route('blog.show', $cluster['pillar']['slug']) }}" target="_blank" class="text-indigo-400 hover:underline font-medium">
                                         {{ $cluster['pillar']['title'] }}
                                     </a>
                                 @else
@@ -166,7 +206,14 @@
                                 </td>
                                 <td class="py-3 pr-4">
                                     @if($log->slug && $log->status === 'OK')
-                                        <a href="{{ route('blog.show', $log->slug) }}" target="_blank" class="font-semibold text-indigo-400 hover:underline">
+                                        @php
+                                            $logLocale = strtolower(trim((string) (data_get($log->details, 'locale') ?: 'en')));
+                                            $logHref = data_get($log->details, 'url')
+                                                ?: (($logLocale !== '' && $logLocale !== 'en')
+                                                    ? url("/{$logLocale}/blog/{$log->slug}")
+                                                    : route('blog.show', $log->slug));
+                                        @endphp
+                                        <a href="{{ $logHref }}" target="_blank" class="font-semibold text-indigo-400 hover:underline">
                                             {{ $log->title }}
                                         </a>
                                     @else

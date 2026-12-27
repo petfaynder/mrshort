@@ -1,7 +1,7 @@
 {{-- Download Theme: Industrial Amber --}}
 @php
     $captchaService = app(\App\Services\CaptchaService::class);
-    $isFirstStep = ($stepNumber ?? 1) === 1;
+    $isFirstStep = isset($isFirstStep) ? (bool) $isFirstStep : (($stepNumber ?? 1) === ($firstStepNum ?? 1));
     $showCaptcha = $isFirstStep && $captchaService->requiresShortlinkVerification($link->code);
     $getAdSize = fn($ad) => $ad->ad_data['size'] ?? null;
     $ads_728x90   = $adsData->filter(fn($a) => $getAdSize($a) === '728x90')->values();
@@ -171,6 +171,7 @@ footer{background:var(--header-bg);border-top:1px solid var(--border);}
           <div class="info-card"><div class="icon green"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg></div><h3>Earn money</h3><p>Share links and get paid for each visit based on our competitive payout rates.</p></div>
         </div>
         <div class="cta-section"><div><h2>Ready to start earning with MrShort?</h2><p>Register your account and start the journey. It is 100% free!</p></div><a href="{{ route('register') }}" class="cta-button">Sign up</a></div>
+        @include('partials.shortlink_blog_card')
       </div>
       <div class="col-skyscraper"><div class="sky-card"><p class="ad-label-small">advertisement</p><div class="sky-slot ad-block" data-ad-id="{{ $rightSkyscraper->id ?? '' }}" data-ad-type="{{ $rightSkyscraper ? ($rightSkyscraper->ad_type->value ?? '') : '' }}">@if($rightSkyscraper)@include('partials.ad_display', ['ad' => $rightSkyscraper])@else @include('partials.house_ad_fallback', ['size' => '160x600', 'variant' => 'advertiser']) @endif</div></div></div>
     </div>

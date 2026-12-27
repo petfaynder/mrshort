@@ -1,8 +1,55 @@
 @php
     $siteName = setting('site_name') ?: (config('app.name') && config('app.name') !== 'Laravel' ? config('app.name') : 'MRShort');
+    $localeService = app(\App\Services\Seo\SeoLocaleService::class);
+    $schemaBuilder = app(\App\Services\Seo\SeoSchemaBuilder::class);
+    $currentLocale = $localeService->currentLocale();
+    $isRtl = $localeService->isRtl($currentLocale);
+
+    $routeName = (string) (request()->route()?->getName() ?? 'feedback.index');
+    $baseRoute = str_starts_with($routeName, 'localized.') ? substr($routeName, 10) : $routeName;
+
+    $homeUrl = $localeService->localizedUrl('home');
+    $feedbackIndexUrl = $localeService->localizedUrl('feedback.index');
+    $roadmapUrl = $localeService->localizedUrl('feedback.roadmap');
+
+    $fbLabel = \Illuminate\Support\Facades\Lang::has('seo.nav.feedback') ? __('seo.nav.feedback') : 'Feedback';
+    $homeLabel = \Illuminate\Support\Facades\Lang::has('seo.nav.home') ? __('seo.nav.home') : 'Home';
+    $roadmapLabel = \Illuminate\Support\Facades\Lang::has('seo.feedback_ui.roadmap_nav') ? __('seo.feedback_ui.roadmap_nav') : 'Roadmap';
+
+    $pageTitle = $fbLabel . ' & ' . $roadmapLabel . ' - ' . $siteName;
+    $pageDesc = \Illuminate\Support\Facades\Lang::has('seo.feedback_ui.meta_desc')
+        ? __('seo.feedback_ui.meta_desc', ['site' => $siteName])
+        : "Submit feature requests, vote on publisher ideas, and track the {$siteName} product roadmap.";
+    $canonicalUrl = $feedbackIndexUrl;
+    $crumbs = [
+        ['name' => $homeLabel, 'url' => $homeUrl],
+        ['name' => $fbLabel, 'url' => $feedbackIndexUrl],
+    ];
+
+    if ($baseRoute === 'feedback.roadmap') {
+        $pageTitle = $roadmapLabel . ' - ' . $siteName;
+        $pageDesc = \Illuminate\Support\Facades\Lang::has('seo.feedback_ui.roadmap_meta_desc')
+            ? __('seo.feedback_ui.roadmap_meta_desc', ['site' => $siteName])
+            : "Explore planned, in-progress, and recently shipped features on the {$siteName} product roadmap.";
+        $canonicalUrl = $roadmapUrl;
+        $crumbs[] = ['name' => $roadmapLabel, 'url' => $roadmapUrl];
+    } elseif ($baseRoute === 'feedback.show') {
+        $feedbackSlug = (string) request()->route('slug', '');
+        $feedbackModel = ($feedbackSlug !== '' && \Illuminate\Support\Facades\Schema::hasTable('feedback_posts'))
+            ? \App\Models\FeedbackPost::where('slug', $feedbackSlug)->first(['title', 'description', 'slug'])
+            : null;
+        if ($feedbackModel) {
+            $canonicalUrl = $localeService->localizedUrl('feedback.show', ['slug' => $feedbackModel->slug]);
+            $pageTitle = $feedbackModel->title . ' - ' . $fbLabel . ' - ' . $siteName;
+            $pageDesc = \Illuminate\Support\Str::limit(strip_tags((string) $feedbackModel->description), 155);
+            $crumbs[] = ['name' => $feedbackModel->title, 'url' => $canonicalUrl];
+        }
+    }
+
+    $feedbackSchemas = [$schemaBuilder->breadcrumb($crumbs)];
 @endphp
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="{{ (auth()->user()?->theme_preference ?? 'dark') === 'dark' ? 'dark' : '' }}">
+<html lang="{{ $currentLocale }}" dir="{{ $isRtl ? 'rtl' : 'ltr' }}" class="{{ (auth()->user()?->theme_preference ?? 'dark') === 'dark' ? 'dark' : '' }}">
 <head>
     <meta charset="utf-8">
     <script>
@@ -29,10 +76,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>{{ $siteName }} - Feedback &amp; Roadmap</title>
-    <link rel="icon" type="image/svg+xml" href="{{ setting('favicon_url') ?: asset('favicon.svg') }}">
-    <link rel="alternate icon" href="{{ asset('favicon.ico') }}">
-    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
+    <x-seo-head
+        :title="$pageTitle"
+        :description="$pageDesc"
+        :canonical="$canonicalUrl"
+        :schemas="$feedbackSchemas"
+    />
 
     <!-- Fonts & Icons -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"/>
@@ -56,6 +105,8 @@
         .vote-btn:active { transform: scale(0.95); }
         .vote-btn { transition: all 0.2s ease; }
     </style>
+
+    {!! setting('front_head_code', '') !!}
 </head>
 <body class="font-display bg-background-light dark:bg-background-dark text-text-light dark:text-text-dark min-h-screen flex flex-col">
     <!-- Navigation -->
@@ -63,33 +114,33 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex justify-between items-center h-16 gap-3">
                 <div class="flex items-center gap-4">
-                    <a href="{{ route('feedback.index') }}" class="flex items-center gap-2.5 group">
+                    <a href="{{ $feedbackIndexUrl }}" class="flex items-center gap-2.5 group">
                         <x-application-logo class="w-7 h-7" />
-                        <span class="font-bold text-lg text-heading-light dark:text-heading-dark">{{ $siteName }} <span class="text-primary font-normal">Feedback</span></span>
+                        <span class="font-bold text-lg text-heading-light dark:text-heading-dark">{{ $siteName }} <span class="text-primary font-normal">{{ $fbLabel }}</span></span>
                     </a>
                 </div>
 
                 <div class="flex items-center gap-3 sm:gap-4">
-                    <a href="{{ url('/') }}" class="text-sm font-medium text-text-light hover:text-heading-light dark:text-text-dark dark:hover:text-heading-dark flex items-center gap-1 transition-colors">
-                        <span>← Back to {{ $siteName }}</span>
+                    <a href="{{ $homeUrl }}" class="text-sm font-medium text-text-light hover:text-heading-light dark:text-text-dark dark:hover:text-heading-dark flex items-center gap-1 transition-colors">
+                        <span>← {{ $siteName }}</span>
                     </a>
-                    <a href="{{ route('feedback.roadmap') }}" class="hidden sm:flex items-center gap-1 text-sm text-text-light hover:text-heading-light dark:text-text-dark dark:hover:text-heading-dark transition-colors">
+                    <a href="{{ $roadmapUrl }}" class="hidden sm:flex items-center gap-1 text-sm text-text-light hover:text-heading-light dark:text-text-dark dark:hover:text-heading-dark transition-colors">
                         <span class="material-symbols-outlined text-base">map</span>
-                        <span>Roadmap</span>
+                        <span>{{ $roadmapLabel }}</span>
                     </a>
 
                     @auth
                         <a href="{{ route('dashboard') }}" class="btn-spin text-sm text-text-light hover:text-heading-light dark:text-text-dark dark:hover:text-heading-dark flex items-center gap-1">
                             <span class="material-symbols-outlined text-base">dashboard</span>
-                            <span class="hidden sm:inline">Dashboard</span>
+                            <span class="hidden sm:inline">{{ __('seo.nav.dashboard') }}</span>
                         </a>
                         <div class="flex items-center gap-2 ml-1">
                             <img alt="User avatar" class="w-8 h-8 rounded-full" src="https://ui-avatars.com/api/?name={{ urlencode(auth()->user()->name) }}&size=32&background=0D8ABC&color=fff"/>
                             <span class="hidden md:inline text-sm font-medium text-heading-light dark:text-heading-dark">{{ auth()->user()->name }}</span>
                         </div>
                     @else
-                        <a href="{{ route('login') }}" class="text-sm font-semibold text-primary hover:underline">Log in</a>
-                        <a href="{{ route('register') }}" class="hidden sm:inline-flex items-center px-3.5 py-1.5 rounded-lg bg-primary text-white text-sm font-semibold hover:opacity-90 transition-opacity">Sign Up</a>
+                        <a href="{{ route('login') }}" class="text-sm font-semibold text-primary hover:underline">{{ __('seo.nav.login') }}</a>
+                        <a href="{{ route('register') }}" class="hidden sm:inline-flex items-center px-3.5 py-1.5 rounded-lg bg-primary text-white text-sm font-semibold hover:opacity-90 transition-opacity">{{ __('seo.nav.sign_up') }}</a>
                     @endauth
                 </div>
             </div>
@@ -104,15 +155,16 @@
     <!-- Footer -->
     <footer class="bg-card-light dark:bg-card-dark border-t border-border-light dark:border-border-dark py-5 shrink-0 mt-auto">
         <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-sm text-text-light dark:text-text-dark">
-            <span>&copy; {{ date('Y') }} {{ $siteName }}. All rights reserved.</span>
+            <span>&copy; {{ date('Y') }} {{ $siteName }}. {{ __('seo.footer.all_rights_reserved') }}</span>
             <div class="flex items-center gap-4 text-xs">
-                <a href="{{ url('/') }}" class="hover:underline">Home</a>
-                <a href="{{ route('feedback.roadmap') }}" class="hover:underline">Roadmap</a>
-                <a href="{{ url('/contact') }}" class="hover:underline">Contact</a>
+                <a href="{{ $homeUrl }}" class="hover:underline">{{ $homeLabel }}</a>
+                <a href="{{ $roadmapUrl }}" class="hover:underline">{{ $roadmapLabel }}</a>
+                <a href="{{ $localeService->localizedUrl('contact') }}" class="hover:underline">{{ __('seo.footer.contact') }}</a>
             </div>
         </div>
     </footer>
 
     @livewireScripts
+    {!! setting('footer_code', '') !!}
 </body>
 </html>

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\AdType;
 use App\Models\AdCampaign;
+use App\Models\BlogPost;
 use App\Models\CampaignTemplate;
 use App\Models\CampaignTemplateAd;
 use App\Models\Country;
@@ -26,6 +27,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redirect;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Jenssegers\Agent\Agent;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -191,7 +193,7 @@ class LinkController extends Controller
         }
 
         $minAlias = max(3, (int) setting('alias_min_length', 4));
-        $maxAlias = max($minAlias, (int) setting('alias_max_length', 20));
+        $maxAlias = max($minAlias, (int) setting('alias_max_length', 16));
 
         $request->validate([
             'url' => 'required|url|max:2048',
@@ -548,6 +550,20 @@ class LinkController extends Controller
 
         if (!empty($link->password) && !session()->get('link_unlocked_' . $canonicalCode, false)) {
             return response()->view('link_password', ['link' => $link]);
+        }
+
+        if (
+            filter_var(setting('wordpress_enabled', false), FILTER_VALIDATE_BOOLEAN)
+            && (bool) $link->use_wordpress
+            && !$request->boolean('wp_done')
+        ) {
+            $wpDomain = rtrim(trim((string) setting('wordpress_domain', '')), '/');
+            if ($wpDomain !== '' && preg_match('~^https?://~i', $wpDomain) && filter_var($wpDomain, FILTER_VALIDATE_URL)) {
+                return Redirect::away($wpDomain . '/?' . http_build_query([
+                    'mrshort_code' => $canonicalCode,
+                    'code' => $canonicalCode,
+                ]));
+            }
         }
 
         $clientIp = $this->getClientIp($request);
@@ -1122,17 +1138,32 @@ class LinkController extends Controller
             $thirdPartyAdCodes = json_decode($thirdPartyAdCodes, true) ?? [];
         }
 
+        $shortlinkBlogPost = null;
+        if (
+            filter_var(setting('blog_enabled', true), FILTER_VALIDATE_BOOLEAN)
+            && filter_var(setting('blog_on_shortlink_page', false), FILTER_VALIDATE_BOOLEAN)
+            && Schema::hasTable('blog_posts')
+        ) {
+            $shortlinkBlogPost = BlogPost::published()->where('locale', 'en')->inRandomOrder()->first()
+                ?? BlogPost::published()->inRandomOrder()->first();
+        }
+
+        $isFirstStep = ((int) $stepNumber === $firstStepNum);
+
         return view($viewName, [
             'link' => $link,
             'campaignOrTemplate' => $campaignTemplate,
             'adStep' => $adStepToDisplay,
             'stepNumber' => $stepNumber,
+            'firstStepNum' => $firstStepNum,
+            'isFirstStep' => $isFirstStep,
             'nextStepUrl' => $nextStepUrl,
             'originalUrl' => $link->original_url,
             'adsData' => $adsData,
             'userPopupAd' => $userPopupAd,
             'popupsToShow' => $popupsToShow,
             'thirdPartyAdCodes' => $thirdPartyAdCodes,
+            'shortlinkBlogPost' => $shortlinkBlogPost,
             'isFromTemplate' => true,
         ]);
     }
@@ -1204,14 +1235,7 @@ class LinkController extends Controller
 
     protected function generateUniqueShortCode(): string
     {
-        $codeLength = max(4, min(12, (int) setting('link_code_length', 6)));
-        $attempts = 0;
-        do {
-            $code = Str::random($codeLength);
-            $attempts++;
-        } while ($this->isAliasReservedOrTaken($code) && $attempts < 20);
-
-        return $code;
+        return Link::generateUniqueCode();
     }
 
     protected function isAliasReservedOrTaken(string $alias): bool

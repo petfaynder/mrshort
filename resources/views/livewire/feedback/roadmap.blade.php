@@ -1,5 +1,7 @@
 @php
     $siteName = setting('site_name') ?: (config('app.name') && config('app.name') !== 'Laravel' ? config('app.name') : 'MRShort');
+    $localeService = app(\App\Services\Seo\SeoLocaleService::class);
+    $feedbackIndexUrl = $localeService->localizedUrl('feedback.index');
     $roadmapColumns = [
         [
             'title' => 'Planned',
@@ -37,7 +39,7 @@
             <p class="text-lg text-text-light dark:text-text-dark max-w-2xl mx-auto">
                 Track what our engineering team is planning, building, and shipping for {{ $siteName }} publishers.
             </p>
-            <a href="{{ route('feedback.index') }}" class="inline-flex items-center gap-2 mt-4 text-primary hover:underline text-sm font-medium">
+            <a href="{{ $feedbackIndexUrl }}" class="inline-flex items-center gap-2 mt-4 text-primary hover:underline text-sm font-medium">
                 <span class="material-symbols-outlined text-lg">arrow_back</span>
                 Back to Feedback Board
             </a>
@@ -56,7 +58,7 @@
                     </h2>
                     <div class="space-y-3 flex-1">
                         @forelse($col['items'] as $item)
-                            <a href="{{ route('feedback.show', $item->slug) }}" class="block p-3.5 rounded-xl bg-background-light dark:bg-background-dark border border-border-light dark:border-border-dark hover:border-primary transition-colors">
+                            <a href="{{ $localeService->localizedUrl('feedback.show', ['slug' => $item->slug]) }}" class="block p-3.5 rounded-xl bg-background-light dark:bg-background-dark border border-border-light dark:border-border-dark hover:border-primary transition-colors">
                                 <p class="text-sm font-semibold text-heading-light dark:text-heading-dark">{{ $item->title }}</p>
                                 <div class="flex items-center justify-between mt-2 text-xs text-text-light dark:text-text-dark">
                                     <span>▲ {{ $item->vote_count }} {{ \Illuminate\Support\Str::plural('vote', $item->vote_count) }}</span>
@@ -89,11 +91,11 @@
             </p>
 
             <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
-                <a href="{{ route('feedback.index') }}" class="inline-flex items-center gap-2 bg-gradient-to-r from-blue-500 to-indigo-600 text-white font-semibold px-6 py-3 rounded-xl hover:shadow-lg transition-all duration-200 hover:scale-105">
+                <a href="{{ $feedbackIndexUrl }}" class="inline-flex items-center gap-2 bg-gradient-to-r from-blue-500 to-indigo-600 text-white font-semibold px-6 py-3 rounded-xl hover:shadow-lg transition-all duration-200 hover:scale-105">
                     <span class="material-symbols-outlined">lightbulb</span>
                     Submit Your Ideas
                 </a>
-                <a href="{{ route('feedback.index') }}?sort=popular" class="inline-flex items-center gap-2 bg-gray-100 dark:bg-gray-700 text-heading-light dark:text-heading-dark font-semibold px-6 py-3 rounded-xl hover:bg-gray-200 dark:hover:bg-gray-600 transition-all duration-200">
+                <a href="{{ $feedbackIndexUrl }}?sort=popular" class="inline-flex items-center gap-2 bg-gray-100 dark:bg-gray-700 text-heading-light dark:text-heading-dark font-semibold px-6 py-3 rounded-xl hover:bg-gray-200 dark:hover:bg-gray-600 transition-all duration-200">
                     <span class="material-symbols-outlined">trending_up</span>
                     View Top Requests
                 </a>

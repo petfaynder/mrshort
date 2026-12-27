@@ -53,6 +53,8 @@ class WithdrawalRequestResource extends Resource
         cache()->forget('admin_nav_flagged_withdrawals_color');
         cache()->forget('admin_withdrawal_stats_overview');
         cache()->forget('admin_exec_stats_v2');
+        cache()->forget('seo_payment_proof_ledger_v1');
+        \App\Services\Seo\SeoSitemapService::forgetCaches();
     }
 
     public static function getGloballySearchableAttributes(): array

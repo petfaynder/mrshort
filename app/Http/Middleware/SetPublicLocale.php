@@ -17,13 +17,32 @@ class SetPublicLocale
     /**
      * Strictly stateless URL-prefix-only public locale middleware.
      * Never writes to session or cookies.
-     * Leaves /admin and /livewire untouched; resets all non-prefixed paths (including /dashboard, /user/*, auth, shortlinks) to 'en'.
+     * Leaves /admin untouched; derives public locale from Referer path prefix on /livewire/* updates;
+     * resets all non-prefixed paths (including /dashboard, /user/*, auth, shortlinks) to 'en'.
      */
     public function handle(Request $request, Closure $next): Response
     {
         $path = '/' . ltrim($request->getPathInfo(), '/');
 
-        if ($this->shouldBypass($path)) {
+        if ($this->isAdminPath($path)) {
+            return $next($request);
+        }
+
+        if ($this->isLivewirePath($path)) {
+            $referer = trim((string) $request->headers->get('referer', ''));
+            if ($referer === '') {
+                return $next($request);
+            }
+
+            $refPath = '/' . ltrim((string) parse_url($referer, PHP_URL_PATH), '/');
+            if ($this->isAdminPath($refPath)) {
+                return $next($request);
+            }
+
+            $refLocale = $this->resolveLocaleFromPublicPath($refPath);
+            app()->setLocale($refLocale);
+            Carbon::setLocale($refLocale);
+
             return $next($request);
         }
 
@@ -34,11 +53,7 @@ class SetPublicLocale
             if (is_string($routeLocale) && $routeLocale !== '') {
                 $locale = $routeLocale;
             } else {
-                $segments = explode('/', ltrim($path, '/'));
-                $firstSegment = $segments[0] ?? '';
-                if (in_array($firstSegment, $this->localeService->nonDefaultLocales(), true)) {
-                    $locale = $firstSegment;
-                }
+                $locale = $this->extractPrefixLocale($path);
             }
         }
 
@@ -54,12 +69,36 @@ class SetPublicLocale
         return $next($request);
     }
 
-    protected function shouldBypass(string $path): bool
+    public function resolveLocaleFromPublicPath(string $path): string
     {
-        return $path === '/admin'
-            || str_starts_with($path, '/admin/')
-            || $path === '/livewire'
-            || str_starts_with($path, '/livewire/');
+        $normalized = '/' . ltrim($path, '/');
+        if ($this->isNonLocalizedAppPath($normalized)) {
+            return $this->localeService->defaultLocale();
+        }
+
+        $prefixLocale = $this->extractPrefixLocale($normalized);
+
+        return $prefixLocale ?? $this->localeService->defaultLocale();
+    }
+
+    protected function extractPrefixLocale(string $path): ?string
+    {
+        $segments = explode('/', ltrim($path, '/'));
+        $firstSegment = $segments[0] ?? '';
+
+        return in_array($firstSegment, $this->localeService->nonDefaultLocales(), true)
+            ? $firstSegment
+            : null;
+    }
+
+    protected function isAdminPath(string $path): bool
+    {
+        return $path === '/admin' || str_starts_with($path, '/admin/');
+    }
+
+    protected function isLivewirePath(string $path): bool
+    {
+        return $path === '/livewire' || str_starts_with($path, '/livewire/');
     }
 
     protected function isNonLocalizedAppPath(string $path): bool

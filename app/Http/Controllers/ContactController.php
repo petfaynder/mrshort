@@ -18,7 +18,7 @@ class ContactController extends Controller
         return view('pages.contact');
     }
 
-    public function submit(Request $request): RedirectResponse
+    public function submit(Request $request)
     {
         $rateKey = 'contact-form:' . $request->ip();
 
@@ -90,6 +90,6 @@ class ContactController extends Controller
         $redirectUrl = app(SeoLocaleService::class)->localizedUrl('contact');
 
         return redirect()->to($redirectUrl)
-            ->with('success', 'Thank you! Your message has been received. Our support team will reply within 24 hours.');
+            ->with('success', __('pages.contact.success_toast'));
     }
 }

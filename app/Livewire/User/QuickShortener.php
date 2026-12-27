@@ -33,7 +33,7 @@ class QuickShortener extends Component
         }
 
         $minAlias = max(3, (int) setting('alias_min_length', 4));
-        $maxAlias = max($minAlias, (int) setting('alias_max_length', 20));
+        $maxAlias = max($minAlias, (int) setting('alias_max_length', 16));
         $aliasInput = trim((string) $this->custom_alias);
         $this->custom_alias = $aliasInput;
 
@@ -72,12 +72,7 @@ class QuickShortener extends Component
         if ($aliasInput !== '') {
             $code = $aliasInput;
         } else {
-            $codeLength = max(4, min(12, (int) setting('link_code_length', 6)));
-            $attempts = 0;
-            do {
-                $code = Str::random($codeLength);
-                $attempts++;
-            } while (Link::where('code', $code)->exists() && $attempts < 15);
+            $code = Link::generateUniqueCode();
         }
 
         $attributes = [

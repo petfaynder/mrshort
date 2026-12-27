@@ -31,10 +31,23 @@ class UserController extends Controller
         return response()->json($request->user());
     }
 
-    public function fullPageScript()
+    private function makeRedirect(Request $request, string $url, int $status = 302): RedirectResponse
+    {
+        $response = new RedirectResponse($url, $status);
+        $response->setRequest($request);
+        if ($request->hasSession()) {
+            $response->setSession($request->session());
+        } elseif (app()->bound('session.store')) {
+            $response->setSession(app('session.store'));
+        }
+
+        return $response;
+    }
+
+    public function fullPageScript(Request $request)
     {
         if (!Auth::check()) {
-            return new RedirectResponse(route('login'));
+            return $this->makeRedirect($request, route('login'));
         }
 
         $user = Auth::user();
@@ -45,10 +58,10 @@ class UserController extends Controller
         ]);
     }
 
-    public function bookmarkletScript()
+    public function bookmarkletScript(Request $request)
     {
         if (!Auth::check()) {
-            return new RedirectResponse(route('login'));
+            return $this->makeRedirect($request, route('login'));
         }
 
         $user = Auth::user();
@@ -69,12 +82,12 @@ class UserController extends Controller
         $pubCode = trim((string) $request->query('token', ''));
 
         if ($rawUrl === '' || strlen($rawUrl) > 2048 || !filter_var($rawUrl, FILTER_VALIDATE_URL)) {
-            return (new RedirectResponse(url('/')))->with('error', 'Invalid destination URL.');
+            return $this->makeRedirect($request, url('/'))->with('error', 'Invalid destination URL.');
         }
 
         $scheme = strtolower((string) parse_url($rawUrl, PHP_URL_SCHEME));
         if (!in_array($scheme, ['http', 'https'], true)) {
-            return (new RedirectResponse(url('/')))->with('error', 'Invalid destination URL.');
+            return $this->makeRedirect($request, url('/'))->with('error', 'Invalid destination URL.');
         }
 
         $publisher = $pubCode !== ''
@@ -82,7 +95,7 @@ class UserController extends Controller
             : null;
 
         if (!$publisher || in_array($publisher->status, ['banned', 'deactivated'], true)) {
-            return new RedirectResponse($rawUrl);
+            return $this->makeRedirect($request, $rawUrl);
         }
 
         // Never double-wrap MRShort's own domains
@@ -101,23 +114,23 @@ class UserController extends Controller
         } catch (\Throwable $e) {}
 
         if ($targetHost !== '' && in_array($targetHost, $ownHosts, true)) {
-            return new RedirectResponse($rawUrl);
+            return $this->makeRedirect($request, $rawUrl);
         }
 
         $validator = app(\App\Services\LinkValidationService::class);
         if (!empty($validator->validate($rawUrl))) {
-            return new RedirectResponse($rawUrl);
+            return $this->makeRedirect($request, $rawUrl);
         }
 
         if (method_exists($validator, 'checkUrlSafety')) {
             if (!empty($validator->checkUrlSafety($rawUrl))) {
-                return new RedirectResponse($rawUrl);
+                return $this->makeRedirect($request, $rawUrl);
             }
         } elseif (setting('url_safety_enabled', false) && class_exists(\App\Services\UrlSafetyService::class)) {
             try {
                 $safetyService = app(\App\Services\UrlSafetyService::class);
                 if (method_exists($safetyService, 'isSafe') && !$safetyService->isSafe($rawUrl)) {
-                    return new RedirectResponse($rawUrl);
+                    return $this->makeRedirect($request, $rawUrl);
                 }
             } catch (\Throwable $e) {}
         }
@@ -128,12 +141,7 @@ class UserController extends Controller
             ->first();
 
         if (!$existing) {
-            $codeLength = max(4, min(12, (int) setting('link_code_length', 6)));
-            $attempts = 0;
-            do {
-                $code = Str::random($codeLength);
-                $attempts++;
-            } while (Link::where('code', $code)->exists() && $attempts < 15);
+            $code = Link::generateUniqueCode();
 
             $existing = Link::create([
                 'user_id' => $publisher->id,
@@ -151,6 +159,6 @@ class UserController extends Controller
             ]);
         }
 
-        return new RedirectResponse($existing->shortLink());
+        return $this->makeRedirect($request, $existing->shortLink());
     }
 }

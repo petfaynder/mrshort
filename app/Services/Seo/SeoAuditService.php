@@ -2,16 +2,22 @@
 
 namespace App\Services\Seo;
 
+use App\Http\Controllers\SeoController;
+use App\Models\BlogCategory;
 use App\Models\BlogPost;
 use App\Models\BlogVisualAsset;
+use App\Models\FeedbackPost;
 use App\Models\Link;
+use App\Models\Page;
 use App\Models\Seo404Log;
 use App\Models\SeoAuditRun;
 use App\Models\SeoRedirect;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class SeoAuditService
@@ -210,14 +216,29 @@ class SeoAuditService
                 }
 
                 if ($hasFaqCol && empty($post->faq_json)) {
+                    $fixed = false;
+                    if ($autoRepair) {
+                        $extractedFaqs = $this->quality->extractFaqsFromHtml($contentHtml);
+                        if (!empty($extractedFaqs)) {
+                            $post->update(['faq_json' => $extractedFaqs]);
+                            $fixed = true;
+                            $autoFixedCount++;
+                        }
+                    }
                     $issues[] = [
                         'target' => $url,
                         'dimension' => 'SCHEMA',
                         'code' => 'MISSING_BLOG_FAQ_SCHEMA',
                         'severity' => 'INFO',
                         'message' => 'FAQPage JSON-LD zengin sonucu için faq_json verisi eksik.',
-                        'fixed' => false,
+                        'fixed' => $fixed,
                     ];
+                }
+
+                if ($autoRepair && Schema::hasColumn('blog_posts', 'topic_key') && empty($post->topic_key)) {
+                    $post->update([
+                        'topic_key' => Str::limit(Str::slug((string) ($post->slug ?: $post->title)), 180, ''),
+                    ]);
                 }
             }
         }
@@ -253,10 +274,16 @@ class SeoAuditService
 
             foreach ($open404s as $nf) {
                 $fromPath = '/' . ltrim((string) $nf->path, '/');
-                $suggestedTarget = $this->resolveSafeRedirectTarget($fromPath);
+                $nowResolves = $this->doesPathNowResolve($fromPath);
+                $suggestedTarget = $nowResolves ? null : $this->resolveSafeRedirectTarget($fromPath);
                 $fixed = false;
 
-                if ($autoRepair
+                if ($autoRepair && $nowResolves) {
+                    $nf->update(['is_resolved' => true]);
+                    Cache::forget('admin_nav_unresolved_404');
+                    $fixed = true;
+                    $autoFixedCount++;
+                } elseif ($autoRepair
                     && $suggestedTarget !== null
                     && Schema::hasTable('seo_redirects')
                     && $this->isSafeAutoRedirectSource($fromPath)) {
@@ -269,7 +296,9 @@ class SeoAuditService
                             'notes' => 'SeoAuditService tarafından güvenli otomatik 301 yönlendirme',
                         ]
                     );
+                    Cache::forget('seo_active_redirects_map');
                     $nf->update(['is_resolved' => true]);
+                    Cache::forget('admin_nav_unresolved_404');
                     $fixed = true;
                     $autoFixedCount++;
                 }
@@ -279,9 +308,11 @@ class SeoAuditService
                     'dimension' => 'CRAWL',
                     'code' => 'UNRESOLVED_404',
                     'severity' => $nf->hits >= 5 ? 'CRITICAL' : 'WARNING',
-                    'message' => $suggestedTarget
-                        ? "{$nf->hits} kez 404 aldı -> önerilen 301 hedefi: {$suggestedTarget}"
-                        : "{$nf->hits} kez 404 hatası aldı.",
+                    'message' => $nowResolves
+                        ? "{$nf->hits} kez 404 almıştı ancak yol artık 200/301 çözümleniyor (otomatik kapatıldı)."
+                        : ($suggestedTarget
+                            ? "{$nf->hits} kez 404 aldı -> önerilen 301 hedefi: {$suggestedTarget}"
+                            : "{$nf->hits} kez 404 hatası aldı."),
                     'fixed' => $fixed,
                 ];
             }
@@ -347,6 +378,82 @@ class SeoAuditService
             'issues' => array_slice($issues, 0, 120),
             'duration_ms' => $durationMs,
         ]);
+    }
+
+    /**
+     * Non-mutating check whether a previously logged 404 path now resolves via an active SeoRedirect
+     * or an explicit live route + underlying model (never calling app()->handle() so Livewire requests stay intact).
+     */
+    public function doesPathNowResolve(string $path): bool
+    {
+        $normalized = '/' . trim((string) parse_url($path, PHP_URL_PATH), '/');
+
+        if (Schema::hasTable('seo_redirects') && SeoRedirect::where('from_path', $normalized)->where('is_active', true)->exists()) {
+            return true;
+        }
+
+        try {
+            $matched = Route::getRoutes()->match(Request::create($normalized, 'GET'));
+            $routeName = (string) ($matched->getName() ?? '');
+
+            if ($routeName === 'shortlink.redirect') {
+                $code = trim($normalized, '/');
+
+                return $code !== '' && Schema::hasTable('links') && Link::where('code', $code)->exists();
+            }
+
+            $baseRoute = str_starts_with($routeName, 'localized.') ? substr($routeName, 10) : $routeName;
+
+            if ($baseRoute === 'seo.comparison') {
+                $comp = strtolower((string) $matched->parameter('competitor', ''));
+                $validCompetitors = array_merge(SeoController::COMPETITOR_SLUGS, ['shrinkme', 'ouo', 'exe', 'cuty', 'adfly']);
+
+                return in_array($comp, $validCompetitors, true);
+            }
+
+            if ($baseRoute === 'seo.monetize') {
+                $channel = strtolower((string) $matched->parameter('channel', ''));
+
+                return in_array($channel, SeoController::MONETIZE_SLUGS, true);
+            }
+
+            if ($baseRoute === 'blog.category') {
+                $slug = (string) $matched->parameter('slug', '');
+
+                return $slug !== '' && Schema::hasTable('blog_categories') && BlogCategory::where('slug', $slug)->where('is_active', true)->exists();
+            }
+
+            if ($baseRoute === 'blog.show') {
+                $slug = (string) $matched->parameter('slug', '');
+
+                return $slug !== '' && Schema::hasTable('blog_posts') && BlogPost::published()->where('slug', $slug)->exists();
+            }
+
+            if ($baseRoute === 'page.show') {
+                $slug = (string) $matched->parameter('slug', '');
+
+                return $slug !== '' && Schema::hasTable('pages') && Page::where('slug', $slug)->exists();
+            }
+
+            if ($baseRoute === 'feedback.show') {
+                $slug = (string) $matched->parameter('slug', '');
+
+                return $slug !== '' && Schema::hasTable('feedback_posts') && FeedbackPost::where('slug', $slug)->exists();
+            }
+
+            if ($baseRoute === 'seo.indexnow.root') {
+                $keyParam = (string) $matched->parameter('indexnowKey', '');
+                $activeKey = app(IndexNowService::class)->getKey();
+
+                return $activeKey !== '' && hash_equals($activeKey, $keyParam);
+            }
+
+            return true;
+        } catch (HttpExceptionInterface) {
+            return false;
+        } catch (\Throwable) {
+            return false;
+        }
     }
 
     /**

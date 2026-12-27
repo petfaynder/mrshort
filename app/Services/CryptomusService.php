@@ -7,19 +7,44 @@ use Illuminate\Support\Facades\Log;
 
 class CryptomusService
 {
-    protected $merchantId;
-    protected $paymentKey;
-    protected $baseUrl = 'https://api.cryptomus.com/v1';
+    protected string $baseUrl = 'https://api.cryptomus.com/v1';
 
-    public function __construct()
+    protected function getMerchantId(): string
     {
-        $this->merchantId = config('services.cryptomus.merchant_id');
-        $this->paymentKey = config('services.cryptomus.payment_key');
+        $fromSetting = setting('cryptomus_merchant_id');
+        if (is_string($fromSetting) && trim($fromSetting) !== '') {
+            return trim($fromSetting);
+        }
+
+        return trim((string) config('services.cryptomus.merchant_id', ''));
+    }
+
+    protected function getPaymentKey(): string
+    {
+        $fromApiKey = setting('cryptomus_api_key');
+        if (is_string($fromApiKey) && trim($fromApiKey) !== '') {
+            return trim($fromApiKey);
+        }
+
+        $fromPaymentKey = setting('cryptomus_payment_key');
+        if (is_string($fromPaymentKey) && trim($fromPaymentKey) !== '') {
+            return trim($fromPaymentKey);
+        }
+
+        return trim((string) config('services.cryptomus.payment_key', ''));
+    }
+
+    public function isConfigured(): bool
+    {
+        return $this->getMerchantId() !== '' && $this->getPaymentKey() !== '';
     }
 
     public function createPayment($amount, $orderId, $currency = 'USD')
     {
-        if (!$this->merchantId || !$this->paymentKey) {
+        $merchantId = $this->getMerchantId();
+        $paymentKey = $this->getPaymentKey();
+
+        if ($merchantId === '' || $paymentKey === '') {
             throw new \Exception('Cryptomus credentials not configured.');
         }
 
@@ -35,10 +60,10 @@ class CryptomusService
         ];
 
         $payload = json_encode($data, JSON_UNESCAPED_SLASHES);
-        $sign = md5(base64_encode($payload) . $this->paymentKey);
+        $sign = md5(base64_encode($payload) . $paymentKey);
 
         $response = Http::timeout(15)->withHeaders([
-            'merchant' => $this->merchantId,
+            'merchant' => $merchantId,
             'sign' => $sign,
             'Content-Type' => 'application/json',
         ])->withBody($payload, 'application/json')->post($this->baseUrl . '/payment');
@@ -60,15 +85,17 @@ class CryptomusService
      */
     public function validateSignature(array $data): bool
     {
-        if (empty($this->paymentKey) || !isset($data['sign']) || !is_string($data['sign'])) {
+        $paymentKey = $this->getPaymentKey();
+
+        if ($paymentKey === '' || !isset($data['sign']) || !is_string($data['sign'])) {
             return false;
         }
 
         $sign = $data['sign'];
         unset($data['sign']);
 
-        $hashUnescaped = md5(base64_encode(json_encode($data, JSON_UNESCAPED_UNICODE)) . $this->paymentKey);
-        $hashStandard = md5(base64_encode(json_encode($data)) . $this->paymentKey);
+        $hashUnescaped = md5(base64_encode(json_encode($data, JSON_UNESCAPED_UNICODE)) . $paymentKey);
+        $hashStandard = md5(base64_encode(json_encode($data)) . $paymentKey);
 
         return hash_equals($hashUnescaped, $sign) || hash_equals($hashStandard, $sign);
     }

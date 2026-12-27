@@ -19,7 +19,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet"/>
 @php
     $captchaService = app(\App\Services\CaptchaService::class);
-    $isFirstStep = ($stepNumber ?? 1) === 1;
+    $isFirstStep = isset($isFirstStep) ? (bool) $isFirstStep : (($stepNumber ?? 1) === ($firstStepNum ?? 1));
     $showCaptcha = $isFirstStep && $captchaService->requiresShortlinkVerification($link->code);
 @endphp
 @if($showCaptcha){!! $captchaService->getScript() !!}@endif
@@ -220,6 +220,7 @@ footer{background:var(--header-bg);border-top:1px solid var(--border);}
           <div><h2>READY TO START EARNING?</h2><p>Register your account. System is 100% free.</p></div>
           <a href="{{ route('register') }}" class="cta-button">[ SIGN UP ]</a>
         </div>
+        @include('partials.shortlink_blog_card')
       </div>
       <div class="col-skyscraper">
         <div class="sky-card">

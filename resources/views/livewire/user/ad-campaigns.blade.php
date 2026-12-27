@@ -136,9 +136,16 @@
                                 <button type="button" wire:click="payWithBalance({{ $campaign->id }})" class="text-xs px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold" title="Pay from your account balance">
                                     Pay Balance
                                 </button>
-                                <button type="button" wire:click="retryCryptoPayment({{ $campaign->id }})" class="text-xs px-2.5 py-1 rounded border border-orange-500 text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-900/20">
-                                    Crypto
-                                </button>
+                                @if($isCryptoConfigured ?? false)
+                                    <button type="button" wire:click="retryCryptoPayment({{ $campaign->id }})" class="text-xs px-2.5 py-1 rounded border border-orange-500 text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-900/20">
+                                        Crypto
+                                    </button>
+                                @endif
+                                @if($isCardConfigured ?? false)
+                                    <button type="button" wire:click="retryCardPayment({{ $campaign->id }})" class="text-xs px-2.5 py-1 rounded border border-indigo-500 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20">
+                                        Card
+                                    </button>
+                                @endif
                             @endif
                             @if($approval === 'approved' && $payment === 'paid' && !$isDepleted)
                                 <button type="button" wire:click="toggleActive({{ $campaign->id }})" class="text-xs px-2.5 py-1 rounded border {{ $campaign->is_active ? 'border-amber-500 text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/20' : 'border-emerald-500 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-900/20' }}">
@@ -201,7 +208,12 @@
                 <div class="flex flex-wrap items-center gap-3 pt-3 border-t border-border-light dark:border-border-dark">
                     @if(in_array($payment, ['unpaid', 'failed'], true))
                         <button type="button" wire:click="payWithBalance({{ $campaign->id }})" class="text-xs font-semibold text-emerald-600 hover:underline">Pay Balance</button>
-                        <button type="button" wire:click="retryCryptoPayment({{ $campaign->id }})" class="text-xs font-semibold text-orange-600 hover:underline">Pay Crypto</button>
+                        @if($isCryptoConfigured ?? false)
+                            <button type="button" wire:click="retryCryptoPayment({{ $campaign->id }})" class="text-xs font-semibold text-orange-600 hover:underline">Pay Crypto</button>
+                        @endif
+                        @if($isCardConfigured ?? false)
+                            <button type="button" wire:click="retryCardPayment({{ $campaign->id }})" class="text-xs font-semibold text-indigo-600 hover:underline">Pay Card</button>
+                        @endif
                     @endif
                     @if($approval === 'approved' && $payment === 'paid' && !$isDepleted)
                         <button type="button" wire:click="toggleActive({{ $campaign->id }})" class="text-xs font-semibold {{ $campaign->is_active ? 'text-amber-600' : 'text-emerald-600' }} hover:underline">

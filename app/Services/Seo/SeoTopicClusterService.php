@@ -208,6 +208,70 @@ class SeoTopicClusterService
         return false;
     }
 
+    protected function localizedClusterCopy(string $locale, array $cluster): array
+    {
+        $code = strtolower(trim($locale ?: 'en'));
+        $clusterName = $code === 'tr' ? ($cluster['label'] ?? $cluster['en_label']) : ($cluster['en_label'] ?? '');
+
+        return match ($code) {
+            'tr' => [
+                'explore_more' => $clusterName . ' Konusunda Daha Fazla Rehber',
+                'complete_pillar' => 'Kapsamlı Ana Rehber',
+                'main_pillar' => 'Ana Rehber',
+                'recommended_next' => 'Önerilen Sonraki Adımlar',
+            ],
+            'es' => [
+                'explore_more' => 'Explorar más en ' . $clusterName,
+                'complete_pillar' => 'Guía Principal Completa',
+                'main_pillar' => 'Guía Principal',
+                'recommended_next' => 'Próximos Pasos Recomendados',
+            ],
+            'pt' => [
+                'explore_more' => 'Explorar mais em ' . $clusterName,
+                'complete_pillar' => 'Guia Principal Completo',
+                'main_pillar' => 'Guia Principal',
+                'recommended_next' => 'Próximos Passos Recomendados',
+            ],
+            'de' => [
+                'explore_more' => 'Mehr entdecken in ' . $clusterName,
+                'complete_pillar' => 'Vollständiger Hauptleitfaden',
+                'main_pillar' => 'Hauptleitfaden',
+                'recommended_next' => 'Empfohlene nächste Schritte',
+            ],
+            'fr' => [
+                'explore_more' => 'Explorer plus dans ' . $clusterName,
+                'complete_pillar' => 'Guide Pilier Complet',
+                'main_pillar' => 'Guide Pilier Principal',
+                'recommended_next' => 'Prochaines Étapes Recommandées',
+            ],
+            'ar' => [
+                'explore_more' => 'استكشف المزيد في ' . $clusterName,
+                'complete_pillar' => 'الدليل الأساسي الشامل',
+                'main_pillar' => 'الدليل الأساسي',
+                'recommended_next' => 'الخطوات التالية الموصى بها',
+            ],
+            'hi' => [
+                'explore_more' => $clusterName . ' में और अधिक पढ़ें',
+                'complete_pillar' => 'संपूर्ण मुख्य गाइड',
+                'main_pillar' => 'मुख्य गाइड',
+                'recommended_next' => 'अनुशंसित अगले कदम',
+            ],
+            default => [
+                'explore_more' => 'Explore More in ' . $clusterName,
+                'complete_pillar' => 'Complete Pillar Guide',
+                'main_pillar' => 'Main Pillar Guide',
+                'recommended_next' => 'Recommended Next Steps',
+            ],
+        };
+    }
+
+    protected function localePrefix(?string $locale): string
+    {
+        $code = strtolower(trim((string) ($locale ?: 'en')));
+
+        return ($code !== '' && $code !== 'en') ? "/{$code}" : '';
+    }
+
     /**
      * Weave bidirectional internal links between Pillar and Supporting posts in the same cluster
      * plus core MRShort landing pages.
@@ -219,18 +283,27 @@ class SeoTopicClusterService
             return $html;
         }
 
+        $postLocale = strtolower(trim((string) ($post->locale ?: 'en')));
+        $prefix = $this->localePrefix($postLocale);
         $clusterKey = $post->cluster_key ?: $this->classifyCluster(($post->focus_keyword ?? '') . ' ' . $post->title);
         $cluster = self::CLUSTERS[$clusterKey] ?? self::CLUSTERS['cpm-payout-optimization'];
         $landingLinks = $cluster['landing_links'] ?? [];
+        $copy = $this->localizedClusterCopy($postLocale, $cluster);
 
         $clusterPosts = BlogPost::published()
             ->where('cluster_key', $clusterKey)
-            ->when($post->locale, fn ($q) => $q->where('locale', $post->locale))
+            ->where(function ($q) use ($postLocale) {
+                if ($postLocale === 'en') {
+                    $q->where('locale', 'en')->orWhereNull('locale')->orWhere('locale', '');
+                } else {
+                    $q->where('locale', $postLocale);
+                }
+            })
             ->where('id', '!=', $post->id)
             ->orderByDesc('is_pillar')
             ->orderByDesc('published_at')
             ->limit(10)
-            ->get(['id', 'title', 'slug', 'is_pillar', 'content']);
+            ->get(['id', 'title', 'slug', 'locale', 'is_pillar', 'content']);
 
         $pillar = $clusterPosts->firstWhere('is_pillar', true);
 
@@ -238,16 +311,16 @@ class SeoTopicClusterService
             // Pillar receives a "Related Guides & Tools" section linking to supporting posts + core landing pages
             $items = [];
             foreach ($clusterPosts->take(6) as $support) {
-                $items[] = '<li><a href="/blog/' . e($support->slug) . '">' . e($support->title) . '</a></li>';
+                $items[] = '<li><a href="' . e($prefix . '/blog/' . $support->slug) . '">' . e($support->title) . '</a></li>';
             }
             foreach (array_slice($landingLinks, 0, 3) as $ll) {
-                $items[] = '<li><a href="' . e($ll['url']) . '">' . e($ll['label']) . '</a></li>';
+                $items[] = '<li><a href="' . e($prefix . $ll['url']) . '">' . e($ll['label']) . '</a></li>';
             }
 
             if (!empty($items)) {
                 $block = self::RELATED_START
                     . '<section class="cluster-related mt-8 p-5 rounded-xl bg-white/5 border border-white/10">'
-                    . '<h2>Explore More in ' . e($cluster['en_label']) . '</h2>'
+                    . '<h2>' . e($copy['explore_more']) . '</h2>'
                     . '<ul>' . implode('', $items) . '</ul>'
                     . '</section>'
                     . self::RELATED_END;
@@ -257,14 +330,15 @@ class SeoTopicClusterService
 
             // Ensure supporting posts link back to this pillar
             if ($post->exists && $post->slug) {
+                $pillarPath = $prefix . '/blog/' . $post->slug;
                 $backBlock = self::PILLAR_START
                     . '<p class="cluster-pillar-link mt-6 p-4 rounded-xl bg-white/5 border border-white/10">'
-                    . 'Complete Pillar Guide: <a href="/blog/' . e($post->slug) . '">' . e($post->title) . '</a>'
+                    . e($copy['complete_pillar']) . ': <a href="' . e($pillarPath) . '">' . e($post->title) . '</a>'
                     . '</p>'
                     . self::PILLAR_END;
 
                 foreach ($clusterPosts->where('is_pillar', false) as $support) {
-                    if (!str_contains((string) $support->content, '/blog/' . $post->slug)) {
+                    if (!str_contains((string) $support->content, $pillarPath)) {
                         $nextSupportHtml = $this->upsertMarkedBlock((string) $support->content, self::PILLAR_START, self::PILLAR_END, $backBlock);
                         if ($nextSupportHtml !== $support->content) {
                             $support->update(['content' => $nextSupportHtml]);
@@ -276,16 +350,16 @@ class SeoTopicClusterService
             // Supporting post links back to the cluster's Pillar + 2 core landing pages
             $links = [];
             if ($pillar) {
-                $links[] = '<a href="/blog/' . e($pillar->slug) . '">' . e($pillar->title) . '</a> (Main Pillar Guide)';
+                $links[] = '<a href="' . e($prefix . '/blog/' . $pillar->slug) . '">' . e($pillar->title) . '</a> (' . e($copy['main_pillar']) . ')';
             }
             foreach (array_slice($landingLinks, 0, 2) as $ll) {
-                $links[] = '<a href="' . e($ll['url']) . '">' . e($ll['label']) . '</a>';
+                $links[] = '<a href="' . e($prefix . $ll['url']) . '">' . e($ll['label']) . '</a>';
             }
 
             if (!empty($links)) {
                 $block = self::PILLAR_START
                     . '<div class="cluster-pillar-link mt-8 p-5 rounded-xl bg-white/5 border border-white/10">'
-                    . '<p><strong>Recommended Next Steps:</strong> ' . implode(' &bull; ', $links) . '</p>'
+                    . '<p><strong>' . e($copy['recommended_next']) . ':</strong> ' . implode(' &bull; ', $links) . '</p>'
                     . '</div>'
                     . self::PILLAR_END;
 
@@ -293,9 +367,21 @@ class SeoTopicClusterService
             }
 
             // Refresh existing Pillar's related block to include this supporting post
-            if ($pillar && $post->exists && $post->slug && !str_contains((string) $pillar->content, '/blog/' . $post->slug)) {
+            $supportPath = $prefix . '/blog/' . $post->slug;
+            if ($pillar && $post->exists && $post->slug && !str_contains((string) $pillar->content, $supportPath)) {
+                $pillarLocale = strtolower(trim((string) ($pillar->locale ?: 'en')));
+                $pillarPrefix = $this->localePrefix($pillarLocale);
+                $pillarCopy = $this->localizedClusterCopy($pillarLocale, $cluster);
+
                 $supportsForPillar = BlogPost::published()
                     ->where('cluster_key', $clusterKey)
+                    ->where(function ($q) use ($pillarLocale) {
+                        if ($pillarLocale === 'en') {
+                            $q->where('locale', 'en')->orWhereNull('locale')->orWhere('locale', '');
+                        } else {
+                            $q->where('locale', $pillarLocale);
+                        }
+                    })
                     ->where('id', '!=', $pillar->id)
                     ->orderByDesc('published_at')
                     ->limit(6)
@@ -303,16 +389,16 @@ class SeoTopicClusterService
 
                 $pillarItems = [];
                 foreach ($supportsForPillar as $sup) {
-                    $pillarItems[] = '<li><a href="/blog/' . e($sup->slug) . '">' . e($sup->title) . '</a></li>';
+                    $pillarItems[] = '<li><a href="' . e($pillarPrefix . '/blog/' . $sup->slug) . '">' . e($sup->title) . '</a></li>';
                 }
                 foreach (array_slice($landingLinks, 0, 3) as $ll) {
-                    $pillarItems[] = '<li><a href="' . e($ll['url']) . '">' . e($ll['label']) . '</a></li>';
+                    $pillarItems[] = '<li><a href="' . e($pillarPrefix . $ll['url']) . '">' . e($ll['label']) . '</a></li>';
                 }
 
                 if (!empty($pillarItems)) {
                     $pillarBlock = self::RELATED_START
                         . '<section class="cluster-related mt-8 p-5 rounded-xl bg-white/5 border border-white/10">'
-                        . '<h2>Explore More in ' . e($cluster['en_label']) . '</h2>'
+                        . '<h2>' . e($pillarCopy['explore_more']) . '</h2>'
                         . '<ul>' . implode('', $pillarItems) . '</ul>'
                         . '</section>'
                         . self::RELATED_END;
@@ -347,7 +433,8 @@ class SeoTopicClusterService
         $overview = [];
         foreach (self::CLUSTERS as $key => $meta) {
             $clusterPosts = $posts->where('cluster_key', $key);
-            $pillar = $clusterPosts->firstWhere('is_pillar', true);
+            $pillar = $clusterPosts->firstWhere('is_pillar', fn ($p) => (bool) $p->is_pillar && (($p->locale ?: 'en') === 'en'))
+                ?? $clusterPosts->firstWhere('is_pillar', true);
             $supportCount = $clusterPosts->where('is_pillar', false)->count();
 
             $overview[] = [
@@ -358,6 +445,8 @@ class SeoTopicClusterService
                     'id' => $pillar->id,
                     'title' => $pillar->title,
                     'slug' => $pillar->slug,
+                    'locale' => $pillar->locale ?: 'en',
+                    'url' => $pillar->url,
                 ] : null,
                 'supports_count' => $supportCount,
                 'total_posts' => $clusterPosts->count(),

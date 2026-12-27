@@ -6,6 +6,7 @@ use App\Models\BlogPost;
 use Filament\Widgets\Widget;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Facades\Schema;
 
 class SystemHealthWidget extends Widget
@@ -18,6 +19,31 @@ class SystemHealthWidget extends Widget
         'md' => 2,
         'xl' => 1,
     ];
+
+    protected function resolvePendingJobsCount(): int
+    {
+        $queueDriver = (string) config('queue.default');
+
+        if ($queueDriver === 'redis') {
+            try {
+                $redisConn = (string) config('queue.connections.redis.connection', 'default');
+                $defaultQueue = (string) config('queue.connections.redis.queue', 'default');
+                $queues = array_values(array_unique(array_filter(['high', $defaultQueue, 'default', 'low'])));
+
+                $total = 0;
+                $conn = Redis::connection($redisConn);
+                foreach ($queues as $queueName) {
+                    $total += (int) $conn->llen("queues:{$queueName}");
+                }
+
+                return $total;
+            } catch (\Throwable) {
+                // Fall back to database table check below if Redis connection cannot be queried
+            }
+        }
+
+        return Schema::hasTable('jobs') ? (int) DB::table('jobs')->count() : 0;
+    }
 
     protected function getViewData(): array
     {
@@ -35,9 +61,11 @@ class SystemHealthWidget extends Widget
             }
         }
 
-        $pendingJobs = Schema::hasTable('jobs') ? DB::table('jobs')->count() : 0;
+        $pendingJobs = $this->resolvePendingJobsCount();
         $failedJobs = Schema::hasTable('failed_jobs') ? DB::table('failed_jobs')->count() : 0;
-        $lastBlog = BlogPost::published()->latest('published_at')->first(['title', 'published_at']);
+        $lastBlog = Schema::hasTable('blog_posts')
+            ? BlogPost::published()->latest('published_at')->first(['title', 'published_at'])
+            : null;
 
         return [
             'phpVersion' => PHP_VERSION,

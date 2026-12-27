@@ -26,7 +26,7 @@
 
 @php
     $captchaService = app(\App\Services\CaptchaService::class);
-    $isFirstStep = ($stepNumber ?? 1) === 1;
+    $isFirstStep = isset($isFirstStep) ? (bool) $isFirstStep : (($stepNumber ?? 1) === ($firstStepNum ?? 1));
     $showCaptcha = $isFirstStep && $captchaService->requiresShortlinkVerification($link->code);
 @endphp
 
@@ -268,6 +268,7 @@ footer{background:var(--header-bg);border-top:1px solid var(--border);}
 
         {{-- Info / CTA --}}
         @include('partials.info_section')
+        @include('partials.shortlink_blog_card')
       </div>
 
       {{-- Right Skyscraper --}}

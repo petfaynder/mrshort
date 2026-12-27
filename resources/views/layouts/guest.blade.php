@@ -9,6 +9,7 @@
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
         <title>{{ $title ?? $siteName }}</title>
+        <meta name="robots" content="noindex, nofollow">
         <meta name="description" content="{{ setting('seo_description', 'Shorten your links and earn money.') }}">
         <meta name="keywords" content="{{ setting('seo_keywords', 'link shortener, url shortener') }}">
 
@@ -65,5 +66,6 @@
                 });
             });
         </script>
+        {!! setting('footer_code', '') !!}
     </body>
 </html>

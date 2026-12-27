@@ -11,6 +11,8 @@ class CreateBlogPost extends CreateRecord
 
     protected function mutateFormDataBeforeCreate(array $data): array
     {
+        $data = BlogPostResource::normalizeFormPayload($data);
+
         if (empty($data['author_id'])) {
             $data['author_id'] = auth()->id();
         }

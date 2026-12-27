@@ -36,7 +36,7 @@ class SeoLandingController extends Controller
             $targetPath .= '?' . $query;
         }
 
-        return redirect()->to($targetPath, 301);
+        return new RedirectResponse($targetPath, 301);
     }
 
     public function cpmCalculator(): View
@@ -54,7 +54,7 @@ class SeoLandingController extends Controller
                 'url' => $canonicalUrl,
             ]),
             $this->schemaBuilder->breadcrumb([
-                ['name' => 'Home', 'url' => $homeUrl],
+                ['name' => __('seo.nav.home'), 'url' => $homeUrl],
                 ['name' => __('seo.nav.cpm_calculator'), 'url' => $canonicalUrl],
             ]),
         ];
@@ -80,37 +80,9 @@ class SeoLandingController extends Controller
         $translatedItems = __('seo.faq.items');
         $faqs = is_array($translatedItems) ? array_values($translatedItems) : [];
 
-        $supplementalFaqs = [
-            [
-                'category' => 'Tools & API',
-                'q' => 'Can I set custom aliases, passwords, or expiration dates on shortened links?',
-                'a' => 'Yes. From your publisher dashboard or API, you can customize short aliases, protect links with a password, set automatic expiration dates, and run our async Dead Link Checker to catch broken destination URLs.',
-            ],
-            [
-                'category' => 'Counting & CPM',
-                'q' => 'Why are VPN, proxy, and bot clicks filtered out?',
-                'a' => 'Automated bots, proxy farms, and paid-to-click exchanges degrade advertiser ROI and lower publisher CPMs. Filtering invalid traffic keeps advertiser demand strong so real human clicks earn higher payouts.',
-            ],
-            [
-                'category' => 'Payouts & Proof',
-                'q' => 'How easy is it to migrate links from Ouo.io, ShrinkMe.io, Exe.io, or Adf.ly?',
-                'a' => 'Migration takes under five minutes. Replace your old Full-Page Script or swap your Quick API base URL to MRShort while keeping your existing Telegram bots, WordPress posts, or download pages intact.',
-            ],
-        ];
-
-        $existingQuestions = array_map(fn ($item) => strtolower(trim((string) ($item['q'] ?? ''))), $faqs);
-        foreach ($supplementalFaqs as $extra) {
-            if (count($faqs) >= 15) {
-                break;
-            }
-            if (!in_array(strtolower(trim($extra['q'])), $existingQuestions, true)) {
-                $faqs[] = $extra;
-            }
-        }
-
         $schemas = [
             $this->schemaBuilder->breadcrumb([
-                ['name' => 'Home', 'url' => $homeUrl],
+                ['name' => __('seo.nav.home'), 'url' => $homeUrl],
                 ['name' => __('seo.nav.faq'), 'url' => $canonicalUrl],
             ]),
             $this->schemaBuilder->faqPage($faqs, $canonicalUrl, $this->localeService->currentLocale()),
@@ -137,65 +109,79 @@ class SeoLandingController extends Controller
         $totalPaidCount = 0;
 
         if (Schema::hasTable('withdrawal_requests')) {
-            $totalPaidCount = WithdrawalRequest::where('status', 'paid')->count();
-            $withdrawals = WithdrawalRequest::query()
-                ->where('status', 'paid')
-                ->with('user:id,name,email')
-                ->latest('updated_at')
-                ->take(25)
-                ->get()
-                ->map(function (WithdrawalRequest $item) {
-                    $rawIdentity = (string) ($item->user?->name ?: ($item->user?->email ? explode('@', $item->user->email)[0] : '') ?: ('pub' . $item->user_id));
+            $ledger = Cache::remember('seo_payment_proof_ledger_v1', 120, function () {
+                $count = WithdrawalRequest::whereIn('status', ['completed', 'paid'])->count();
+                $rows = WithdrawalRequest::query()
+                    ->whereIn('status', ['completed', 'paid'])
+                    ->with('user:id,name,email')
+                    ->latest('updated_at')
+                    ->take(25)
+                    ->get()
+                    ->map(function (WithdrawalRequest $item) {
+                        $rawIdentity = (string) ($item->user?->name ?: ($item->user?->email ? explode('@', $item->user->email)[0] : '') ?: ('pub' . $item->user_id));
 
-                    return [
-                        'id' => $item->id,
-                        'masked_user' => $this->maskPublisherIdentity($rawIdentity, (int) $item->id),
-                        'method' => $this->formatPaymentMethod((string) $item->payment_method),
-                        'amount' => (float) $item->amount,
-                        'date' => ($item->updated_at ?? $item->created_at ?? now())->format('M d, Y'),
-                        'iso_date' => ($item->updated_at ?? $item->created_at ?? now())->toDateString(),
-                    ];
-                });
+                        return [
+                            'id' => $item->id,
+                            'masked_user' => $this->maskPublisherIdentity($rawIdentity, (int) $item->id),
+                            'method' => $this->formatPaymentMethod((string) $item->payment_method),
+                            'amount' => (float) $item->amount,
+                            'date' => ($item->updated_at ?? $item->created_at ?? now())->format('M d, Y'),
+                            'iso_date' => ($item->updated_at ?? $item->created_at ?? now())->toDateString(),
+                        ];
+                    })
+                    ->all();
+
+                return [
+                    'count' => $count,
+                    'rows' => $rows,
+                ];
+            });
+
+            $totalPaidCount = (int) ($ledger['count'] ?? 0);
+            $withdrawals = collect($ledger['rows'] ?? []);
         }
+
+        $railsTrans = __('pages.payment_proof_ui.rails');
+        $zeroFeeLabel = __('pages.payment_proof_ui.zero_fee');
 
         $payoutRails = [
             [
-                'name' => 'Crypto (USDT TRC20 / ERC20 / BTC)',
+                'name' => $railsTrans['crypto']['name'] ?? 'Crypto (USDT TRC20 / ERC20 / BTC)',
                 'icon' => 'currency_bitcoin',
                 'min' => '$' . number_format($minWithdraw, 2),
-                'fee' => '0% Platform Fee',
-                'sla' => 'Instant – 24 Hours',
-                'note' => 'Preferred by global Telegram, Discord, and file-sharing publishers.',
+                'fee' => $zeroFeeLabel,
+                'sla' => $railsTrans['crypto']['sla'] ?? 'Instant – 24 Hours',
+                'note' => $railsTrans['crypto']['note'] ?? 'Preferred by global Telegram, Discord, and file-sharing publishers.',
             ],
             [
-                'name' => 'PayPal',
+                'name' => $railsTrans['paypal']['name'] ?? 'PayPal',
                 'icon' => 'payments',
                 'min' => '$' . number_format($minWithdraw, 2),
-                'fee' => '0% Platform Fee',
-                'sla' => 'Within 24 Hours',
-                'note' => 'Direct USD payout to verified creator PayPal accounts.',
+                'fee' => $zeroFeeLabel,
+                'sla' => $railsTrans['paypal']['sla'] ?? 'Within 24 Hours',
+                'note' => $railsTrans['paypal']['note'] ?? 'Direct USD payout to verified creator PayPal accounts.',
             ],
             [
-                'name' => 'Bank Transfer (SEPA / SWIFT / Wire)',
+                'name' => $railsTrans['bank']['name'] ?? 'Bank Transfer (SEPA / SWIFT / Wire)',
                 'icon' => 'account_balance',
                 'min' => '$' . number_format(max($minWithdraw, 20), 2),
-                'fee' => '0% Platform Fee',
-                'sla' => '1 – 2 Business Days',
-                'note' => 'Ideal for high-volume WordPress sites and media agencies.',
+                'fee' => $zeroFeeLabel,
+                'sla' => $railsTrans['bank']['sla'] ?? '1 – 2 Business Days',
+                'note' => $railsTrans['bank']['note'] ?? 'Ideal for high-volume WordPress sites and media agencies.',
             ],
             [
-                'name' => 'Papara',
+                'name' => $railsTrans['papara']['name'] ?? 'Papara',
                 'icon' => 'account_balance_wallet',
                 'min' => '$' . number_format($minWithdraw, 2),
-                'fee' => '0% Platform Fee',
-                'sla' => 'Within 24 Hours',
-                'note' => 'Fast local settlement for Turkish publishers.',
+                'fee' => $zeroFeeLabel,
+                'sla' => $railsTrans['papara']['sla'] ?? 'Within 24 Hours',
+                'note' => $railsTrans['papara']['note'] ?? 'Fast local settlement for Turkish publishers.',
             ],
         ];
 
         $schemas = [
             $this->schemaBuilder->breadcrumb([
-                ['name' => 'Home', 'url' => $homeUrl],
+                ['name' => __('seo.nav.home'), 'url' => $homeUrl],
                 ['name' => __('seo.nav.payment_proof'), 'url' => $canonicalUrl],
             ]),
             $this->schemaBuilder->service([
@@ -222,43 +208,21 @@ class SeoLandingController extends Controller
         $homeUrl = $this->localeService->localizedUrl('home');
         $rates = $this->getLiveAdvertiserRates();
 
-        $adFormats = [
-            [
-                'name' => 'Pop-Under Traffic',
-                'icon' => 'open_in_new',
-                'min_cpm' => '$1.20+',
-                'desc' => 'High-intent full-tab landing page impressions delivered cleanly behind the active window with configurable per-user frequency caps.',
-            ],
-            [
-                'name' => 'Interstitial Showcase',
-                'icon' => 'aspect_ratio',
-                'min_cpm' => '$1.80+',
-                'desc' => 'Dedicated transition view with high attention and clear brand messaging across desktop and mobile audiences.',
-            ],
-            [
-                'name' => 'Responsive Display Banners',
-                'icon' => 'ad_units',
-                'min_cpm' => '$0.80+',
-                'desc' => 'Lightweight 728x90 and 300x250 banner placements positioned cleanly around verified shortlink transition steps.',
-            ],
-        ];
+        $translatedFormats = __('pages.advertising_rates_ui.formats');
+        $adFormats = is_array($translatedFormats) ? $translatedFormats : [];
 
-        $targetingOptions = [
-            ['title' => 'Country & Tier Geo-Targeting', 'desc' => 'Bid selectively across 200+ countries including Tier-1 (US, UK, CA, AU, DE) or high-volume emerging markets.'],
-            ['title' => 'Device & OS Filtering', 'desc' => 'Target Desktop, Mobile, or Tablet users and filter by iOS, Android, Windows, or macOS.'],
-            ['title' => 'Turnstile & Anti-Bot Protection', 'desc' => 'Every click passes Cloudflare Turnstile verification and IP reputation filtering before counting toward campaign spend.'],
-            ['title' => 'Self-Serve Budget & Frequency Caps', 'desc' => 'Launch, pause, and optimize campaigns in real time with daily budget caps and 24-hour unique visitor controls.'],
-        ];
+        $translatedTargeting = __('pages.advertising_rates_ui.targeting');
+        $targetingOptions = is_array($translatedTargeting) ? $translatedTargeting : [];
 
         $schemas = [
             $this->schemaBuilder->breadcrumb([
-                ['name' => 'Home', 'url' => $homeUrl],
+                ['name' => __('seo.nav.home'), 'url' => $homeUrl],
                 ['name' => __('seo.nav.advertising_rates'), 'url' => $canonicalUrl],
             ]),
             $this->schemaBuilder->service([
                 'name' => $siteName . ' Self-Serve Advertising Network',
                 'url' => $canonicalUrl,
-                'description' => 'Geo-targeted Pop-Under, Interstitial, and Banner advertising traffic with anti-bot filtering.',
+                'description' => __('seo.advertising_rates.meta_description', ['site' => $siteName]),
             ]),
         ];
 
@@ -320,6 +284,7 @@ class SeoLandingController extends Controller
         $minWithdraw = (float) setting('min_withdrawal_amount', 5);
         $allCompetitors = $competitors;
         $canonicalUrl = $this->localeService->localizedUrl('seo.comparison', ['competitor' => $resolvedSlug]);
+        $alternates = $this->localeService->alternatesForCurrentRoute('seo.comparison', ['competitor' => $resolvedSlug]);
         $schemas = $this->buildComparisonSchemas($siteName, $comp, $minWithdraw, $canonicalUrl, false);
 
         return view('seo.comparison', compact(
@@ -330,6 +295,7 @@ class SeoLandingController extends Controller
             'minWithdraw',
             'allCompetitors',
             'canonicalUrl',
+            'alternates',
             'schemas'
         ));
     }
@@ -387,22 +353,22 @@ class SeoLandingController extends Controller
         $faqs = [
             [
                 'q' => $isIndex
-                    ? "Why are publishers switching to {$siteName} in 2026?"
-                    : "Why switch from {$comp['name']} to {$siteName}?",
+                    ? __('pages.comparison_ui.faq_q1_index', ['site' => $siteName])
+                    : __('pages.comparison_ui.faq_q1_comp', ['comp' => $comp['name'], 'site' => $siteName]),
                 'a' => $comp['key_advantage'],
             ],
             [
-                'q' => "What is the minimum withdrawal on {$siteName}?",
-                'a' => 'You can request a fast, on-demand payout once your balance reaches $' . number_format($minWithdraw, 2) . ' via PayPal, Crypto (USDT/BTC), Bank Transfer, or Papara with 0% platform fee.',
+                'q' => __('pages.comparison_ui.faq_q2', ['site' => $siteName]),
+                'a' => __('pages.comparison_ui.faq_a2', ['amount' => number_format($minWithdraw, 2)]),
             ],
             [
-                'q' => "How quickly can I migrate my existing links to {$siteName}?",
-                'a' => 'You can migrate in minutes using our Full Page Script, WordPress plugin, Mass Shortener, or AdLinkFly-compatible Quick API without manually editing old posts.',
+                'q' => __('pages.comparison_ui.faq_q3', ['site' => $siteName]),
+                'a' => __('pages.comparison_ui.faq_a3'),
             ],
         ];
 
         $crumbs = [
-            ['name' => 'Home', 'url' => $homeUrl],
+            ['name' => __('seo.nav.home'), 'url' => $homeUrl],
             ['name' => __('seo.nav.alternatives'), 'url' => $hubUrl],
         ];
         if (!$isIndex) {
@@ -421,7 +387,7 @@ class SeoLandingController extends Controller
         $hubUrl = $this->localeService->localizedUrl('seo.monetize.index');
 
         $crumbs = [
-            ['name' => 'Home', 'url' => $homeUrl],
+            ['name' => __('seo.nav.home'), 'url' => $homeUrl],
             ['name' => __('seo.nav.monetize'), 'url' => $hubUrl],
         ];
         if (!$isIndex) {
@@ -460,7 +426,7 @@ class SeoLandingController extends Controller
 
     protected function getCompetitors(): array
     {
-        return [
+        $base = [
             'ouo-io' => [
                 'name' => 'Ouo.io',
                 'slug' => 'ouo-io',
@@ -539,11 +505,24 @@ class SeoLandingController extends Controller
                 'key_advantage' => 'Migrating old Adf.ly websites or download archives takes under 5 minutes with MRShort\'s Full Page Script and Quick API — bringing instant Crypto (USDT/BTC), PayPal, Bank, and Papara payouts plus +30% stackable VIP & Telegram bonuses.',
             ],
         ];
+
+        if ($this->localeService->currentLocale() !== 'en') {
+            $localized = trans('entities.competitors');
+            if (is_array($localized)) {
+                foreach ($base as $slug => $item) {
+                    if (isset($localized[$slug]) && is_array($localized[$slug])) {
+                        $base[$slug] = array_merge($item, $localized[$slug]);
+                    }
+                }
+            }
+        }
+
+        return $base;
     }
 
     protected function getChannels(): array
     {
-        return [
+        $base = [
             'telegram' => [
                 'slug' => 'telegram',
                 'badge' => 'TELEGRAM +10% BONUS',
@@ -699,6 +678,19 @@ class SeoLandingController extends Controller
                 ],
             ],
         ];
+
+        if ($this->localeService->currentLocale() !== 'en') {
+            $localized = trans('entities.channels');
+            if (is_array($localized)) {
+                foreach ($base as $slug => $item) {
+                    if (isset($localized[$slug]) && is_array($localized[$slug])) {
+                        $base[$slug] = array_merge($item, $localized[$slug]);
+                    }
+                }
+            }
+        }
+
+        return $base;
     }
 
     protected function getLiveCountryRates(): array

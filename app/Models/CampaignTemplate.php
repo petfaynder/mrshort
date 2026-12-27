@@ -4,10 +4,22 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Support\Facades\Cache;
 
 class CampaignTemplate extends Model
 {
     use HasFactory;
+
+    protected static function booted(): void
+    {
+        $clearTemplateCaches = static function (): void {
+            Cache::forget('active_campaign_templates_pool');
+            Cache::forget('admin_nav_active_campaign_templates');
+        };
+
+        static::saved($clearTemplateCaches);
+        static::deleted($clearTemplateCaches);
+    }
 
     protected $fillable = [
         'name',

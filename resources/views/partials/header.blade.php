@@ -63,7 +63,7 @@
                     </button>
                     <div x-show="langOpen" x-transition x-cloak class="absolute right-0 mt-2 w-48 rounded-2xl bg-gray-900/95 backdrop-blur-xl border border-gray-800 shadow-2xl py-2 z-50">
                         @foreach($allLocales as $locCode => $locMeta)
-                        <a href="{{ $localeService->localizedCurrentUrl($locCode) }}"
+                        <a href="{{ (isset($alternates) && is_array($alternates) && !empty($alternates[$locCode])) ? $alternates[$locCode] : $localeService->localizedCurrentUrl($locCode) }}"
                            hreflang="{{ $locMeta['hreflang'] }}"
                            class="flex items-center justify-between px-4 py-2 text-sm transition-colors {{ $locCode === $currentLocale ? 'text-electric-blue bg-electric-blue/10 font-semibold' : 'text-gray-300 hover:text-white hover:bg-white/5' }}">
                             <span>{{ $locMeta['native'] }}</span>
@@ -150,7 +150,7 @@
                 <p class="px-2 text-xs font-semibold uppercase tracking-wider text-gray-400 mb-2">{{ __('seo.nav.language') }}</p>
                 <div class="grid grid-cols-4 gap-2">
                     @foreach($allLocales as $locCode => $locMeta)
-                    <a href="{{ $localeService->localizedCurrentUrl($locCode) }}"
+                    <a href="{{ (isset($alternates) && is_array($alternates) && !empty($alternates[$locCode])) ? $alternates[$locCode] : $localeService->localizedCurrentUrl($locCode) }}"
                        hreflang="{{ $locMeta['hreflang'] }}"
                        class="text-center px-2 py-2 rounded-lg text-xs font-semibold border transition-colors {{ $locCode === $currentLocale ? 'bg-electric-blue/15 border-electric-blue text-electric-blue' : 'bg-white/5 border-gray-800 text-gray-300 hover:text-white' }}">
                         {{ $locMeta['code'] }}

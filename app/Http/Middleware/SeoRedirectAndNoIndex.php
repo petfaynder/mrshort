@@ -68,8 +68,13 @@ class SeoRedirectAndNoIndex
             $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
         }
 
-        // 3. Log genuine public 404s so admin can convert them into 301 redirects
-        if ($response->getStatusCode() === 404 && $request->isMethod('GET') && !$request->expectsJson()) {
+        // 3. Log genuine public 404s so admin can convert them into 301 redirects (skip nonexistent shortlink codes)
+        if (
+            $response->getStatusCode() === 404
+            && $request->isMethod('GET')
+            && !$request->expectsJson()
+            && !in_array($routeName, ['shortlink.redirect', 'dmca.complaint'], true)
+        ) {
             $this->logNotFound($request, $path);
         }
 

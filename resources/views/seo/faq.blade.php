@@ -19,6 +19,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet"/>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
+    {!! setting('front_head_code', '') !!}
 </head>
 <body class="bg-[#050505] text-white font-display overflow-x-hidden">
     @include('partials.header')
@@ -27,7 +28,7 @@
         <div class="max-w-5xl mx-auto">
             <nav class="mb-6" aria-label="Breadcrumb">
                 <ol class="flex items-center gap-2 text-sm text-gray-400">
-                    <li><a href="{{ $localeService->localizedUrl('home') }}" class="hover:text-electric-blue transition-colors">Home</a></li>
+                    <li><a href="{{ $localeService->localizedUrl('home') }}" class="hover:text-electric-blue transition-colors">{{ __('seo.nav.home') }}</a></li>
                     <li><span class="text-gray-600">/</span></li>
                     <li class="text-white">{{ __('seo.nav.faq') }}</li>
                 </ol>
@@ -52,7 +53,7 @@
                         @click="activeCategory = 'all'"
                         :class="activeCategory === 'all' ? 'bg-electric-blue text-black font-bold border-electric-blue' : 'bg-white/5 text-gray-300 border-white/10 hover:bg-white/10'"
                         class="px-4 py-2 rounded-full text-xs font-mono uppercase tracking-wider border transition-colors cursor-pointer">
-                    All ({{ count($faqs) }})
+                    {{ __('seo.faq.all_label') }} ({{ count($faqs) }})
                 </button>
                 @foreach($categories as $cat)
                 <button type="button"
@@ -85,7 +86,15 @@
                         <span class="material-symbols-outlined text-gray-400 shrink-0 transition-transform duration-200"
                               :class="openIndex === {{ $idx }} ? 'rotate-180 text-electric-blue' : ''">expand_more</span>
                     </button>
-                    <div x-show="openIndex === {{ $idx }}" x-collapse class="px-6 pb-6 pt-1 text-gray-300 text-sm sm:text-base leading-relaxed border-t border-white/5">
+                    <div x-cloak
+                         x-show="openIndex === {{ $idx }}"
+                         x-transition:enter="transition ease-out duration-200"
+                         x-transition:enter-start="opacity-0 -translate-y-1"
+                         x-transition:enter-end="opacity-100 translate-y-0"
+                         x-transition:leave="transition ease-in duration-150"
+                         x-transition:leave-start="opacity-100 translate-y-0"
+                         x-transition:leave-end="opacity-0 -translate-y-1"
+                         class="px-6 pb-6 pt-1 text-gray-300 text-sm sm:text-base leading-relaxed border-t border-white/5">
                         {{ $answer }}
                     </div>
                 </div>
@@ -96,27 +105,27 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-14">
                 <a href="{{ $localeService->localizedUrl('payout.rates') }}" class="p-5 rounded-2xl bg-white/[0.03] border border-white/10 hover:border-electric-blue/40 transition">
                     <h3 class="font-bold text-white mb-1">{{ __('seo.nav.payout_rates') }} →</h3>
-                    <p class="text-xs text-gray-400">Desktop &amp; Mobile CPM per country</p>
+                    <p class="text-xs text-gray-400">{{ __('seo.faq.cross_rates_desc') }}</p>
                 </a>
                 <a href="{{ $localeService->localizedUrl('seo.payment-proof') }}" class="p-5 rounded-2xl bg-white/[0.03] border border-white/10 hover:border-electric-blue/40 transition">
                     <h3 class="font-bold text-white mb-1">{{ __('seo.nav.payment_proof') }} →</h3>
-                    <p class="text-xs text-gray-400">Live completed withdrawal ledger</p>
+                    <p class="text-xs text-gray-400">{{ __('seo.faq.cross_proof_desc') }}</p>
                 </a>
                 <a href="{{ $localeService->localizedUrl('seo.advertising-rates') }}" class="p-5 rounded-2xl bg-white/[0.03] border border-white/10 hover:border-electric-blue/40 transition">
                     <h3 class="font-bold text-white mb-1">{{ __('seo.nav.advertising_rates') }} →</h3>
-                    <p class="text-xs text-gray-400">Self-serve Pop-Under &amp; Banner CPMs</p>
+                    <p class="text-xs text-gray-400">{{ __('seo.faq.cross_ads_desc') }}</p>
                 </a>
                 <a href="{{ $localeService->localizedUrl('api.documentation') }}" class="p-5 rounded-2xl bg-white/[0.03] border border-white/10 hover:border-electric-blue/40 transition">
                     <h3 class="font-bold text-white mb-1">{{ __('seo.nav.api_documentation') }} →</h3>
-                    <p class="text-xs text-gray-400">REST API &amp; Telegram Bot Quick API</p>
+                    <p class="text-xs text-gray-400">{{ __('seo.faq.cross_api_desc') }}</p>
                 </a>
             </div>
 
             {{-- CTA --}}
             <div class="p-8 sm:p-10 rounded-3xl bg-gradient-to-r from-indigo-600/20 via-sky-600/15 to-fuchsia-600/20 border border-white/15 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
                 <div>
-                    <h2 class="text-2xl font-bold text-white mb-2">Still have questions?</h2>
-                    <p class="text-gray-300 text-sm sm:text-base">Reach our 24/7 publisher &amp; advertiser desk or create a free account starting from ${{ number_format($minWithdraw, 2) }} min payout.</p>
+                    <h2 class="text-2xl font-bold text-white mb-2">{{ __('seo.faq.still_questions_title') }}</h2>
+                    <p class="text-gray-300 text-sm sm:text-base">{{ __('seo.faq.still_questions_desc', ['amount' => number_format($minWithdraw, 2)]) }}</p>
                 </div>
                 <div class="flex flex-wrap gap-3">
                     <a href="{{ $localeService->localizedUrl('contact') }}" class="px-6 py-3.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-semibold transition">
@@ -131,5 +140,6 @@
     </main>
 
     @include('partials.footer')
+    {!! setting('footer_code', '') !!}
 </body>
 </html>

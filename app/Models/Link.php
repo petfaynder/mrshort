@@ -77,17 +77,30 @@ class Link extends Model
         return false;
     }
 
+    public static function generateUniqueCode(?int $length = null): string
+    {
+        $codeLength = max(4, min(12, (int) ($length ?? setting('link_code_length', 6))));
+        $attempts = 0;
+
+        do {
+            if ($attempts >= 20) {
+                $codeLength = min(16, $codeLength + 1);
+                $attempts = 0;
+            }
+            $candidate = \Illuminate\Support\Str::random($codeLength);
+            $attempts++;
+        } while (self::isReservedCode($candidate) || static::where('code', $candidate)->exists());
+
+        return $candidate;
+    }
+
     protected static function boot()
     {
         parent::boot();
 
         static::creating(function (self $link) {
             if (empty($link->code)) {
-                $length = max(4, min(12, (int) setting('link_code_length', 6)));
-                do {
-                    $candidate = \Illuminate\Support\Str::random($length);
-                } while (self::isReservedCode($candidate) || static::where('code', $candidate)->exists());
-                $link->code = $candidate;
+                $link->code = self::generateUniqueCode();
             }
         });
 

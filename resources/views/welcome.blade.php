@@ -41,6 +41,27 @@
             ['name' => 'Australia', 'iso_code' => 'au', 'rate' => 6.50],
         ];
     });
+    $homeMetaTitle = $currentLocale === 'en'
+        ? setting('seo_meta_title', __('seo.meta.home_title', ['site' => $siteName]))
+        : __('seo.meta.home_title', ['site' => $siteName]);
+    $homeMetaDesc = $currentLocale === 'en'
+        ? setting('seo_description', __('seo.meta.home_desc'))
+        : __('seo.meta.home_desc');
+    $showHomepageStats = (bool) setting('display_homepage_stats', true);
+    $homepageStats = cache()->remember('welcome_platform_stats_v1', 300, function () {
+        $links = (int) setting('fake_links_base', 0) + (\Illuminate\Support\Facades\Schema::hasTable('links') ? \App\Models\Link::count() : 0);
+        $paid = \Illuminate\Support\Facades\Schema::hasTable('withdrawal_requests')
+            ? (float) \App\Models\WithdrawalRequest::whereIn('status', ['completed', 'paid'])->sum('amount')
+            : 0.0;
+        $countries = \Illuminate\Support\Facades\Schema::hasTable('countries') ? max(200, \App\Models\Country::count()) : 200;
+
+        return [
+            'links' => $links,
+            'paid' => $paid,
+            'countries' => $countries,
+        ];
+    });
+    $refRate = (int) setting('referral_commission_rate', 15);
 @endphp
 <!DOCTYPE html>
 <html class="dark" lang="{{ $currentLocale }}" dir="{{ $isRtl ? 'rtl' : 'ltr' }}">
@@ -55,8 +76,8 @@
 
     {{-- Full Technical SEO, Canonical, Favicons, OpenGraph, Twitter & JSON-LD Schema --}}
     <x-seo-head
-        :title="setting('seo_meta_title', $siteName . ' - Monetize Your Links | Highest CPM Rates')"
-        :description="setting('seo_description', 'Turn your links into revenue. Get the highest CPM rates in the industry, instant payouts, and powerful analytics.')"
+        :title="$homeMetaTitle"
+        :description="$homeMetaDesc"
         :keywords="setting('seo_keywords', 'link shortener, url shortener, earn money, monetize links')"
         :canonical="$canonicalUrl"
         :schemas="$homeSchemas"
@@ -306,33 +327,45 @@
     </div>
 
     <!-- Stats Section (Minimalist Ghost Numbers) -->
+    @if($showHomepageStats)
     <div class="bg-[#050505] py-24 sm:py-32 px-4 sm:px-8 relative border-t border-white/5" id="stats-section">
         <div class="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px] opacity-50"></div>
 
         <div class="max-w-7xl mx-auto px-4 sm:px-8 relative z-10">
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-12 lg:gap-16 text-center md:text-left">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-12 lg:gap-16 text-center md:text-start">
                 <div class="gsap-reveal">
-                    <p class="text-sm font-mono text-gray-400 mb-4 tracking-[0.2em] uppercase">Total Links Shortened</p>
-                    <p class="text-5xl sm:text-6xl lg:text-7xl font-bold text-white tracking-tighter tabular-nums" id="links-counter">28,453,987</p>
+                    @if(($homepageStats['links'] ?? 0) >= 1000)
+                        <p class="text-sm font-mono text-gray-400 mb-4 tracking-[0.2em] uppercase">{{ __('pages.welcome.stat_links_label') }}</p>
+                        <p class="text-5xl sm:text-6xl lg:text-7xl font-bold text-white tracking-tighter tabular-nums" id="links-counter" data-target="{{ (int) $homepageStats['links'] }}">{{ number_format((int) $homepageStats['links']) }}</p>
+                    @else
+                        <p class="text-sm font-mono text-gray-400 mb-4 tracking-[0.2em] uppercase">{{ __('pages.welcome.stat_countries_label') }}</p>
+                        <p class="text-5xl sm:text-6xl lg:text-7xl font-bold text-white tracking-tighter tabular-nums">{{ (int) ($homepageStats['countries'] ?? 200) }}+</p>
+                    @endif
                 </div>
                 <div class="gsap-reveal" style="transition-delay: 100ms;">
-                    <p class="text-sm font-mono text-gray-400 mb-4 tracking-[0.2em] uppercase">Paid to Creators</p>
-                    <p class="text-5xl sm:text-6xl lg:text-7xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-electric-blue to-bright-magenta tracking-tighter tabular-nums" id="earnings-counter">$1,242,270</p>
+                    @if(($homepageStats['paid'] ?? 0) >= 500)
+                        <p class="text-sm font-mono text-gray-400 mb-4 tracking-[0.2em] uppercase">{{ __('pages.welcome.stat_paid_label') }}</p>
+                        <p class="text-5xl sm:text-6xl lg:text-7xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-electric-blue to-bright-magenta tracking-tighter tabular-nums" id="earnings-counter" data-target="{{ (int) round($homepageStats['paid']) }}">${{ number_format((float) $homepageStats['paid'], 0) }}</p>
+                    @else
+                        <p class="text-sm font-mono text-gray-400 mb-4 tracking-[0.2em] uppercase">{{ __('pages.welcome.stat_min_payout_label') }}</p>
+                        <p class="text-5xl sm:text-6xl lg:text-7xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-electric-blue to-bright-magenta tracking-tighter tabular-nums">${{ number_format($minWithdraw, 2) }}</p>
+                    @endif
                 </div>
             </div>
         </div>
     </div>
+    @endif
 
     <!-- Everything You Need (Bento Grid) -->
     <div class="bg-[#050505] relative py-24 sm:py-32 px-4 sm:px-8 overflow-hidden">
         <div class="max-w-7xl mx-auto relative z-10">
-            <div class="mb-24 text-left gsap-reveal">
+            <div class="mb-24 text-start gsap-reveal">
                  <h2 class="text-6xl md:text-8xl font-bold tracking-tighter text-white mb-6 leading-none">
-                    EVERYTHING<br/>
-                    <span class="text-gray-600">YOU NEED.</span>
+                    {{ __('pages.welcome.bento_h1') }}<br/>
+                    <span class="text-gray-600">{{ __('pages.welcome.bento_h2') }}</span>
                 </h2>
                 <p class="text-xl text-gray-400 max-w-2xl font-light">
-                    A suite of powerful tools designed to maximize your revenue and simplify your workflow.
+                    {{ __('pages.welcome.bento_sub') }}
                 </p>
             </div>
 
@@ -341,8 +374,8 @@
                 <div class="bg-white/5 border border-white/10 rounded-3xl p-10 hover:border-white/20 transition-all duration-300 group gsap-reveal flex flex-col justify-between h-full">
                     <div>
                         <span class="material-symbols-outlined text-5xl text-electric-blue mb-6 group-hover:scale-110 transition-transform">monetization_on</span>
-                        <h3 class="text-3xl font-bold text-white mb-4">Maximum Monetization</h3>
-                        <p class="text-gray-400 text-lg leading-relaxed">We offer the highest CPM rates in the industry, optimized for every country and device type, plus stackable VIP and Telegram +10% bonuses.</p>
+                        <h3 class="text-3xl font-bold text-white mb-4">{{ __('pages.welcome.bento_1_title') }}</h3>
+                        <p class="text-gray-400 text-lg leading-relaxed">{{ __('pages.welcome.bento_1_desc') }}</p>
                     </div>
                 </div>
 
@@ -351,23 +384,23 @@
                     <div class="absolute top-0 right-0 w-64 h-64 bg-bright-magenta/20 blur-[100px]"></div>
                     <div>
                         <span class="material-symbols-outlined text-5xl text-bright-magenta mb-6 group-hover:scale-110 transition-transform relative z-10">analytics</span>
-                        <h3 class="text-3xl font-bold text-white mb-4 relative z-10">Real-Time Analytics</h3>
-                        <p class="text-gray-400 relative z-10 text-lg leading-relaxed">Detailed insights into your traffic sources, countries, device types, and per-click earnings in real time.</p>
+                        <h3 class="text-3xl font-bold text-white mb-4 relative z-10">{{ __('pages.welcome.bento_2_title') }}</h3>
+                        <p class="text-gray-400 relative z-10 text-lg leading-relaxed">{{ __('pages.welcome.bento_2_desc') }}</p>
                     </div>
                 </div>
 
                 <!-- Item 3 -->
                 <div class="bg-white/5 border border-white/10 rounded-3xl p-10 hover:border-white/20 transition-all duration-300 group gsap-reveal" style="transition-delay: 200ms;">
                     <span class="material-symbols-outlined text-5xl text-gray-300 mb-6 group-hover:text-white transition-colors">bolt</span>
-                    <h3 class="text-2xl font-bold text-white mb-3">Fast On-Demand Payouts</h3>
-                    <p class="text-gray-400 leading-relaxed">Request fast withdrawals anytime starting from ${{ number_format($minWithdraw, 2) }} via PayPal, Crypto (USDT/BTC), Bank Transfer, and Papara.</p>
+                    <h3 class="text-2xl font-bold text-white mb-3">{{ __('pages.welcome.bento_3_title') }}</h3>
+                    <p class="text-gray-400 leading-relaxed">{{ __('pages.welcome.bento_3_desc', ['amount' => number_format($minWithdraw, 2)]) }}</p>
                 </div>
 
                 <!-- Item 4 -->
                 <div class="bg-white/5 border border-white/10 rounded-3xl p-10 hover:border-white/20 transition-all duration-300 group gsap-reveal" style="transition-delay: 300ms;">
                     <span class="material-symbols-outlined text-5xl text-gray-300 mb-6 group-hover:text-white transition-colors">api</span>
-                    <h3 class="text-2xl font-bold text-white mb-3">Developer &amp; Bot API</h3>
-                    <p class="text-gray-400 leading-relaxed">Robust REST API, Full Page Script, WordPress integration, and Quick API support for Telegram bots.</p>
+                    <h3 class="text-2xl font-bold text-white mb-3">{{ __('pages.welcome.bento_4_title') }}</h3>
+                    <p class="text-gray-400 leading-relaxed">{{ __('pages.welcome.bento_4_desc') }}</p>
                 </div>
             </div>
         </div>
@@ -376,10 +409,10 @@
     <!-- How It Works (Steps) -->
     <div class="bg-[#050505] py-24 sm:py-32 px-4 sm:px-8 relative border-t border-white/5">
         <div class="max-w-7xl mx-auto">
-            <div class="mb-20 text-left gsap-reveal">
+            <div class="mb-20 text-start gsap-reveal">
                  <h2 class="text-6xl md:text-8xl font-bold tracking-tighter text-white mb-6 leading-none">
-                    SIMPLE<br/>
-                    <span class="text-gray-600">STEPS.</span>
+                    {{ __('pages.welcome.steps_h1') }}<br/>
+                    <span class="text-gray-600">{{ __('pages.welcome.steps_h2') }}</span>
                 </h2>
             </div>
 
@@ -396,8 +429,8 @@
                             </div>
                             <div class="absolute -top-2 -right-2 w-8 h-8 bg-electric-blue rounded-full flex items-center justify-center text-black font-bold border-2 border-gray-900 z-20">1</div>
                         </div>
-                        <h3 class="text-2xl font-bold text-white mb-3">Create an Account</h3>
-                        <p class="text-gray-400 leading-relaxed px-4">Sign up for a free account in seconds. All you need is an email to get started.</p>
+                        <h3 class="text-2xl font-bold text-white mb-3">{{ __('pages.welcome.step_1_title') }}</h3>
+                        <p class="text-gray-400 leading-relaxed px-4">{{ __('pages.welcome.step_1_desc') }}</p>
                     </div>
 
                     <div class="flex flex-col items-center text-center group gsap-reveal" style="transition-delay: 200ms;">
@@ -408,8 +441,8 @@
                             </div>
                             <div class="absolute -top-2 -right-2 w-8 h-8 bg-white text-black rounded-full flex items-center justify-center font-bold border-2 border-gray-900 z-20">2</div>
                         </div>
-                        <h3 class="text-2xl font-bold text-white mb-3">Shorten Your Link</h3>
-                        <p class="text-gray-400 leading-relaxed px-4">Paste your long URL into our tool to create a shortened, monetized link instantly.</p>
+                        <h3 class="text-2xl font-bold text-white mb-3">{{ __('pages.welcome.step_2_title') }}</h3>
+                        <p class="text-gray-400 leading-relaxed px-4">{{ __('pages.welcome.step_2_desc') }}</p>
                     </div>
 
                     <div class="flex flex-col items-center text-center group gsap-reveal" style="transition-delay: 400ms;">
@@ -420,15 +453,15 @@
                             </div>
                             <div class="absolute -top-2 -right-2 w-8 h-8 bg-bright-magenta rounded-full flex items-center justify-center text-white font-bold border-2 border-gray-900 z-20">3</div>
                         </div>
-                        <h3 class="text-2xl font-bold text-white mb-3">Earn Money</h3>
-                        <p class="text-gray-400 leading-relaxed px-4">Share your new link and get paid for every valid click based on live country CPM rates.</p>
+                        <h3 class="text-2xl font-bold text-white mb-3">{{ __('pages.welcome.step_3_title') }}</h3>
+                        <p class="text-gray-400 leading-relaxed px-4">{{ __('pages.welcome.step_3_desc') }}</p>
                     </div>
                 </div>
             </div>
 
             <div class="mt-20 text-center gsap-reveal">
                 <a class="inline-flex items-center gap-2 bg-gradient-to-r from-electric-blue to-bright-magenta text-white font-bold py-4 px-10 rounded-full hover:scale-105 hover:shadow-[0_0_20px_rgba(0,191,255,0.5)] transition-all duration-300 text-lg group" href="{{ route('register') }}">
-                    <span>Start Monetizing Now</span>
+                    <span>{{ __('pages.welcome.steps_cta') }}</span>
                     <span class="material-symbols-outlined transition-transform group-hover:translate-x-1">arrow_forward</span>
                 </a>
             </div>
@@ -439,27 +472,27 @@
     <div class="bg-[#050505] py-24 sm:py-32 px-4 sm:px-8 relative border-t border-white/5">
         <div class="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px] opacity-50"></div>
         <div class="max-w-7xl mx-auto relative z-10">
-            <div class="mb-16 text-left gsap-reveal">
+            <div class="mb-16 text-start gsap-reveal">
                  <h2 class="text-6xl md:text-8xl font-bold tracking-tighter text-white mb-6 leading-none">
-                    AD<br/>
-                    <span class="text-gray-600">FORMATS.</span>
+                    {{ __('pages.welcome.formats_h1') }}<br/>
+                    <span class="text-gray-600">{{ __('pages.welcome.formats_h2') }}</span>
                 </h2>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div class="bg-white/5 border border-white/10 rounded-3xl p-10 hover:border-white/20 transition-all duration-300 group gsap-reveal">
                     <span class="material-symbols-outlined text-5xl text-electric-blue mb-6 group-hover:scale-110 transition-transform">aspect_ratio</span>
-                    <h3 class="text-2xl font-bold text-white mb-4">Interstitial</h3>
-                    <p class="text-gray-400 leading-relaxed">Clean, content-aware interstitial steps between page transitions. High CPM and high visitor completion.</p>
+                    <h3 class="text-2xl font-bold text-white mb-4">{{ __('pages.welcome.format_1_title') }}</h3>
+                    <p class="text-gray-400 leading-relaxed">{{ __('pages.welcome.format_1_desc') }}</p>
                 </div>
                 <div class="bg-white/5 border border-white/10 rounded-3xl p-10 hover:border-white/20 transition-all duration-300 group gsap-reveal" style="transition-delay: 100ms;">
                     <span class="material-symbols-outlined text-5xl text-bright-magenta mb-6 group-hover:scale-110 transition-transform">ad_units</span>
-                    <h3 class="text-2xl font-bold text-white mb-4">Banner Ads</h3>
-                    <p class="text-gray-400 leading-relaxed">Responsive display banners across desktop and mobile viewports. Non-intrusive and user-friendly.</p>
+                    <h3 class="text-2xl font-bold text-white mb-4">{{ __('pages.welcome.format_2_title') }}</h3>
+                    <p class="text-gray-400 leading-relaxed">{{ __('pages.welcome.format_2_desc') }}</p>
                 </div>
                 <div class="bg-white/5 border border-white/10 rounded-3xl p-10 hover:border-white/20 transition-all duration-300 group gsap-reveal" style="transition-delay: 200ms;">
                     <span class="material-symbols-outlined text-5xl text-electric-blue mb-6 group-hover:scale-110 transition-transform">open_in_new</span>
-                    <h3 class="text-2xl font-bold text-white mb-4">Pop-under</h3>
-                    <p class="text-gray-400 leading-relaxed">High-yield advertiser campaigns optimized automatically per visitor geography.</p>
+                    <h3 class="text-2xl font-bold text-white mb-4">{{ __('pages.welcome.format_3_title') }}</h3>
+                    <p class="text-gray-400 leading-relaxed">{{ __('pages.welcome.format_3_desc') }}</p>
                 </div>
             </div>
         </div>
@@ -468,10 +501,10 @@
     <!-- Testimonials Section (Zero external broken image dependencies) -->
     <div class="bg-[#050505] relative py-24 sm:py-32 px-4 sm:px-8 border-t border-white/5">
         <div class="max-w-7xl mx-auto relative z-10">
-            <div class="mb-16 text-left gsap-reveal">
+            <div class="mb-16 text-start gsap-reveal">
                  <h2 class="text-6xl md:text-8xl font-bold tracking-tighter text-white mb-6 leading-none">
-                    USER<br/>
-                    <span class="text-gray-600">STORIES.</span>
+                    {{ __('pages.welcome.stories_h1') }}<br/>
+                    <span class="text-gray-600">{{ __('pages.welcome.stories_h2') }}</span>
                 </h2>
             </div>
 
@@ -479,14 +512,14 @@
                 <!-- Card 1 -->
                 <div class="bg-white/5 border border-white/10 rounded-3xl p-10 hover:border-white/20 transition-all duration-300 group gsap-reveal flex flex-col">
                     <span class="material-symbols-outlined text-5xl text-electric-blue mb-6 opacity-80 group-hover:scale-110 transition-transform">format_quote</span>
-                    <p class="text-gray-300 flex-grow italic leading-relaxed text-lg mb-6">"This is hands-down the best link monetization service I've ever used. The CPM rates are fantastic, and the dashboard is incredibly intuitive. I saw my earnings double in the first month!"</p>
-                    <div class="flex items-center pt-6 border-t border-white/5">
-                        <div aria-hidden="true" class="w-12 h-12 rounded-full mr-4 shrink-0 bg-gradient-to-br from-cyan-500 to-blue-600 p-[2px] shadow-lg shadow-cyan-500/20">
+                    <p class="text-gray-300 flex-grow italic leading-relaxed text-lg mb-6">"{{ __('pages.welcome.story_1_quote') }}"</p>
+                    <div class="flex items-center gap-4 pt-6 border-t border-white/5">
+                        <div aria-hidden="true" class="w-12 h-12 rounded-full shrink-0 bg-gradient-to-br from-cyan-500 to-blue-600 p-[2px] shadow-lg shadow-cyan-500/20">
                             <div class="w-full h-full rounded-full bg-gray-950 flex items-center justify-center text-sm font-bold tracking-wider text-cyan-300">SJ</div>
                         </div>
                         <div>
                             <p class="font-bold text-white">Sarah J.</p>
-                            <p class="text-sm text-gray-400">Content Creator</p>
+                            <p class="text-sm text-gray-400">{{ __('pages.welcome.story_1_role') }}</p>
                         </div>
                     </div>
                 </div>
@@ -494,14 +527,14 @@
                 <!-- Card 2 -->
                 <div class="bg-white/5 border border-white/10 rounded-3xl p-10 hover:border-white/20 transition-all duration-300 group gsap-reveal flex flex-col" style="transition-delay: 100ms;">
                     <span class="material-symbols-outlined text-5xl text-bright-magenta mb-6 opacity-80 group-hover:scale-110 transition-transform">format_quote</span>
-                    <p class="text-gray-300 flex-grow italic leading-relaxed text-lg mb-6">"The API integration was a breeze. We've automated our entire link shortening process and it's been a game-changer for our community channels. Reliable, fast, and profitable."</p>
-                    <div class="flex items-center pt-6 border-t border-white/5">
-                        <div aria-hidden="true" class="w-12 h-12 rounded-full mr-4 shrink-0 bg-gradient-to-br from-fuchsia-500 to-purple-600 p-[2px] shadow-lg shadow-fuchsia-500/20">
+                    <p class="text-gray-300 flex-grow italic leading-relaxed text-lg mb-6">"{{ __('pages.welcome.story_2_quote') }}"</p>
+                    <div class="flex items-center gap-4 pt-6 border-t border-white/5">
+                        <div aria-hidden="true" class="w-12 h-12 rounded-full shrink-0 bg-gradient-to-br from-fuchsia-500 to-purple-600 p-[2px] shadow-lg shadow-fuchsia-500/20">
                             <div class="w-full h-full rounded-full bg-gray-950 flex items-center justify-center text-sm font-bold tracking-wider text-fuchsia-300">MR</div>
                         </div>
                         <div>
                             <p class="font-bold text-white">Mike R.</p>
-                            <p class="text-sm text-gray-400">App Developer</p>
+                            <p class="text-sm text-gray-400">{{ __('pages.welcome.story_2_role') }}</p>
                         </div>
                     </div>
                 </div>
@@ -509,14 +542,14 @@
                 <!-- Card 3 -->
                 <div class="bg-white/5 border border-white/10 rounded-3xl p-10 hover:border-white/20 transition-all duration-300 group gsap-reveal flex flex-col" style="transition-delay: 200ms;">
                     <span class="material-symbols-outlined text-5xl text-electric-blue mb-6 opacity-80 group-hover:scale-110 transition-transform">format_quote</span>
-                    <p class="text-gray-300 flex-grow italic leading-relaxed text-lg mb-6">"I love the global reach and competitive rates for my audience. On-demand USDT and PayPal payouts arrive fast, and the support team is genuinely helpful."</p>
-                    <div class="flex items-center pt-6 border-t border-white/5">
-                        <div aria-hidden="true" class="w-12 h-12 rounded-full mr-4 shrink-0 bg-gradient-to-br from-emerald-400 to-cyan-500 p-[2px] shadow-lg shadow-emerald-500/20">
+                    <p class="text-gray-300 flex-grow italic leading-relaxed text-lg mb-6">"{{ __('pages.welcome.story_3_quote') }}"</p>
+                    <div class="flex items-center gap-4 pt-6 border-t border-white/5">
+                        <div aria-hidden="true" class="w-12 h-12 rounded-full shrink-0 bg-gradient-to-br from-emerald-400 to-cyan-500 p-[2px] shadow-lg shadow-emerald-500/20">
                             <div class="w-full h-full rounded-full bg-gray-950 flex items-center justify-center text-sm font-bold tracking-wider text-emerald-300">AK</div>
                         </div>
                         <div>
                             <p class="font-bold text-white">Aisha K.</p>
-                            <p class="text-sm text-gray-400">Tech Blogger</p>
+                            <p class="text-sm text-gray-400">{{ __('pages.welcome.story_3_role') }}</p>
                         </div>
                     </div>
                 </div>
@@ -539,30 +572,30 @@
                   <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
                   <span class="relative inline-flex rounded-full h-3 w-3 bg-green-500"></span>
                 </span>
-                <span class="text-sm font-mono text-green-400 uppercase tracking-widest">Live Activity</span>
+                <span class="text-sm font-mono text-green-400 uppercase tracking-widest">{{ __('pages.welcome.live_activity') }}</span>
             </div>
         </div>
 
-        <div class="relative w-full overflow-hidden">
+        <div class="relative w-full overflow-hidden" dir="ltr">
             <div class="flex w-max animate-scroll-left hover:pause">
                 @for ($track = 0; $track < 2; $track++)
                     <div class="flex items-center gap-8 pr-8 shrink-0" @if($track === 1) aria-hidden="true" @endif>
                         @for ($i = 0; $i < 2; $i++)
                             <div class="flex items-center gap-4 bg-gray-900/60 border border-gray-800 rounded-full px-6 py-3 whitespace-nowrap">
                                 <span class="material-symbols-outlined text-electric-blue">link</span>
-                                <p class="text-sm text-gray-300"><span class="font-bold text-white">Publisher in Germany</span> shortened a new link</p>
+                                <p class="text-sm text-gray-300"><span class="font-bold text-white">DE</span> • /x9Kp2Q</p>
                             </div>
                             <div class="flex items-center gap-4 bg-gray-900/60 border border-gray-800 rounded-full px-6 py-3 whitespace-nowrap">
                                 <span class="material-symbols-outlined text-bright-magenta">bolt</span>
-                                <p class="text-sm text-gray-300"><span class="font-bold text-white">Creator in United States</span> unlocked <span class="font-semibold text-bright-magenta">+10% Telegram Bonus</span></p>
+                                <p class="text-sm text-gray-300"><span class="font-bold text-white">US</span> • <span class="font-semibold text-bright-magenta">Telegram +10%</span></p>
                             </div>
                             <div class="flex items-center gap-4 bg-gray-900/60 border border-gray-800 rounded-full px-6 py-3 whitespace-nowrap">
                                 <span class="material-symbols-outlined text-electric-blue">link</span>
-                                <p class="text-sm text-gray-300"><span class="font-bold text-white">Publisher in United Kingdom</span> batch-shortened 12 links</p>
+                                <p class="text-sm text-gray-300"><span class="font-bold text-white">GB</span> • API +12</p>
                             </div>
                             <div class="flex items-center gap-4 bg-gray-900/60 border border-gray-800 rounded-full px-6 py-3 whitespace-nowrap">
                                 <span class="material-symbols-outlined text-green-400">account_balance_wallet</span>
-                                <p class="text-sm text-gray-300">USDT payout of <span class="font-bold text-green-400">$52.10</span> completed</p>
+                                <p class="text-sm text-gray-300">USDT • <span class="font-bold text-green-400">$52.10</span></p>
                             </div>
                         @endfor
                     </div>
@@ -575,13 +608,13 @@
     <div class="bg-[#050505] py-24 sm:py-32 px-4 sm:px-8 relative border-t border-white/5">
         <div class="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px] opacity-50"></div>
         <div class="max-w-7xl mx-auto relative z-10">
-            <div class="mb-16 text-left gsap-reveal">
+            <div class="mb-16 text-start gsap-reveal">
                  <h2 class="text-6xl md:text-8xl font-bold tracking-tighter text-white mb-6 leading-none">
-                    GLOBAL<br/>
-                    <span class="text-gray-600">RATES.</span>
+                    {{ __('pages.welcome.rates_h1') }}<br/>
+                    <span class="text-gray-600">{{ __('pages.welcome.rates_h2') }}</span>
                 </h2>
                 <p class="text-gray-400 text-lg max-w-2xl">
-                    Live top country base rates per 1,000 valid views — boostable by up to +30% with VIP tiers and verified Telegram traffic.
+                    {{ __('pages.welcome.rates_sub') }}
                 </p>
             </div>
 
@@ -592,12 +625,12 @@
                             <span class="fi fi-{{ strtolower($country['iso_code']) }} fis rounded-lg shadow-lg transition-all duration-300" style="width: 40px; height: 30px;"></span>
                             <div>
                                 <h4 class="text-white font-bold text-lg">{{ $country['name'] }}</h4>
-                                <p class="text-gray-400 text-xs font-mono uppercase tracking-wider">{{ strtoupper($country['iso_code']) }} • Live Base CPM</p>
+                                <p class="text-gray-400 text-xs font-mono uppercase tracking-wider">{{ strtoupper($country['iso_code']) }} • {{ __('pages.welcome.live_base_cpm') }}</p>
                             </div>
                         </div>
-                        <div class="text-right">
+                        <div class="text-end">
                             <p class="text-2xl font-bold {{ $idx === 3 ? 'text-bright-magenta' : 'text-electric-blue' }} tabular-nums">${{ number_format((float) $country['rate'], 2) }}</p>
-                            <p class="text-xs text-gray-400 tracking-wider">PER 1,000 VIEWS</p>
+                            <p class="text-xs text-gray-400 tracking-wider">{{ __('pages.welcome.per_1k_views') }}</p>
                         </div>
                     </div>
                 @endforeach
@@ -617,17 +650,17 @@
     <!-- Earning Potential Calculator -->
     <div class="bg-[#050505] py-24 sm:py-32 px-4 sm:px-8 relative overflow-hidden border-t border-white/5">
         <div class="max-w-5xl mx-auto relative z-10">
-            <div class="mb-16 text-left gsap-reveal">
+            <div class="mb-16 text-start gsap-reveal">
                  <h2 class="text-6xl md:text-8xl font-bold tracking-tighter text-white mb-6 leading-none">
-                    ESTIMATE<br/>
-                    <span class="text-gray-600">EARNINGS.</span>
+                    {{ __('pages.welcome.est_h1') }}<br/>
+                    <span class="text-gray-600">{{ __('pages.welcome.est_h2') }}</span>
                 </h2>
             </div>
 
             <div class="bg-gradient-to-br from-gray-800/80 to-gray-900/80 backdrop-blur-md border border-gray-700/50 rounded-3xl p-8 md:p-12 shadow-2xl gsap-reveal">
                 <div class="grid md:grid-cols-2 gap-12 items-center">
                     <div>
-                        <label class="block text-lg text-gray-300 mb-6 font-medium" for="clicks-slider">Monthly Valid Clicks</label>
+                        <label class="block text-lg text-gray-300 mb-6 font-medium" for="clicks-slider">{{ __('pages.welcome.est_clicks_label') }}</label>
                         <div class="relative">
                             <input class="w-full h-3 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-electric-blue" id="clicks-slider" max="50000" min="1000" step="1000" type="range" value="10000"/>
                         </div>
@@ -638,15 +671,15 @@
                         </div>
                     </div>
                     <div class="text-center bg-gray-900/60 rounded-2xl p-8 border border-gray-700/40">
-                        <p class="text-gray-400 mb-2 uppercase tracking-widest text-xs">Estimated Monthly Earnings ($5.00 Blended CPM)</p>
+                        <p class="text-gray-400 mb-2 uppercase tracking-widest text-xs">{{ __('pages.welcome.est_monthly_label') }}</p>
                         <p class="text-5xl md:text-6xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-electric-blue to-bright-magenta tracking-tight tabular-nums" id="calculator-earnings">$50.00</p>
                     </div>
                 </div>
                 <div class="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4 border-t border-gray-700/50 pt-8">
-                    <a class="inline-block bg-white text-gray-900 font-bold py-4 px-10 rounded-full hover:bg-gray-200 hover:scale-105 transition-all duration-300 text-lg shadow-lg" href="{{ route('register') }}">Start Earning Now</a>
+                    <a class="inline-block bg-white text-gray-900 font-bold py-4 px-10 rounded-full hover:bg-gray-200 hover:scale-105 transition-all duration-300 text-lg shadow-lg" href="{{ route('register') }}">{{ __('pages.welcome.est_start_cta') }}</a>
                     <a class="inline-flex items-center gap-2 text-cyan-300 hover:text-white font-semibold py-3 px-6 rounded-full border border-cyan-500/30 hover:bg-white/5 transition-colors text-base" href="{{ $localeService->localizedUrl('seo.cpm-calculator') }}">
                         <span class="material-symbols-outlined text-lg">calculate</span>
-                        <span>Calculate by Country &amp; VIP Tier</span>
+                        <span>{{ __('pages.welcome.est_calc_cta') }}</span>
                     </a>
                 </div>
             </div>
@@ -656,27 +689,27 @@
     <!-- Powerful Features -->
     <div class="bg-[#050505] py-24 sm:py-32 px-4 sm:px-8 relative border-t border-white/5">
         <div class="max-w-7xl mx-auto relative z-10">
-            <div class="mb-16 text-left gsap-reveal">
+            <div class="mb-16 text-start gsap-reveal">
                  <h2 class="text-6xl md:text-8xl font-bold tracking-tighter text-white mb-6 leading-none">
-                    POWERFUL<br/>
-                    <span class="text-gray-600">FEATURES.</span>
+                    {{ __('pages.welcome.features_h1') }}<br/>
+                    <span class="text-gray-600">{{ __('pages.welcome.features_h2') }}</span>
                 </h2>
             </div>
             <div class="grid md:grid-cols-3 gap-6">
                 <div class="bg-white/5 border border-white/10 rounded-3xl p-10 hover:border-white/20 transition-all duration-300 group gsap-reveal">
                     <span class="material-symbols-outlined text-5xl text-electric-blue mb-6 group-hover:scale-110 transition-transform">monetization_on</span>
-                    <h3 class="text-2xl font-bold text-white mb-4">Monetization</h3>
-                    <p class="text-gray-400 leading-relaxed">Turn your links into a passive revenue stream. Effortlessly monetize every click with smart ad optimization.</p>
+                    <h3 class="text-2xl font-bold text-white mb-4">{{ __('pages.welcome.feat_1_title') }}</h3>
+                    <p class="text-gray-400 leading-relaxed">{{ __('pages.welcome.feat_1_desc') }}</p>
                 </div>
                 <div class="bg-white/5 border border-white/10 rounded-3xl p-10 hover:border-white/20 transition-all duration-300 group gsap-reveal" style="transition-delay: 100ms;">
                     <span class="material-symbols-outlined text-5xl text-electric-blue mb-6 group-hover:scale-110 transition-transform">monitoring</span>
-                    <h3 class="text-2xl font-bold text-white mb-4">Real-Time Analytics</h3>
-                    <p class="text-gray-400 leading-relaxed">Track every click and analyze your performance with a responsive visual dashboard.</p>
+                    <h3 class="text-2xl font-bold text-white mb-4">{{ __('pages.welcome.feat_2_title') }}</h3>
+                    <p class="text-gray-400 leading-relaxed">{{ __('pages.welcome.feat_2_desc') }}</p>
                 </div>
                 <div class="bg-white/5 border border-white/10 rounded-3xl p-10 hover:border-white/20 transition-all duration-300 group gsap-reveal" style="transition-delay: 200ms;">
                     <span class="material-symbols-outlined text-5xl text-electric-blue mb-6 group-hover:scale-110 transition-transform">security</span>
-                    <h3 class="text-2xl font-bold text-white mb-4">Ironclad Security</h3>
-                    <p class="text-gray-400 leading-relaxed">Your links and visitors are protected with automated safety scanning and anti-fraud filtering.</p>
+                    <h3 class="text-2xl font-bold text-white mb-4">{{ __('pages.welcome.feat_3_title') }}</h3>
+                    <p class="text-gray-400 leading-relaxed">{{ __('pages.welcome.feat_3_desc') }}</p>
                 </div>
             </div>
         </div>
@@ -686,27 +719,27 @@
     <div class="bg-[#050505] py-24 sm:py-32 px-4 sm:px-8 relative border-t border-white/5">
         <div class="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px] opacity-50"></div>
         <div class="max-w-5xl mx-auto relative z-10">
-            <div class="mb-16 text-left gsap-reveal">
+            <div class="mb-16 text-start gsap-reveal">
                  <h2 class="text-6xl md:text-8xl font-bold tracking-tighter text-white mb-6 leading-none">
-                    PARTNER<br/>
-                    <span class="text-gray-600">WITH US.</span>
+                    {{ __('pages.welcome.partner_h1') }}<br/>
+                    <span class="text-gray-600">{{ __('pages.welcome.partner_h2') }}</span>
                 </h2>
             </div>
             <div class="grid md:grid-cols-2 gap-6">
                 <div class="bg-white/5 border border-white/10 rounded-3xl p-10 hover:border-white/20 transition-all duration-300 flex flex-col items-start group gsap-reveal">
                     <span class="material-symbols-outlined text-5xl text-electric-blue mb-6 group-hover:scale-110 transition-transform">campaign</span>
-                    <h3 class="text-2xl font-bold mb-3 text-white">Affiliate Program</h3>
-                    <p class="text-gray-400 mb-6 flex-grow leading-relaxed">Invite fellow creators and earn {{ (int) setting('referral_commission_rate', 15) }}% lifetime commission on their publisher earnings with transparent per-click tracking.</p>
-                    <a class="font-bold text-electric-blue hover:text-white transition-colors duration-300 flex items-center group mt-auto" href="{{ route('register') }}">
-                        Become an Affiliate <span class="material-symbols-outlined ml-2 transition-transform group-hover:translate-x-1">arrow_forward</span>
+                    <h3 class="text-2xl font-bold mb-3 text-white">{{ __('pages.welcome.partner_1_title') }}</h3>
+                    <p class="text-gray-400 mb-6 flex-grow leading-relaxed">{{ __('pages.welcome.partner_1_desc', ['rate' => $refRate]) }}</p>
+                    <a class="font-bold text-electric-blue hover:text-white transition-colors duration-300 flex items-center gap-2 group mt-auto" href="{{ route('register') }}">
+                        {{ __('pages.welcome.partner_1_cta') }} <span class="material-symbols-outlined transition-transform group-hover:translate-x-1">arrow_forward</span>
                     </a>
                 </div>
                 <div class="bg-white/5 border border-white/10 rounded-3xl p-10 hover:border-white/20 transition-all duration-300 flex flex-col items-start group gsap-reveal" style="transition-delay: 100ms;">
                     <span class="material-symbols-outlined text-5xl text-bright-magenta mb-6 group-hover:scale-110 transition-transform">business_center</span>
-                    <h3 class="text-2xl font-bold mb-3 text-white">API Integration</h3>
-                    <p class="text-gray-400 mb-6 flex-grow leading-relaxed">Integrate our link monetization engine into your site, app, or Telegram bot with our REST API and AdLinkFly-compatible Quick API.</p>
-                    <a class="font-bold text-bright-magenta hover:text-white transition-colors duration-300 flex items-center group mt-auto" href="{{ $localeService->localizedUrl('api.documentation') }}">
-                        Explore API Docs <span class="material-symbols-outlined ml-2 transition-transform group-hover:translate-x-1">arrow_forward</span>
+                    <h3 class="text-2xl font-bold mb-3 text-white">{{ __('pages.welcome.partner_2_title') }}</h3>
+                    <p class="text-gray-400 mb-6 flex-grow leading-relaxed">{{ __('pages.welcome.partner_2_desc') }}</p>
+                    <a class="font-bold text-bright-magenta hover:text-white transition-colors duration-300 flex items-center gap-2 group mt-auto" href="{{ $localeService->localizedUrl('api.documentation') }}">
+                        {{ __('pages.welcome.partner_2_cta') }} <span class="material-symbols-outlined transition-transform group-hover:translate-x-1">arrow_forward</span>
                     </a>
                 </div>
             </div>
@@ -716,17 +749,17 @@
     <!-- FAQ Section (No x-collapse height clipping) -->
     <div class="bg-[#050505] py-24 sm:py-32 px-4 sm:px-8 relative overflow-hidden border-t border-white/5">
         <div class="max-w-4xl mx-auto relative z-10">
-            <div class="mb-16 text-left gsap-reveal">
+            <div class="mb-16 text-start gsap-reveal">
                  <h2 class="text-6xl md:text-8xl font-bold tracking-tighter text-white mb-6 leading-none">
-                    COMMON<br/>
-                    <span class="text-gray-600">QUESTIONS.</span>
+                    {{ __('pages.welcome.faq_h1') }}<br/>
+                    <span class="text-gray-600">{{ __('pages.welcome.faq_h2') }}</span>
                 </h2>
             </div>
             <div class="space-y-4 gsap-reveal" x-data="{ activeFaq: 1 }">
                 <!-- FAQ 1 -->
                 <div class="bg-gray-900/50 border border-gray-800 rounded-2xl overflow-hidden transition-all duration-300 hover:border-gray-700">
-                    <button type="button" @click="activeFaq = activeFaq === 1 ? 0 : 1" :aria-expanded="activeFaq === 1 ? 'true' : 'false'" class="w-full text-left p-6 flex justify-between items-center gap-4 hover:bg-gray-800/40 transition-colors duration-200 cursor-pointer">
-                        <h3 class="text-lg sm:text-xl font-semibold text-white">What is a monetized link shortener?</h3>
+                    <button type="button" @click="activeFaq = activeFaq === 1 ? 0 : 1" :aria-expanded="activeFaq === 1 ? 'true' : 'false'" class="w-full text-start p-6 flex justify-between items-center gap-4 hover:bg-gray-800/40 transition-colors duration-200 cursor-pointer">
+                        <h3 class="text-lg sm:text-xl font-semibold text-white">{{ __('pages.welcome.faq_1_q') }}</h3>
                         <span :class="{ 'rotate-45': activeFaq === 1 }" class="material-symbols-outlined text-electric-blue transform transition-transform duration-200 shrink-0">add</span>
                     </button>
                     <div x-cloak
@@ -738,14 +771,14 @@
                          x-transition:leave-start="opacity-100 translate-y-0"
                          x-transition:leave-end="opacity-0 -translate-y-1"
                          class="px-6 pb-6 pt-1 text-gray-300 leading-relaxed">
-                        <p>A monetized link shortener converts your long URLs into compact short links. When visitors open your short link, they pass through a fast, mobile-friendly ad step before reaching the destination URL, and you earn advertising revenue for every valid view.</p>
+                        <p>{{ __('pages.welcome.faq_1_a') }}</p>
                     </div>
                 </div>
 
                 <!-- FAQ 2 -->
                 <div class="bg-gray-900/50 border border-gray-800 rounded-2xl overflow-hidden transition-all duration-300 hover:border-gray-700">
-                    <button type="button" @click="activeFaq = activeFaq === 2 ? 0 : 2" :aria-expanded="activeFaq === 2 ? 'true' : 'false'" class="w-full text-left p-6 flex justify-between items-center gap-4 hover:bg-gray-800/40 transition-colors duration-200 cursor-pointer">
-                        <h3 class="text-lg sm:text-xl font-semibold text-white">How much can I earn?</h3>
+                    <button type="button" @click="activeFaq = activeFaq === 2 ? 0 : 2" :aria-expanded="activeFaq === 2 ? 'true' : 'false'" class="w-full text-start p-6 flex justify-between items-center gap-4 hover:bg-gray-800/40 transition-colors duration-200 cursor-pointer">
+                        <h3 class="text-lg sm:text-xl font-semibold text-white">{{ __('pages.welcome.faq_2_q') }}</h3>
                         <span :class="{ 'rotate-45': activeFaq === 2 }" class="material-symbols-outlined text-bright-magenta transform transition-transform duration-200 shrink-0">add</span>
                     </button>
                     <div x-cloak
@@ -757,14 +790,14 @@
                          x-transition:leave-start="opacity-100 translate-y-0"
                          x-transition:leave-end="opacity-0 -translate-y-1"
                          class="px-6 pb-6 pt-1 text-gray-300 leading-relaxed">
-                        <p>Your earnings depend on your visitors' country CPM (Cost Per 1,000 Views) plus your active bonuses. You can stack up to +20% VIP tier boosts and an extra +10% verified Telegram traffic bonus. Check our <a href="{{ $localeService->localizedUrl('payout.rates') }}" class="text-cyan-400 hover:underline">{{ __('seo.nav.payout_rates') }}</a> or <a href="{{ $localeService->localizedUrl('seo.cpm-calculator') }}" class="text-cyan-400 hover:underline">{{ __('seo.nav.cpm_calculator') }}</a> for live figures.</p>
+                        <p>{{ __('pages.welcome.faq_2_a') }} <a href="{{ $localeService->localizedUrl('payout.rates') }}" class="text-cyan-400 hover:underline">{{ __('seo.nav.payout_rates') }}</a> • <a href="{{ $localeService->localizedUrl('seo.cpm-calculator') }}" class="text-cyan-400 hover:underline">{{ __('seo.nav.cpm_calculator') }}</a></p>
                     </div>
                 </div>
 
                 <!-- FAQ 3 -->
                 <div class="bg-gray-900/50 border border-gray-800 rounded-2xl overflow-hidden transition-all duration-300 hover:border-gray-700">
-                    <button type="button" @click="activeFaq = activeFaq === 3 ? 0 : 3" :aria-expanded="activeFaq === 3 ? 'true' : 'false'" class="w-full text-left p-6 flex justify-between items-center gap-4 hover:bg-gray-800/40 transition-colors duration-200 cursor-pointer">
-                        <h3 class="text-lg sm:text-xl font-semibold text-white">What are the payment methods and minimum payout?</h3>
+                    <button type="button" @click="activeFaq = activeFaq === 3 ? 0 : 3" :aria-expanded="activeFaq === 3 ? 'true' : 'false'" class="w-full text-start p-6 flex justify-between items-center gap-4 hover:bg-gray-800/40 transition-colors duration-200 cursor-pointer">
+                        <h3 class="text-lg sm:text-xl font-semibold text-white">{{ __('pages.welcome.faq_3_q') }}</h3>
                         <span :class="{ 'rotate-45': activeFaq === 3 }" class="material-symbols-outlined text-electric-blue transform transition-transform duration-200 shrink-0">add</span>
                     </button>
                     <div x-cloak
@@ -776,14 +809,14 @@
                          x-transition:leave-start="opacity-100 translate-y-0"
                          x-transition:leave-end="opacity-0 -translate-y-1"
                          class="px-6 pb-6 pt-1 text-gray-300 leading-relaxed">
-                        <p>We support fast, on-demand payouts via PayPal, Crypto (USDT/BTC), Bank Transfer, and Papara. You can request a withdrawal anytime once your balance reaches ${{ number_format($minWithdraw, 2) }} — with daily processing and 0% platform withdrawal fees.</p>
+                        <p>{{ __('pages.welcome.faq_3_a', ['amount' => number_format($minWithdraw, 2)]) }}</p>
                     </div>
                 </div>
 
                 <!-- FAQ 4 -->
                 <div class="bg-gray-900/50 border border-gray-800 rounded-2xl overflow-hidden transition-all duration-300 hover:border-gray-700">
-                    <button type="button" @click="activeFaq = activeFaq === 4 ? 0 : 4" :aria-expanded="activeFaq === 4 ? 'true' : 'false'" class="w-full text-left p-6 flex justify-between items-center gap-4 hover:bg-gray-800/40 transition-colors duration-200 cursor-pointer">
-                        <h3 class="text-lg sm:text-xl font-semibold text-white">Are there any restrictions on links?</h3>
+                    <button type="button" @click="activeFaq = activeFaq === 4 ? 0 : 4" :aria-expanded="activeFaq === 4 ? 'true' : 'false'" class="w-full text-start p-6 flex justify-between items-center gap-4 hover:bg-gray-800/40 transition-colors duration-200 cursor-pointer">
+                        <h3 class="text-lg sm:text-xl font-semibold text-white">{{ __('pages.welcome.faq_4_q') }}</h3>
                         <span :class="{ 'rotate-45': activeFaq === 4 }" class="material-symbols-outlined text-bright-magenta transform transition-transform duration-200 shrink-0">add</span>
                     </button>
                     <div x-cloak
@@ -795,7 +828,7 @@
                          x-transition:leave-start="opacity-100 translate-y-0"
                          x-transition:leave-end="opacity-0 -translate-y-1"
                          class="px-6 pb-6 pt-1 text-gray-300 leading-relaxed">
-                        <p>Yes. Shortening links to malware, phishing, adult/explicit material, copyright infringement, bot/traffic-exchange clicks, or illegal content is strictly prohibited under our <a href="{{ $localeService->localizedUrl('terms.of.service') }}" class="text-cyan-400 hover:underline">{{ __('seo.footer.terms_of_service') }}</a>.</p>
+                        <p>{{ __('pages.welcome.faq_4_a') }} <a href="{{ $localeService->localizedUrl('terms.of.service') }}" class="text-cyan-400 hover:underline">{{ __('seo.footer.terms_of_service') }}</a></p>
                     </div>
                 </div>
             </div>
@@ -805,29 +838,29 @@
     <!-- Security Section -->
     <div class="bg-[#050505] py-24 px-4 sm:px-8 border-t border-white/5 relative">
         <div class="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px] opacity-50"></div>
-        <div class="max-w-5xl mx-auto text-left gsap-reveal relative z-10">
+        <div class="max-w-5xl mx-auto text-start gsap-reveal relative z-10">
             <div class="mb-16">
                  <h2 class="text-6xl md:text-8xl font-bold tracking-tighter text-white mb-6 leading-none">
-                    SECURE<br/>
-                    <span class="text-gray-600">PLATFORM.</span>
+                    {{ __('pages.welcome.sec_h1') }}<br/>
+                    <span class="text-gray-600">{{ __('pages.welcome.sec_h2') }}</span>
                 </h2>
             </div>
 
-            <div class="grid md:grid-cols-3 gap-6 text-left">
+            <div class="grid md:grid-cols-3 gap-6 text-start">
                 <div class="bg-white/5 border border-white/10 rounded-3xl p-10 hover:border-white/20 transition-all duration-300 group gsap-reveal">
                     <span class="material-symbols-outlined text-5xl text-electric-blue mb-6 group-hover:scale-110 transition-transform">lock</span>
-                    <h3 class="text-2xl font-bold text-white mb-4">Encryption</h3>
-                    <p class="text-gray-400 leading-relaxed">All data is secured with industry-standard TLS encryption protocols.</p>
+                    <h3 class="text-2xl font-bold text-white mb-4">{{ __('pages.welcome.sec_1_title') }}</h3>
+                    <p class="text-gray-400 leading-relaxed">{{ __('pages.welcome.sec_1_desc') }}</p>
                 </div>
                 <div class="bg-white/5 border border-white/10 rounded-3xl p-10 hover:border-white/20 transition-all duration-300 group gsap-reveal" style="transition-delay: 100ms;">
                     <span class="material-symbols-outlined text-5xl text-bright-magenta mb-6 group-hover:scale-110 transition-transform">shield</span>
-                    <h3 class="text-2xl font-bold text-white mb-4">Fraud Protection</h3>
-                    <p class="text-gray-400 leading-relaxed">Automated anti-bot verification protects publisher rates and advertiser quality.</p>
+                    <h3 class="text-2xl font-bold text-white mb-4">{{ __('pages.welcome.sec_2_title') }}</h3>
+                    <p class="text-gray-400 leading-relaxed">{{ __('pages.welcome.sec_2_desc') }}</p>
                 </div>
                 <div class="bg-white/5 border border-white/10 rounded-3xl p-10 hover:border-white/20 transition-all duration-300 group gsap-reveal" style="transition-delay: 200ms;">
                     <span class="material-symbols-outlined text-5xl text-electric-blue mb-6 group-hover:scale-110 transition-transform">privacy_tip</span>
-                    <h3 class="text-2xl font-bold text-white mb-4">Privacy First</h3>
-                    <p class="text-gray-400 leading-relaxed">GDPR &amp; CCPA aligned data handling. Your privacy is our top priority.</p>
+                    <h3 class="text-2xl font-bold text-white mb-4">{{ __('pages.welcome.sec_3_title') }}</h3>
+                    <p class="text-gray-400 leading-relaxed">{{ __('pages.welcome.sec_3_desc') }}</p>
                 </div>
             </div>
         </div>
@@ -836,7 +869,7 @@
     <!-- Supported Payment Methods -->
     <div class="bg-[#050505] py-12 border-t border-white/5 overflow-hidden">
         <div class="max-w-7xl mx-auto px-8">
-            <p class="text-center text-sm font-mono text-gray-400 mb-8 uppercase tracking-widest">Fast On-Demand Withdrawals From ${{ number_format($minWithdraw, 2) }} Via</p>
+            <p class="text-center text-sm font-mono text-gray-400 mb-8 uppercase tracking-widest">{{ __('pages.welcome.payout_strip', ['amount' => number_format($minWithdraw, 2)]) }}</p>
             <div class="flex flex-wrap justify-center gap-8 md:gap-14 opacity-80 transition-all duration-500">
                 <div class="flex items-center gap-2 text-xl md:text-2xl font-bold text-white hover:text-electric-blue transition-colors cursor-default"><span class="material-symbols-outlined text-electric-blue">payments</span> PayPal</div>
                 <div class="flex items-center gap-2 text-xl md:text-2xl font-bold text-white hover:text-electric-blue transition-colors cursor-default"><span class="material-symbols-outlined text-bright-magenta">currency_bitcoin</span> Crypto (USDT / BTC)</div>
@@ -911,29 +944,36 @@
                 const counters = { links: 0, earnings: 0 };
                 const linksCounter = document.getElementById('links-counter');
                 const earningsCounter = document.getElementById('earnings-counter');
+                const statsSection = document.getElementById('stats-section');
 
-                if (linksCounter && earningsCounter) {
+                if (statsSection && (linksCounter || earningsCounter)) {
                     ScrollTrigger.create({
                         trigger: '#stats-section',
                         start: 'top 85%',
                         once: true,
                         onEnter: () => {
-                            gsap.to(counters, {
-                                duration: 2.0,
-                                links: 28453987,
-                                onUpdate: () => {
-                                    linksCounter.textContent = Math.round(counters.links).toLocaleString('en-US');
-                                },
-                                ease: 'power2.out'
-                            });
-                            gsap.to(counters, {
-                                duration: 2.0,
-                                earnings: 1242270,
-                                onUpdate: () => {
-                                    earningsCounter.textContent = '$' + Math.round(counters.earnings).toLocaleString('en-US');
-                                },
-                                ease: 'power2.out'
-                            });
+                            if (linksCounter && linksCounter.dataset.target) {
+                                const targetLinks = parseInt(linksCounter.dataset.target, 10) || 0;
+                                gsap.to(counters, {
+                                    duration: 2.0,
+                                    links: targetLinks,
+                                    onUpdate: () => {
+                                        linksCounter.textContent = Math.round(counters.links).toLocaleString('en-US');
+                                    },
+                                    ease: 'power2.out'
+                                });
+                            }
+                            if (earningsCounter && earningsCounter.dataset.target) {
+                                const targetEarnings = parseInt(earningsCounter.dataset.target, 10) || 0;
+                                gsap.to(counters, {
+                                    duration: 2.0,
+                                    earnings: targetEarnings,
+                                    onUpdate: () => {
+                                        earningsCounter.textContent = '$' + Math.round(counters.earnings).toLocaleString('en-US');
+                                    },
+                                    ease: 'power2.out'
+                                });
+                            }
                         }
                     });
                 }

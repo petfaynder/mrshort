@@ -92,7 +92,7 @@ class BlogController extends Controller
 
         $schemas = [
             $this->schemaBuilder->breadcrumb([
-                ['name' => 'Home', 'url' => $this->localeService->localizedUrl('home')],
+                ['name' => \Illuminate\Support\Facades\Lang::has('seo.nav.home') ? __('seo.nav.home') : 'Home', 'url' => $this->localeService->localizedUrl('home')],
                 ['name' => __('seo.nav.blog'), 'url' => $canonicalUrl],
             ]),
         ];
@@ -129,15 +129,17 @@ class BlogController extends Controller
                 : null;
 
             if (!$post) {
-                $enPost = BlogPost::published()
-                    ->when($hasLocaleCol, fn ($q) => $q->where(function ($sub) {
-                        $sub->where('locale', 'en')->orWhereNull('locale');
-                    }))
-                    ->where('slug', $slug)
-                    ->first(['id', 'slug']);
+                $otherPost = BlogPost::published()->where('slug', $slug)->first();
 
-                if ($enPost) {
-                    return redirect()->to(route('blog.show', $enPost->slug), 301);
+                if ($otherPost) {
+                    $translatedSibling = $this->findTranslatedSibling($otherPost, $currentLocale, $hasLocaleCol);
+                    if ($translatedSibling) {
+                        return redirect()->to($this->localeService->localizedUrl('blog.show', ['slug' => $translatedSibling->slug], $currentLocale), 301);
+                    }
+
+                    $otherLocale = ($hasLocaleCol && !empty($otherPost->locale)) ? (string) $otherPost->locale : 'en';
+
+                    return redirect()->to($this->localeService->localizedUrl('blog.show', ['slug' => $otherPost->slug], $otherLocale), 301);
                 }
 
                 abort(404);
@@ -145,11 +147,31 @@ class BlogController extends Controller
         } else {
             $post = BlogPost::published()
                 ->when($hasLocaleCol, fn ($q) => $q->where(function ($sub) {
-                    $sub->where('locale', 'en')->orWhereNull('locale');
+                    $sub->where('locale', 'en')->orWhereNull('locale')->orWhere('locale', '');
                 }))
                 ->where('slug', $slug)
                 ->with(['category', 'author'])
-                ->firstOrFail();
+                ->first();
+
+            if (!$post) {
+                $otherPost = $hasLocaleCol
+                    ? BlogPost::published()->where('slug', $slug)->first()
+                    : null;
+
+                if ($otherPost) {
+                    $enSibling = $this->findTranslatedSibling($otherPost, 'en', $hasLocaleCol);
+                    if ($enSibling) {
+                        return redirect()->to(route('blog.show', $enSibling->slug), 301);
+                    }
+
+                    $otherLocale = !empty($otherPost->locale) ? (string) $otherPost->locale : 'en';
+                    if ($otherLocale !== 'en') {
+                        return redirect()->to($this->localeService->localizedUrl('blog.show', ['slug' => $otherPost->slug], $otherLocale), 301);
+                    }
+                }
+
+                abort(404);
+            }
         }
 
         // Throttle view count increment once per session
@@ -220,7 +242,7 @@ class BlogController extends Controller
                 'keywords' => $metaKeywords,
             ]),
             $this->schemaBuilder->breadcrumb([
-                ['name' => 'Home', 'url' => $homeUrl],
+                ['name' => \Illuminate\Support\Facades\Lang::has('seo.nav.home') ? __('seo.nav.home') : 'Home', 'url' => $homeUrl],
                 ['name' => __('seo.nav.blog'), 'url' => $blogIndexUrl],
                 ['name' => $post->title, 'url' => $canonicalUrl],
             ]),
@@ -268,7 +290,7 @@ class BlogController extends Controller
         $currentLocale = $this->localeService->currentLocale();
         $hasLocaleCol = Schema::hasColumn('blog_posts', 'locale');
         $perPage = (int) setting('blog_posts_per_page', 10);
-        $availableLocales = $this->getAvailableBlogLocales($hasLocaleCol);
+        $categoryLocales = $this->getAvailableCategoryLocales((int) $category->id, $hasLocaleCol);
 
         $isFallback = false;
         $queryLocale = $currentLocale;
@@ -306,12 +328,16 @@ class BlogController extends Controller
             ? route('blog.category', $category->slug)
             : $this->localeService->localizedUrl('blog.category', ['slug' => $category->slug]);
 
-        $robotsContent = $isFallback ? 'noindex, follow' : null;
-        $alternates = $this->localeService->alternatesForCurrentRoute('blog.category', ['slug' => $category->slug], $availableLocales);
+        $robotsContent = ($isFallback || $posts->total() === 0) ? 'noindex, follow' : null;
+        $alternates = $this->localeService->alternatesForCurrentRoute(
+            'blog.category',
+            ['slug' => $category->slug],
+            !empty($categoryLocales) ? $categoryLocales : ['en']
+        );
 
         $schemas = [
             $this->schemaBuilder->breadcrumb([
-                ['name' => 'Home', 'url' => $this->localeService->localizedUrl('home')],
+                ['name' => \Illuminate\Support\Facades\Lang::has('seo.nav.home') ? __('seo.nav.home') : 'Home', 'url' => $this->localeService->localizedUrl('home')],
                 ['name' => __('seo.nav.blog'), 'url' => $this->localeService->localizedUrl('blog.index')],
                 ['name' => $category->name, 'url' => $canonicalUrl],
             ]),
@@ -328,6 +354,60 @@ class BlogController extends Controller
             'alternates',
             'schemas'
         ));
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function getAvailableCategoryLocales(int $categoryId, bool $hasLocaleCol): array
+    {
+        if (!$hasLocaleCol) {
+            return BlogPost::published()->where('category_id', $categoryId)->exists() ? ['en'] : [];
+        }
+
+        $found = BlogPost::published()
+            ->where('category_id', $categoryId)
+            ->distinct()
+            ->pluck('locale')
+            ->map(fn ($l) => ($l === null || $l === '') ? 'en' : (string) $l)
+            ->unique()
+            ->values()
+            ->all();
+
+        return array_values(array_intersect($this->localeService->activeLocales(), $found));
+    }
+
+    protected function findTranslatedSibling(BlogPost $sourcePost, string $targetLocale, bool $hasLocaleCol): ?BlogPost
+    {
+        if (!$hasLocaleCol) {
+            return null;
+        }
+
+        $hasGroupCol = Schema::hasColumn('blog_posts', 'translation_group_id');
+        $hasParentCol = Schema::hasColumn('blog_posts', 'parent_post_id');
+        if (!$hasGroupCol && !$hasParentCol) {
+            return null;
+        }
+
+        return BlogPost::published()
+            ->where('id', '!=', $sourcePost->id)
+            ->where(function ($q) use ($targetLocale) {
+                if ($targetLocale === 'en') {
+                    $q->where('locale', 'en')->orWhereNull('locale')->orWhere('locale', '');
+                } else {
+                    $q->where('locale', $targetLocale);
+                }
+            })
+            ->where(function ($q) use ($sourcePost, $hasGroupCol, $hasParentCol) {
+                if ($hasGroupCol && !empty($sourcePost->translation_group_id)) {
+                    $q->orWhere('translation_group_id', $sourcePost->translation_group_id);
+                }
+                if ($hasParentCol) {
+                    $rootId = $sourcePost->parent_post_id ?: $sourcePost->id;
+                    $q->orWhere('id', $rootId)->orWhere('parent_post_id', $rootId);
+                }
+            })
+            ->first(['id', 'slug', 'locale']);
     }
 
     /**

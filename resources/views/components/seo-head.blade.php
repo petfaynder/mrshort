@@ -55,7 +55,7 @@
 
     $graph = array_merge(
         [
-            $schemaBuilder->organization($resolvedImage),
+            $schemaBuilder->organization(),
             $schemaBuilder->website($currentLocale),
         ],
         is_array($schemas) ? $schemas : []

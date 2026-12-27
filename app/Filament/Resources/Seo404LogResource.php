@@ -95,6 +95,15 @@ class Seo404LogResource extends Resource
                             ->maxLength(500),
                     ])
                     ->action(function (Seo404Log $record, array $data): void {
+                        if (!app(SeoAuditService::class)->isSafeAutoRedirectSource((string) $record->path)) {
+                            Notification::make()
+                                ->title('Güvenlik Koruması: Bu yol 301 yönlendirilemez')
+                                ->body('Tek segmentli kısa link kodları veya aktif rotalar kısa link trafiğini engellememek için 301 yönlendirilemez. Kaydı "Çözüldü İşaretle / Yoksay" ile kapatabilirsiniz.')
+                                ->warning()
+                                ->send();
+                            return;
+                        }
+
                         SeoRedirect::updateOrCreate(
                             ['from_path' => $record->path],
                             [
@@ -104,6 +113,7 @@ class Seo404LogResource extends Resource
                                 'notes' => '404 log kaydından oluşturuldu',
                             ]
                         );
+                        cache()->forget('seo_active_redirects_map');
                         $record->update(['is_resolved' => true]);
                         cache()->forget('admin_nav_unresolved_404');
 
@@ -113,11 +123,38 @@ class Seo404LogResource extends Resource
                             ->success()
                             ->send();
                     })
+                    ->visible(fn (Seo404Log $record): bool => !$record->is_resolved && app(SeoAuditService::class)->isSafeAutoRedirectSource((string) $record->path)),
+                Tables\Actions\Action::make('mark_resolved')
+                    ->label('Çözüldü İşaretle / Yoksay')
+                    ->icon('heroicon-o-check-circle')
+                    ->color('gray')
+                    ->action(function (Seo404Log $record): void {
+                        $record->update(['is_resolved' => true]);
+                        cache()->forget('admin_nav_unresolved_404');
+
+                        Notification::make()
+                            ->title('404 kaydı çözüldü olarak işaretlendi')
+                            ->success()
+                            ->send();
+                    })
                     ->visible(fn (Seo404Log $record): bool => !$record->is_resolved),
                 Tables\Actions\DeleteAction::make()->label('Sil'),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
+                    Tables\Actions\BulkAction::make('bulk_mark_resolved')
+                        ->label('Seçilenleri Çözüldü İşaretle')
+                        ->icon('heroicon-o-check-circle')
+                        ->color('success')
+                        ->action(function (\Illuminate\Database\Eloquent\Collection $records): void {
+                            $records->each(fn (Seo404Log $r) => $r->update(['is_resolved' => true]));
+                            cache()->forget('admin_nav_unresolved_404');
+
+                            Notification::make()
+                                ->title('Seçilen 404 kayıtları çözüldü olarak işaretlendi')
+                                ->success()
+                                ->send();
+                        }),
                     Tables\Actions\DeleteBulkAction::make()->label('Seçilenleri Sil'),
                 ]),
             ]);

@@ -4,6 +4,7 @@ namespace App\Services\Seo;
 
 use App\Models\BlogCategory;
 use App\Models\BlogPost;
+use App\Models\FeedbackPost;
 use App\Models\Page;
 use Illuminate\Support\Facades\Schema;
 
@@ -315,6 +316,96 @@ class SeoContentQualityService
         return false;
     }
 
+    protected const UNLOCALIZED_EXACT_PATHS = [
+        '/register',
+        '/login',
+        '/dmca',
+        '/sitemap.xml',
+        '/image-sitemap.xml',
+        '/robots.txt',
+        '/llms.txt',
+        '/llms-full.txt',
+        '/indexnow-key.txt',
+    ];
+
+    /**
+     * Extract structured FAQ pairs from article HTML supporting:
+     * 1) <h2>FAQ...</h2> + <h3>Question?</h3><p>Answer</p> (with optional intro/outro <p>)
+     * 2) <h2>...common questions...</h2> + <h3>Question?</h3><p>Answer</p>
+     * 3) <h2>FAQ...</h2> + <p><strong>Question?</strong><br>Answer</p>
+     *
+     * @return array<int, array{question: string, answer: string}>
+     */
+    public function extractFaqsFromHtml(string $html, int $limit = 6): array
+    {
+        if (trim($html) === '') {
+            return [];
+        }
+
+        $headingRegex = '/<h2\b[^>]*>[^<]*(?:\bFAQ\b|Frequently\s+Asked|Common\s+Questions|Sıkça\s+Sorulan|Preguntas\s+Frecuentes|Perguntas\s+Frequentes|Häufig\s+gestellte|Questions\s+Fréquentes|الأسئلة\s+الشائعة|अक्सर\s+पूछे\s+जाने)[\s\S]*?<\/h2>/iu';
+        if (!preg_match($headingRegex, $html, $hm, PREG_OFFSET_CAPTURE)) {
+            return [];
+        }
+
+        $sectionStart = $hm[0][1] + strlen($hm[0][0]);
+        $tail = substr($html, $sectionStart);
+
+        // Stop at the next <h2> or injected cluster callout marker
+        $stopPos = strlen($tail);
+        if (preg_match('/<h2\b|<!--cluster-(?:related|pillar)-->/i', $tail, $sm, PREG_OFFSET_CAPTURE)) {
+            $stopPos = $sm[0][1];
+        }
+        $faqSection = substr($tail, 0, $stopPos);
+
+        $faqs = [];
+
+        // Format 1 & 2: <h3>Question</h3> followed by <p>Answer</p>
+        if (preg_match_all('/<h3\b[^>]*>([\s\S]*?)<\/h3>\s*<p\b[^>]*>([\s\S]*?)<\/p>/iu', $faqSection, $h3Matches, PREG_SET_ORDER)) {
+            foreach ($h3Matches as $m) {
+                $q = trim($this->plainText($m[1]));
+                $a = trim($this->plainText($m[2]));
+                if (mb_strlen($q, 'UTF-8') >= 8 && mb_strlen($a, 'UTF-8') >= 15) {
+                    $faqs[] = ['question' => $q, 'answer' => $a];
+                }
+                if (count($faqs) >= $limit) {
+                    break;
+                }
+            }
+        }
+
+        // Format 3: <p><strong>Question?</strong><br>Answer</p> OR <p><strong>Question?</strong></p><p>Answer</p>
+        if (empty($faqs) && preg_match_all('/<p\b[^>]*>([\s\S]*?)<\/p>/iu', $faqSection, $pMatches)) {
+            $paragraphs = $pMatches[1];
+            $pCount = count($paragraphs);
+            for ($i = 0; $i < $pCount; $i++) {
+                $pInner = $paragraphs[$i];
+                if (preg_match('/^\s*<(?:strong|b)\b[^>]*>([\s\S]*?)<\/(?:strong|b)>\s*(?:<br\s*\/?>|\R|:|—|–|-)?\s*([\s\S]+)$/iu', $pInner, $qa)) {
+                    $q = trim($this->plainText($qa[1]));
+                    $a = trim($this->plainText($qa[2]));
+                    if (mb_strlen($q, 'UTF-8') >= 8 && mb_strlen($a, 'UTF-8') >= 15) {
+                        $faqs[] = ['question' => $q, 'answer' => $a];
+                    }
+                } elseif (preg_match('/^\s*<(?:strong|b)\b[^>]*>([\s\S]*?)<\/(?:strong|b)>\s*$/iu', $pInner, $qOnly) && ($i + 1) < $pCount) {
+                    $nextInner = $paragraphs[$i + 1];
+                    if (!preg_match('/^\s*<(?:strong|b)\b/iu', $nextInner)) {
+                        $q = trim($this->plainText($qOnly[1]));
+                        $a = trim($this->plainText($nextInner));
+                        if (mb_strlen($q, 'UTF-8') >= 8 && mb_strlen($a, 'UTF-8') >= 15) {
+                            $faqs[] = ['question' => $q, 'answer' => $a];
+                            $i++;
+                        }
+                    }
+                }
+
+                if (count($faqs) >= $limit) {
+                    break;
+                }
+            }
+        }
+
+        return $faqs;
+    }
+
     /**
      * Validates internal href="/..." links against real MRShort routes & DB entities.
      * Rewrites obvious aliases and strips dead invented paths to plain anchor text.
@@ -381,7 +472,16 @@ class SeoContentQualityService
                 }
 
                 if (isset($aliasMap[$checkPath])) {
-                    $target = $localePrefix . $aliasMap[$checkPath] . $query . $fragment;
+                    $mappedPath = $aliasMap[$checkPath];
+                    $effectivePrefix = in_array(strtolower($mappedPath), self::UNLOCALIZED_EXACT_PATHS, true) ? '' : $localePrefix;
+                    $target = $effectivePrefix . $mappedPath . $query . $fragment;
+                    $rewritten[$rawHref] = $target;
+
+                    return "<a {$beforeAttrs}href={$quote}" . e($target) . "{$quote}{$afterAttrs}>{$inner}</a>";
+                }
+
+                if ($localePrefix !== '' && in_array(strtolower($checkPath), self::UNLOCALIZED_EXACT_PATHS, true)) {
+                    $target = $checkPath . $query . $fragment;
                     $rewritten[$rawHref] = $target;
 
                     return "<a {$beforeAttrs}href={$quote}" . e($target) . "{$quote}{$afterAttrs}>{$inner}</a>";
@@ -432,9 +532,16 @@ class SeoContentQualityService
 
             $segments = array_values(array_filter(explode('/', trim($path, '/')), fn ($s) => $s !== ''));
             $checkPath = $path;
+            $hasLocalePrefix = false;
             if (!empty($segments) && (in_array($segments[0], $validState['non_default_locales'], true) || $segments[0] === 'en')) {
+                $hasLocalePrefix = true;
                 array_shift($segments);
                 $checkPath = empty($segments) ? '/' : '/' . implode('/', $segments);
+            }
+
+            if ($hasLocalePrefix && in_array(strtolower($checkPath), self::UNLOCALIZED_EXACT_PATHS, true)) {
+                $broken[] = $path;
+                continue;
             }
 
             if (!$this->isValidInternalPath($checkPath, $validState)) {
@@ -496,6 +603,11 @@ class SeoContentQualityService
             $pageSlugs = Page::query()->pluck('slug')->map(fn ($s) => strtolower((string) $s))->all();
         }
 
+        $feedbackSlugs = [];
+        if (Schema::hasTable('feedback_posts')) {
+            $feedbackSlugs = FeedbackPost::query()->pluck('slug')->map(fn ($s) => strtolower((string) $s))->all();
+        }
+
         return [
             'static' => array_flip($staticExact),
             'competitors' => array_flip(array_map('strtolower', $competitors)),
@@ -503,6 +615,7 @@ class SeoContentQualityService
             'blogs' => array_flip($blogSlugs),
             'categories' => array_flip($categorySlugs),
             'pages' => array_flip($pageSlugs),
+            'feedback' => array_flip($feedbackSlugs),
             'non_default_locales' => array_values(array_filter(
                 config('seo.locales.active', ['en', 'tr', 'es', 'pt', 'de', 'fr', 'ar', 'hi']),
                 fn ($l) => $l !== config('seo.locales.default', 'en')
@@ -530,6 +643,7 @@ class SeoContentQualityService
                 'monetize' => isset($lookup['channels'][$parts[1]]),
                 'blog' => isset($lookup['blogs'][$parts[1]]),
                 'page' => isset($lookup['pages'][$parts[1]]),
+                'feedback' => isset($lookup['feedback'][$parts[1]]),
                 default => false,
             };
         }

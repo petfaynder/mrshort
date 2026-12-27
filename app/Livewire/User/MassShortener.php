@@ -81,11 +81,7 @@ class MassShortener extends Component
                     }
                 }
 
-                $attempts = 0;
-                do {
-                    $code = Str::random($codeLength);
-                    $attempts++;
-                } while (Link::where('code', $code)->exists() && $attempts < 15);
+                $code = Link::generateUniqueCode($codeLength);
 
                 $link = Auth::user()->links()->create([
                     'original_url' => $originalUrl,

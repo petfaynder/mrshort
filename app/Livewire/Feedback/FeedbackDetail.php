@@ -16,9 +16,10 @@ class FeedbackDetail extends Component
         'body' => 'required|string|min:3|max:1000',
     ];
 
-    public function mount($slug)
+    public function mount($slug = null)
     {
-        $this->slug = $slug;
+        $routeSlug = request()->route('slug');
+        $this->slug = (string) ($routeSlug ?: $slug);
         $this->loadPost();
     }
 
