@@ -272,6 +272,43 @@ class SeoTopicClusterService
         return ($code !== '' && $code !== 'en') ? "/{$code}" : '';
     }
 
+    protected function localizedLandingLabel(string $url, string $defaultLabel, string $locale): string
+    {
+        $code = strtolower(trim($locale ?: 'en'));
+        if ($code === '' || $code === 'en') {
+            return $defaultLabel;
+        }
+
+        if (str_starts_with($url, '/monetize/')) {
+            $channel = substr($url, strlen('/monetize/'));
+            $key = "entities.channels.{$channel}.title";
+            $translated = trans($key, [], $code);
+            if (is_string($translated) && $translated !== '' && $translated !== $key) {
+                return $translated;
+            }
+        }
+
+        $keyMap = [
+            '/payout-rates' => 'seo.nav.payout_rates',
+            '/cpm-calculator' => 'seo.nav.cpm_calculator',
+            '/payment-proof' => 'seo.nav.payment_proof',
+            '/faq' => 'seo.nav.faq',
+            '/advertising-rates' => 'seo.nav.advertising_rates',
+            '/api-documentation' => 'seo.nav.api_documentation',
+            '/alternatives' => 'seo.alternatives.hub_title',
+            '/monetize' => 'seo.monetize.hub_title',
+        ];
+
+        if (isset($keyMap[$url])) {
+            $translated = trans($keyMap[$url], [], $code);
+            if (is_string($translated) && $translated !== '' && $translated !== $keyMap[$url]) {
+                return $translated;
+            }
+        }
+
+        return $defaultLabel;
+    }
+
     /**
      * Weave bidirectional internal links between Pillar and Supporting posts in the same cluster
      * plus core MRShort landing pages.
@@ -314,7 +351,8 @@ class SeoTopicClusterService
                 $items[] = '<li><a href="' . e($prefix . '/blog/' . $support->slug) . '">' . e($support->title) . '</a></li>';
             }
             foreach (array_slice($landingLinks, 0, 3) as $ll) {
-                $items[] = '<li><a href="' . e($prefix . $ll['url']) . '">' . e($ll['label']) . '</a></li>';
+                $llLabel = $this->localizedLandingLabel($ll['url'], $ll['label'], $postLocale);
+                $items[] = '<li><a href="' . e($prefix . $ll['url']) . '">' . e($llLabel) . '</a></li>';
             }
 
             if (!empty($items)) {
@@ -353,7 +391,8 @@ class SeoTopicClusterService
                 $links[] = '<a href="' . e($prefix . '/blog/' . $pillar->slug) . '">' . e($pillar->title) . '</a> (' . e($copy['main_pillar']) . ')';
             }
             foreach (array_slice($landingLinks, 0, 2) as $ll) {
-                $links[] = '<a href="' . e($prefix . $ll['url']) . '">' . e($ll['label']) . '</a>';
+                $llLabel = $this->localizedLandingLabel($ll['url'], $ll['label'], $postLocale);
+                $links[] = '<a href="' . e($prefix . $ll['url']) . '">' . e($llLabel) . '</a>';
             }
 
             if (!empty($links)) {
@@ -392,7 +431,8 @@ class SeoTopicClusterService
                     $pillarItems[] = '<li><a href="' . e($pillarPrefix . '/blog/' . $sup->slug) . '">' . e($sup->title) . '</a></li>';
                 }
                 foreach (array_slice($landingLinks, 0, 3) as $ll) {
-                    $pillarItems[] = '<li><a href="' . e($pillarPrefix . $ll['url']) . '">' . e($ll['label']) . '</a></li>';
+                    $llLabel = $this->localizedLandingLabel($ll['url'], $ll['label'], $pillarLocale);
+                    $pillarItems[] = '<li><a href="' . e($pillarPrefix . $ll['url']) . '">' . e($llLabel) . '</a></li>';
                 }
 
                 if (!empty($pillarItems)) {

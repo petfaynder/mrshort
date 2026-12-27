@@ -4,6 +4,8 @@
     $schemaBuilder = app(\App\Services\Seo\SeoSchemaBuilder::class);
     $currentLocale = $localeService->currentLocale();
     $isRtl = $localeService->isRtl($currentLocale);
+    $allLocales = $localeService->allLocaleMeta();
+    $currentLocaleMeta = $allLocales[$currentLocale] ?? ['code' => 'EN', 'native' => 'English'];
 
     $routeName = (string) (request()->route()?->getName() ?? 'feedback.index');
     $baseRoute = str_starts_with($routeName, 'localized.') ? substr($routeName, 10) : $routeName;
@@ -122,19 +124,36 @@
 
                 <div class="flex items-center gap-3 sm:gap-4">
                     <a href="{{ $homeUrl }}" class="text-sm font-medium text-text-light hover:text-heading-light dark:text-text-dark dark:hover:text-heading-dark flex items-center gap-1 transition-colors">
-                        <span>← {{ $siteName }}</span>
+                        <span>{{ $isRtl ? '→' : '←' }} {{ $siteName }}</span>
                     </a>
                     <a href="{{ $roadmapUrl }}" class="hidden sm:flex items-center gap-1 text-sm text-text-light hover:text-heading-light dark:text-text-dark dark:hover:text-heading-dark transition-colors">
                         <span class="material-symbols-outlined text-base">map</span>
                         <span>{{ $roadmapLabel }}</span>
                     </a>
 
+                    <div x-data="{ fbLangOpen: false }" class="relative" @click.outside="fbLangOpen = false">
+                        <button type="button" @click="fbLangOpen = !fbLangOpen" aria-label="{{ __('seo.nav.language') }}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border-light dark:border-border-dark text-xs font-semibold text-heading-light dark:text-heading-dark hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer">
+                            <span class="material-symbols-outlined text-sm text-primary">language</span>
+                            <span>{{ $currentLocaleMeta['code'] }}</span>
+                        </button>
+                        <div x-show="fbLangOpen" x-transition x-cloak class="absolute end-0 mt-2 w-44 rounded-xl bg-card-light dark:bg-card-dark border border-border-light dark:border-border-dark shadow-xl py-1.5 z-50">
+                            @foreach($allLocales as $locCode => $locMeta)
+                                <a href="{{ $localeService->localizedCurrentUrl($locCode) }}"
+                                   hreflang="{{ $locMeta['hreflang'] }}"
+                                   class="flex items-center justify-between px-3.5 py-1.5 text-xs transition-colors {{ $locCode === $currentLocale ? 'text-primary font-bold bg-primary/10' : 'text-text-light dark:text-text-dark hover:bg-gray-100 dark:hover:bg-gray-800' }}">
+                                    <span>{{ $locMeta['native'] }}</span>
+                                    <span class="font-mono opacity-75">{{ $locMeta['code'] }}</span>
+                                </a>
+                            @endforeach
+                        </div>
+                    </div>
+
                     @auth
                         <a href="{{ route('dashboard') }}" class="btn-spin text-sm text-text-light hover:text-heading-light dark:text-text-dark dark:hover:text-heading-dark flex items-center gap-1">
                             <span class="material-symbols-outlined text-base">dashboard</span>
                             <span class="hidden sm:inline">{{ __('seo.nav.dashboard') }}</span>
                         </a>
-                        <div class="flex items-center gap-2 ml-1">
+                        <div class="flex items-center gap-2 ms-1">
                             <img alt="User avatar" class="w-8 h-8 rounded-full" src="https://ui-avatars.com/api/?name={{ urlencode(auth()->user()->name) }}&size=32&background=0D8ABC&color=fff"/>
                             <span class="hidden md:inline text-sm font-medium text-heading-light dark:text-heading-dark">{{ auth()->user()->name }}</span>
                         </div>
@@ -164,6 +183,7 @@
         </div>
     </footer>
 
+    @include('partials.cookie-consent')
     @livewireScripts
     {!! setting('footer_code', '') !!}
 </body>

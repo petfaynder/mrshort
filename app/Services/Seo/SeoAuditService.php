@@ -84,11 +84,14 @@ class SeoAuditService
         $hasFaqCol = Schema::hasTable('blog_posts') && Schema::hasColumn('blog_posts', 'faq_json');
         $hasFocusCol = Schema::hasTable('blog_posts') && Schema::hasColumn('blog_posts', 'focus_keyword');
 
+        $hasLocaleCol = Schema::hasTable('blog_posts') && Schema::hasColumn('blog_posts', 'locale');
+
         if (Schema::hasTable('blog_posts')) {
             $posts = BlogPost::published()->orderByDesc('published_at')->limit(200)->get();
             foreach ($posts as $post) {
                 $pagesScanned++;
-                $url = '/blog/' . $post->slug;
+                $postLocale = ($hasLocaleCol && !empty($post->locale)) ? strtolower(trim((string) $post->locale)) : 'en';
+                $url = ($postLocale !== '' && $postLocale !== 'en' ? "/{$postLocale}" : '') . '/blog/' . $post->slug;
                 $metaDesc = (string) ($post->meta_tags['description'] ?? $post->excerpt ?? '');
                 $metaCheck = $this->quality->validateMeta((string) $post->title, $metaDesc);
 

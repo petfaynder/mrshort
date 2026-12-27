@@ -553,8 +553,14 @@ class SeoBlogAutopilotService
         }
 
         // 6. Meta validation & HTML sanitization + internal link sanitization
-        $candidateTitle = trim((string) $parsed['title']);
+        $candidateTitle = $this->quality->stripBrandSuffix(trim((string) $parsed['title']), $siteName);
+        if (mb_strlen($candidateTitle, 'UTF-8') > 68) {
+            $candidateTitle = $this->trimToSeoBoundary($candidateTitle, 65);
+        }
         $candidateMetaDesc = trim((string) ($parsed['meta_description'] ?? $parsed['excerpt'] ?? ''));
+        if (mb_strlen($candidateMetaDesc, 'UTF-8') > 165) {
+            $candidateMetaDesc = $this->trimToSeoBoundary($candidateMetaDesc, 160);
+        }
         $metaCheck = $this->quality->validateMeta($candidateTitle, $candidateMetaDesc);
 
         if (!$metaCheck['ok']) {
@@ -640,7 +646,11 @@ class SeoBlogAutopilotService
         );
 
         $authorId = User::where('is_admin', true)->value('id') ?? User::query()->value('id');
-        $slug = $this->uniqueSlug((string) ($parsed['slug'] ?? $metaCheck['title']), $language);
+        $slug = $this->uniqueSlug(
+            (string) ($parsed['slug'] ?? $metaCheck['title']),
+            $language,
+            (string) ($plan['topic_key'] ?? '')
+        );
         $featuredImage = $selectedVisuals->first()?->resolved_path ?? '/images/blog-assets/mrshort-dashboard.png';
         if (str_ends_with(strtolower($featuredImage), '.svg')) {
             $featuredImage = '/images/blog-assets/mrshort-dashboard.png';
@@ -715,8 +725,9 @@ class SeoBlogAutopilotService
         SeoSitemapService::forgetCaches();
 
         $postPath = ($language !== 'en' ? "/{$language}" : '') . "/blog/{$post->slug}";
+        $blogIndexPath = ($language !== 'en' ? "/{$language}" : '') . '/blog';
         $postUrl = "{$baseUrl}{$postPath}";
-        $indexNowRes = $this->indexNow->submit([$postUrl, "{$baseUrl}/blog"]);
+        $indexNowRes = $this->indexNow->submit([$postUrl, "{$baseUrl}{$blogIndexPath}"]);
 
         return $this->recordLog([
             'task' => 'autonomous_blog',
@@ -758,7 +769,7 @@ class SeoBlogAutopilotService
             $cleanKeyword = trim($customKeyword ?: $cleanTopic);
 
             return [
-                'topic_key' => Str::slug($cleanKeyword ?: $cleanTopic),
+                'topic_key' => Str::slug($cleanKeyword ?: $cleanTopic) ?: ('topic-' . substr(md5($cleanKeyword ?: $cleanTopic), 0, 10)),
                 'topic' => $cleanTopic,
                 'keyword' => $cleanKeyword,
                 'cluster_key' => $this->clusters->classifyCluster($cleanTopic . ' ' . $cleanKeyword),
@@ -928,7 +939,7 @@ PROMPT;
             }
 
             return [
-                'topic_key' => Str::slug($keyword ?: $topic),
+                'topic_key' => Str::slug($keyword ?: $topic) ?: ('topic-' . substr(md5($keyword ?: $topic), 0, 10)),
                 'topic' => $topic,
                 'keyword' => $keyword,
                 'cluster_key' => $clusterKey,
@@ -1028,7 +1039,7 @@ Requirements:
 Return ONLY a valid JSON object (no markdown fences) with this exact schema:
 {
   "title": "SEO title (40-65 chars, natural & compelling)",
-  "slug": "url-friendly-slug",
+  "slug": "ascii-latin-kebab-case-slug",
   "excerpt": "Compelling 130-155 char summary",
   "meta_description": "CTR-optimized meta description (120-160 chars)",
   "keywords": "comma, separated, 5, relevant, keywords",
@@ -1366,9 +1377,31 @@ PROMPT;
         return is_array($decoded) ? $decoded : null;
     }
 
-    protected function uniqueSlug(string $source, string $language = 'en'): string
+    protected function trimToSeoBoundary(string $text, int $maxChars): string
     {
-        $base = Str::slug($source) ?: 'guide-' . now()->format('Ymd-His');
+        $clean = trim((string) preg_replace('/\s+/u', ' ', $text));
+        if (mb_strlen($clean, 'UTF-8') <= $maxChars) {
+            return $clean;
+        }
+
+        $slice = mb_substr($clean, 0, $maxChars, 'UTF-8');
+        $lastSpace = mb_strrpos($slice, ' ', 0, 'UTF-8');
+        if ($lastSpace !== false && $lastSpace >= (int) floor($maxChars * 0.65)) {
+            $slice = mb_substr($slice, 0, $lastSpace, 'UTF-8');
+        }
+
+        return rtrim($slice, " \t\n\r\0\x0B,;:-–—");
+    }
+
+    protected function uniqueSlug(string $source, string $language = 'en', string $fallbackSlug = ''): string
+    {
+        $base = Str::slug($source);
+        if ($base === '' || strlen($base) < 3) {
+            $base = Str::slug($fallbackSlug);
+        }
+        if ($base === '' || strlen($base) < 3) {
+            $base = 'guide-' . now()->format('Ymd-His');
+        }
         $normLang = strtolower(trim($language ?: 'en'));
         $slug = $base;
         $i = 2;

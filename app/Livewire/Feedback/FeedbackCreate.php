@@ -56,9 +56,11 @@ class FeedbackCreate extends Component
             return $created;
         });
 
-        session()->flash('message', 'Feedback submitted successfully!');
+        session()->flash('message', \Illuminate\Support\Facades\Lang::has('seo.feedback_ui.submitted_flash')
+            ? __('seo.feedback_ui.submitted_flash')
+            : 'Feedback submitted successfully!');
 
-        return redirect()->route('feedback.show', $post->slug);
+        return redirect()->to(app(\App\Services\Seo\SeoLocaleService::class)->localizedUrl('feedback.show', ['slug' => $post->slug]));
     }
 
     public function render()

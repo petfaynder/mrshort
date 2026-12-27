@@ -53,7 +53,7 @@
             <div class="mb-16">
                 <h2 class="text-2xl font-bold text-white mb-8 flex items-center gap-3">
                     <span class="material-symbols-outlined text-electric-blue">star</span>
-                    Featured Posts
+                    {{ __('seo.blog.featured_posts') }}
                 </h2>
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                     @foreach($featuredPosts as $featured)
@@ -89,17 +89,17 @@
                     <div class="bg-white/5 border border-white/10 rounded-2xl p-6 mb-6 backdrop-blur-sm">
                         <h3 class="text-lg font-semibold text-white mb-4 flex items-center gap-2">
                             <span class="material-symbols-outlined text-electric-blue">search</span>
-                            Search
+                            {{ __('seo.blog.search_title') }}
                         </h3>
                         <form action="{{ $localeService->localizedUrl('blog.index') }}" method="GET">
                             @if(request('category'))
                                 <input type="hidden" name="category" value="{{ request('category') }}">
                             @endif
                             <div class="relative">
-                                <input type="text" name="search" value="{{ request('search') }}" placeholder="Search posts..."
-                                    class="w-full bg-white/5 border border-white/10 rounded-xl py-3 px-4 pr-10 text-white placeholder-gray-400 focus:ring-2 focus:ring-electric-blue/50 focus:border-electric-blue/50 transition-all">
-                                <button type="submit" aria-label="Search blog posts" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-electric-blue transition-colors">
-                                    <span class="material-symbols-outlined">arrow_forward</span>
+                                <input type="text" name="search" value="{{ request('search') }}" placeholder="{{ __('seo.blog.search_placeholder') }}"
+                                    class="w-full bg-white/5 border border-white/10 rounded-xl py-3 ps-4 pe-10 text-white placeholder-gray-400 focus:ring-2 focus:ring-electric-blue/50 focus:border-electric-blue/50 transition-all">
+                                <button type="submit" aria-label="{{ __('seo.blog.search_title') }}" class="absolute end-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-electric-blue transition-colors">
+                                    <span class="material-symbols-outlined rtl:rotate-180">arrow_forward</span>
                                 </button>
                             </div>
                         </form>
@@ -109,7 +109,7 @@
                     <div class="bg-white/5 border border-white/10 rounded-2xl p-6 backdrop-blur-sm">
                         <h3 class="text-lg font-semibold text-white mb-4 flex items-center gap-2">
                             <span class="material-symbols-outlined text-bright-magenta">category</span>
-                            Categories
+                            {{ __('seo.blog.categories_title') }}
                         </h3>
                         <ul class="space-y-2">
                             <li>
@@ -186,8 +186,8 @@
                     @else
                     <div class="text-center py-16 bg-white/5 border border-white/10 rounded-2xl">
                         <span class="material-symbols-outlined text-6xl text-gray-600 mb-4">article</span>
-                        <h3 class="text-2xl font-bold text-white mb-2">No posts found</h3>
-                        <p class="text-gray-400 mb-6">Try clearing your search filter or check back soon for new guides.</p>
+                        <h3 class="text-2xl font-bold text-white mb-2">{{ __('seo.blog.no_posts_title') }}</h3>
+                        <p class="text-gray-400 mb-6">{{ __('seo.blog.no_posts_desc') }}</p>
                         <a href="{{ $localeService->localizedUrl('blog.index') }}" class="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-electric-blue to-bright-magenta text-white font-bold rounded-full hover:scale-105 transition-transform">
                             <span>{{ __('seo.blog.all_categories') }}</span>
                             <span class="material-symbols-outlined">arrow_forward</span>

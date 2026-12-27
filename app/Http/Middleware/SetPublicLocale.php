@@ -29,19 +29,16 @@ class SetPublicLocale
         }
 
         if ($this->isLivewirePath($path)) {
-            $referer = trim((string) $request->headers->get('referer', ''));
-            if ($referer === '') {
+            $refPath = $this->resolveLivewireSourcePath($request);
+            if ($refPath !== null && $this->isAdminPath($refPath)) {
                 return $next($request);
             }
 
-            $refPath = '/' . ltrim((string) parse_url($referer, PHP_URL_PATH), '/');
-            if ($this->isAdminPath($refPath)) {
-                return $next($request);
+            $refLocale = $this->resolveLocaleFromLivewireRequest($request);
+            if ($refLocale !== null) {
+                app()->setLocale($refLocale);
+                Carbon::setLocale($refLocale);
             }
-
-            $refLocale = $this->resolveLocaleFromPublicPath($refPath);
-            app()->setLocale($refLocale);
-            Carbon::setLocale($refLocale);
 
             return $next($request);
         }
@@ -67,6 +64,73 @@ class SetPublicLocale
         }
 
         return $next($request);
+    }
+
+    public function resolveLocaleFromLivewireRequest(Request $request): ?string
+    {
+        $referer = trim((string) $request->headers->get('referer', ''));
+        if ($referer !== '') {
+            $refPath = '/' . ltrim((string) parse_url($referer, PHP_URL_PATH), '/');
+            if ($this->isAdminPath($refPath)) {
+                return null;
+            }
+
+            return $this->resolveLocaleFromPublicPath($refPath);
+        }
+
+        $snapshotRaw = $request->input('components.0.snapshot');
+        if (is_string($snapshotRaw) && $snapshotRaw !== '') {
+            $decoded = json_decode($snapshotRaw, true);
+            if (is_array($decoded)) {
+                $memoPath = data_get($decoded, 'memo.path');
+                if (is_string($memoPath) && trim($memoPath) !== '') {
+                    $normPath = '/' . ltrim(trim($memoPath), '/');
+                    if ($this->isAdminPath($normPath)) {
+                        return null;
+                    }
+                    if ($this->isNonLocalizedAppPath($normPath)) {
+                        return $this->localeService->defaultLocale();
+                    }
+                    $prefixLoc = $this->extractPrefixLocale($normPath);
+                    if ($prefixLoc !== null) {
+                        return $prefixLoc;
+                    }
+                }
+
+                $memoLocale = data_get($decoded, 'memo.locale');
+                if (is_string($memoLocale) && in_array($memoLocale, $this->localeService->activeLocales(), true)) {
+                    return $memoLocale;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    public function resolveLivewireSourcePath(Request $request): ?string
+    {
+        $referer = trim((string) $request->headers->get('referer', ''));
+        if ($referer !== '') {
+            return '/' . ltrim((string) parse_url($referer, PHP_URL_PATH), '/');
+        }
+
+        $snapshotRaw = $request->input('components.0.snapshot');
+        if (is_string($snapshotRaw) && $snapshotRaw !== '') {
+            $decoded = json_decode($snapshotRaw, true);
+            if (is_array($decoded)) {
+                $memoPath = data_get($decoded, 'memo.path');
+                if (is_string($memoPath) && trim($memoPath) !== '') {
+                    return '/' . ltrim(trim($memoPath), '/');
+                }
+
+                $memoLocale = data_get($decoded, 'memo.locale');
+                if (is_string($memoLocale) && in_array($memoLocale, $this->localeService->nonDefaultLocales(), true)) {
+                    return '/' . $memoLocale;
+                }
+            }
+        }
+
+        return null;
     }
 
     public function resolveLocaleFromPublicPath(string $path): string

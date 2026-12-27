@@ -38,7 +38,7 @@
                     </ol>
                 </nav>
                 <div class="inline-flex items-center px-5 py-2 rounded-full border border-bright-magenta/50 bg-bright-magenta/10 backdrop-blur-sm mb-6">
-                    <span class="text-sm font-mono text-bright-magenta tracking-wider">CATEGORY</span>
+                    <span class="text-sm font-mono text-bright-magenta tracking-wider uppercase">{{ __('seo.blog.category_badge') }}</span>
                 </div>
                 <h1 class="text-5xl md:text-7xl font-bold tracking-tighter text-white mb-6 leading-none">
                     {{ $category->name }}<span class="text-transparent bg-clip-text bg-gradient-to-r from-electric-blue to-bright-magenta">.</span>
@@ -62,7 +62,7 @@
                     <div class="bg-white/5 border border-white/10 rounded-2xl p-6 backdrop-blur-sm sticky top-24">
                         <h3 class="text-lg font-semibold text-white mb-4 flex items-center gap-2">
                             <span class="material-symbols-outlined text-bright-magenta">category</span>
-                            Categories
+                            {{ __('seo.blog.categories_title') }}
                         </h3>
                         <ul class="space-y-2">
                             <li>
@@ -136,8 +136,8 @@
                     @else
                     <div class="text-center py-16 bg-white/5 border border-white/10 rounded-2xl">
                         <span class="material-symbols-outlined text-6xl text-gray-700 mb-4">article</span>
-                        <h3 class="text-2xl font-bold text-white mb-2">No posts in this category</h3>
-                        <p class="text-gray-400 mb-6">Check back later for new content.</p>
+                        <h3 class="text-2xl font-bold text-white mb-2">{{ __('seo.blog.no_category_posts_title') }}</h3>
+                        <p class="text-gray-400 mb-6">{{ __('seo.blog.no_category_posts_desc') }}</p>
                         <a href="{{ $localeService->localizedUrl('blog.index') }}" class="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-electric-blue to-bright-magenta text-white font-bold rounded-full hover:scale-105 transition-transform">
                             <span>{{ __('seo.blog.all_categories') }}</span>
                             <span class="material-symbols-outlined">arrow_forward</span>

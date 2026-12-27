@@ -39,17 +39,11 @@ class AppServiceProvider extends ServiceProvider
                     return;
                 }
 
-                $referer = trim((string) $req->headers->get('referer', ''));
-                if ($referer === '') {
+                $resolved = app(SetPublicLocale::class)->resolveLocaleFromLivewireRequest($req);
+                if ($resolved === null) {
                     return;
                 }
 
-                $refPath = '/' . ltrim((string) parse_url($referer, PHP_URL_PATH), '/');
-                if ($refPath === '/admin' || str_starts_with($refPath, '/admin/')) {
-                    return;
-                }
-
-                $resolved = app(SetPublicLocale::class)->resolveLocaleFromPublicPath($refPath);
                 app()->setLocale($resolved);
                 Carbon::setLocale($resolved);
             });

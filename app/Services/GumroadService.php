@@ -31,7 +31,7 @@ class GumroadService
 
     public function isConfigured(): bool
     {
-        return $this->getProductId() !== '';
+        return $this->getProductId() !== '' && $this->getAccessToken() !== '';
     }
 
     public function createPaymentUrl($amount, $orderId): string

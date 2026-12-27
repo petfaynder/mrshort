@@ -80,9 +80,9 @@
 
             <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div class="relative max-w-md w-full">
-                    <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-gray-500">search</span>
+                    <span class="material-symbols-outlined absolute start-4 top-1/2 -translate-y-1/2 text-gray-500">search</span>
                     <input x-model="q" type="text" placeholder="{{ __('seo.payout_rates.search_placeholder') }}"
-                           class="w-full bg-white/5 border border-white/10 rounded-2xl pl-12 pr-4 py-3 text-sm text-white placeholder-gray-400 focus:outline-none focus:border-electric-blue"/>
+                           class="w-full bg-white/5 border border-white/10 rounded-2xl ps-12 pe-4 py-3 text-sm text-white placeholder-gray-400 focus:outline-none focus:border-electric-blue"/>
                 </div>
                 <div class="flex flex-wrap items-center gap-4">
                     <span class="text-xs text-gray-400">{{ $liveRates->count() > 0 ? __('seo.payout_rates.countries_listed', ['count' => $liveRates->count()]) : 'Standard global tier rates' }}</span>

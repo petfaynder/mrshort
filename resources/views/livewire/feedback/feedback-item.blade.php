@@ -10,7 +10,7 @@
                 <path fill-rule="evenodd" d="M14.707 12.707a1 1 0 01-1.414 0L10 9.414l-3.293 3.293a1 1 0 01-1.414-1.414l4-4a1 1 0 011.414 0l4 4a1 1 0 010 1.414z" clip-rule="evenodd" />
             </svg>
             <span class="font-bold text-xl leading-none tabular-nums">{{ $post->vote_count }}</span>
-            <span class="text-[10px] uppercase tracking-wide mt-0.5 opacity-75">votes</span>
+            <span class="text-[10px] uppercase tracking-wide mt-0.5 opacity-75">{{ __('seo.feedback_ui.votes_label') }}</span>
         </button>
 
         <!-- Content -->
@@ -40,9 +40,16 @@
                         'completed' => '✅',
                         'declined' => '❌',
                     ];
+                    $statusLabels = [
+                        'review' => __('seo.feedback_ui.status_review'),
+                        'planned' => __('seo.feedback_ui.status_planned'),
+                        'in_progress' => __('seo.feedback_ui.status_in_progress'),
+                        'completed' => __('seo.feedback_ui.status_completed'),
+                        'declined' => __('seo.feedback_ui.status_declined'),
+                    ];
                     $badgeColor = $colors[$post->status] ?? 'bg-gray-100 text-gray-700 border-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:border-gray-600';
                     $badgeIcon = $icons[$post->status] ?? '💡';
-                    $label = ucwords(str_replace('_', ' ', (string) $post->status));
+                    $label = $statusLabels[$post->status] ?? ucwords(str_replace('_', ' ', (string) $post->status));
                 @endphp
                 <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border {{ $badgeColor }}">
                     <span>{{ $badgeIcon }}</span>
@@ -51,11 +58,11 @@
 
                 <!-- Author -->
                 <span class="text-gray-400">
-                    by <span class="font-medium text-gray-600 dark:text-gray-300">{{ $post->user->name ?? 'Anonymous' }}</span>
+                    {{ __('seo.feedback_ui.by_author') }} <span class="font-medium text-gray-600 dark:text-gray-300">{{ $post->user->name ?? __('seo.feedback_ui.anonymous') }}</span>
                 </span>
 
                 <!-- Comments -->
-                <a href="{{ $detailUrl }}" class="flex items-center gap-1 text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors ml-auto">
+                <a href="{{ $detailUrl }}" class="flex items-center gap-1 text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors ms-auto">
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z" /></svg>
                     <span class="font-medium">{{ $post->comments_count ?? $post->comment_count ?? 0 }}</span>
                 </a>

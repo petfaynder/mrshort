@@ -88,16 +88,22 @@ class CreateAdCampaign extends Component
     {
         $this->start_date = Carbon::now()->format('Y-m-d');
         $this->calculateCostAndTraffic();
+        $this->payment_method = $this->resolveDefaultPaymentMethod();
+    }
 
+    public function resolveDefaultPaymentMethod(): string
+    {
         if ($this->isBalancePaymentAvailable()) {
-            $this->payment_method = 'balance';
-        } elseif ($this->isCryptoConfigured()) {
-            $this->payment_method = 'crypto';
-        } elseif ($this->isCardConfigured()) {
-            $this->payment_method = 'card';
-        } else {
-            $this->payment_method = 'bank_transfer';
+            return 'balance';
         }
+        if ($this->isCryptoConfigured()) {
+            return 'crypto';
+        }
+        if ($this->isCardConfigured()) {
+            return 'card';
+        }
+
+        return 'bank_transfer';
     }
 
     public function isBalancePaymentAvailable(): bool
@@ -160,11 +166,25 @@ class CreateAdCampaign extends Component
     public function openConfirmationModal(): void
     {
         $this->validate();
-        $this->calculateCostAndTraffic();
+        $this->calculateCostAndTraffic(false);
+
+        if ($this->payment_method === 'balance' && !$this->isBalancePaymentAvailable()) {
+            $this->addError('payment_method', 'Insufficient balance to cover the campaign cost ($' . number_format((float) $this->calculated_cost, 2) . ').');
+            return;
+        }
+        if ($this->payment_method === 'crypto' && !$this->isCryptoConfigured()) {
+            $this->addError('payment_method', 'Crypto checkout is currently unavailable. Please choose Balance or Bank Transfer.');
+            return;
+        }
+        if ($this->payment_method === 'card' && !$this->isCardConfigured()) {
+            $this->addError('payment_method', 'Card checkout is currently unavailable. Please choose Balance or Bank Transfer.');
+            return;
+        }
+
         $this->showConfirmModal = true;
     }
 
-    public function calculateCostAndTraffic(): void
+    public function calculateCostAndTraffic(bool $autoSwitchPayment = true): void
     {
         $baseAdvertiserCpmRate = (float) (CpmRate::whereNull('country_id')->whereNull('cpm_tier_id')->first()?->advertiser_rate ?? 1.00);
         $averageAdvertiserCpmRate = $baseAdvertiserCpmRate;
@@ -218,6 +238,10 @@ class CreateAdCampaign extends Component
             ? count($this->selectedCountries) * 100000
             : 500000;
         $this->estimated_traffic = min($clicks * 2, $this->available_traffic);
+
+        if ($autoSwitchPayment && $this->payment_method === 'balance' && !$this->isBalancePaymentAvailable()) {
+            $this->payment_method = $this->resolveDefaultPaymentMethod();
+        }
     }
 
     public function createCampaign(CryptomusService $cryptomusService)
@@ -233,7 +257,7 @@ class CreateAdCampaign extends Component
         $telegramService = app(TelegramBonusService::class);
         $this->isTelegramPromotion = $telegramService->isTelegramPromotionUrl((string) $this->popup_url)
             || (bool) $this->manualTelegramPromotion;
-        $this->calculateCostAndTraffic();
+        $this->calculateCostAndTraffic(false);
 
         $validator = app(LinkValidationService::class);
         $domainErrors = $validator->validate((string) $this->popup_url);

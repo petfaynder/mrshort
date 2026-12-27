@@ -577,6 +577,7 @@ class SeoSitemapService
         $now = now()->toAtomString();
         $hasLocaleCol = Schema::hasColumn('blog_posts', 'locale');
         $hasGroupCol = Schema::hasColumn('blog_posts', 'translation_group_id');
+        $hasParentCol = Schema::hasColumn('blog_posts', 'parent_post_id');
         $hasPillarCol = Schema::hasColumn('blog_posts', 'is_pillar');
         $hasCategoryCol = Schema::hasColumn('blog_posts', 'category_id');
 
@@ -586,6 +587,9 @@ class SeoSitemapService
         }
         if ($hasGroupCol) {
             $columns[] = 'translation_group_id';
+        }
+        if ($hasParentCol) {
+            $columns[] = 'parent_post_id';
         }
         if ($hasPillarCol) {
             $columns[] = 'is_pillar';
@@ -661,14 +665,23 @@ class SeoSitemapService
             });
         }
 
-        // Group translations if translation_group_id is populated
+        // Group translations by translation_group_id and/or parent_post_id (matching BlogController::buildPostAlternates)
         $groups = [];
         if ($hasGroupCol) {
             foreach ($posts as $post) {
                 if (!empty($post->translation_group_id)) {
                     $postLoc = ($hasLocaleCol && !empty($post->locale)) ? (string) $post->locale : 'en';
-                    $groups[$post->translation_group_id][$postLoc] = $this->localeService->localizedPath("/blog/{$post->slug}", $postLoc);
+                    $groups[$post->translation_group_id][$postLoc] ??= $this->localeService->localizedPath("/blog/{$post->slug}", $postLoc);
                 }
+            }
+        }
+
+        $parentGroups = [];
+        if ($hasParentCol) {
+            foreach ($posts as $post) {
+                $rootId = !empty($post->parent_post_id) ? (int) $post->parent_post_id : (int) $post->id;
+                $postLoc = ($hasLocaleCol && !empty($post->locale)) ? (string) $post->locale : 'en';
+                $parentGroups[$rootId][$postLoc] ??= $this->localeService->localizedPath("/blog/{$post->slug}", $postLoc);
             }
         }
 
@@ -678,10 +691,19 @@ class SeoSitemapService
             $lastmod = ($post->updated_at ?? $post->published_at ?? now())->toAtomString();
             $priority = ($hasPillarCol && !empty($post->is_pillar)) ? '0.90' : '0.80';
 
-            $alternates = [$postLoc => $locUrl];
+            $alternates = [];
             if ($hasGroupCol && !empty($post->translation_group_id) && isset($groups[$post->translation_group_id])) {
-                $alternates = $groups[$post->translation_group_id];
+                $alternates = array_merge($alternates, $groups[$post->translation_group_id]);
             }
+            if ($hasParentCol) {
+                $rootId = !empty($post->parent_post_id) ? (int) $post->parent_post_id : (int) $post->id;
+                if (isset($parentGroups[$rootId]) && count($parentGroups[$rootId]) > 1) {
+                    foreach ($parentGroups[$rootId] as $sibLoc => $sibUrl) {
+                        $alternates[$sibLoc] ??= $sibUrl;
+                    }
+                }
+            }
+            $alternates[$postLoc] = $locUrl;
             $alternates['x-default'] = $alternates['en'] ?? $locUrl;
 
             $items[] = [

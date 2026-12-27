@@ -166,13 +166,15 @@ class BlogPostResource extends Resource
                                         'visual' => 'Görsel Editör (Basit Metin)',
                                     ])
                                     ->inline()
+                                    ->required()
                                     ->default(fn (?BlogPost $record): string => self::hasRichHtmlContent($record?->content) ? 'html' : 'visual')
                                     ->dehydrated(false)
                                     ->live()
                                     ->afterStateUpdated(function (?string $state, Forms\Get $get, Forms\Set $set): void {
                                         if ($state === 'html') {
                                             $visual = (string) ($get('content_visual') ?? '');
-                                            if ($visual !== '' && blank($get('content'))) {
+                                            $currentHtml = (string) ($get('content') ?? '');
+                                            if ($visual !== '' && (blank($currentHtml) || !self::hasRichHtmlContent($currentHtml))) {
                                                 $set('content', $visual);
                                             }
                                         } elseif ($state === 'visual') {

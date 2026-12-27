@@ -83,7 +83,9 @@ class FeedbackDetail extends Component
         $this->body = '';
         $this->loadPost();
 
-        session()->flash('message', 'Comment posted!');
+        session()->flash('message', \Illuminate\Support\Facades\Lang::has('seo.feedback_ui.comment_posted_flash')
+            ? __('seo.feedback_ui.comment_posted_flash')
+            : 'Comment posted!');
     }
 
     public function render()

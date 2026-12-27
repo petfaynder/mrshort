@@ -87,9 +87,9 @@
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
                     <h2 class="text-2xl font-bold text-white">{{ __('seo.advertising_rates.rates_heading') }}</h2>
                     <div class="relative max-w-sm w-full">
-                        <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-gray-500">search</span>
+                        <span class="material-symbols-outlined absolute start-4 top-1/2 -translate-y-1/2 text-gray-500">search</span>
                         <input x-model="q" type="text" placeholder="{{ __('seo.payout_rates.search_placeholder') }}"
-                               class="w-full bg-white/5 border border-white/10 rounded-2xl pl-12 pr-4 py-2.5 text-sm text-white placeholder-gray-400 focus:outline-none focus:border-electric-blue"/>
+                               class="w-full bg-white/5 border border-white/10 rounded-2xl ps-12 pe-4 py-2.5 text-sm text-white placeholder-gray-400 focus:outline-none focus:border-electric-blue"/>
                     </div>
                 </div>
 

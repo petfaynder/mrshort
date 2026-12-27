@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Enums\StepType;
 use App\Filament\Resources\BlogPostResource;
+use App\Filament\Resources\BlogPostResource\Pages\EditBlogPost;
 use App\Http\Middleware\SetPublicLocale;
+use App\Livewire\Feedback\FeedbackCreate;
 use App\Livewire\User\CreateAdCampaign;
 use App\Models\AdCampaign;
 use App\Models\BlogCategory;
@@ -530,5 +532,275 @@ class AuditFixesAndMultilingualCompletenessTest extends TestCase
         $frPrivacy = $this->get('/fr/privacy-policy');
         $frPrivacy->assertOk();
         $frPrivacy->assertSee('POLITIQUE DE');
+    }
+
+    public function test_filament_edit_blog_post_livewire_preserves_rich_html_builtin_image_and_visual_to_html_switch(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true, 'email_verified_at' => now()]);
+        $cat = BlogCategory::create(['name' => 'Guides', 'slug' => 'guides', 'is_active' => true]);
+
+        $richHtml = '<section class="not-prose my-6"><strong>TL;DR</strong></section>'
+            . '<h2>Comparison</h2><table><thead><tr><th>A</th><th>B</th></tr></thead><tbody><tr><td>1</td><td>2</td></tr></tbody></table>'
+            . '<figure><img src="/images/blog-assets/mrshort-dashboard.png" alt="Dashboard"><figcaption>Live View</figcaption></figure>'
+            . '<!--cluster-pillar-->';
+
+        $richPost = BlogPost::create([
+            'category_id' => $cat->id,
+            'author_id' => $admin->id,
+            'locale' => 'en',
+            'title' => 'Rich Autopilot Post',
+            'slug' => 'rich-autopilot-post',
+            'content' => $richHtml,
+            'featured_image' => '/images/blog-assets/mrshort-dashboard.png',
+            'is_published' => true,
+            'published_at' => now(),
+        ]);
+
+        $this->actingAs($admin);
+
+        // 1. Livewire EditBlogPost mounts rich autopilot post in 'html' mode, preserves /images/blog-assets/*.png & rich HTML on save
+        Livewire::test(EditBlogPost::class, ['record' => $richPost->getRouteKey()])
+            ->assertFormSet([
+                'editor_mode' => 'html',
+                'featured_image' => '/images/blog-assets/mrshort-dashboard.png',
+            ])
+            ->set('data.title', 'Rich Autopilot Post Updated')
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $richPost->refresh();
+        $this->assertSame('Rich Autopilot Post Updated', $richPost->title);
+        $this->assertSame('/images/blog-assets/mrshort-dashboard.png', $richPost->featured_image);
+        $this->assertStringContainsString('<table>', $richPost->content);
+        $this->assertStringContainsString('<figure>', $richPost->content);
+        $this->assertStringContainsString('<!--cluster-pillar-->', $richPost->content);
+
+        // 2. Simple visual post: editing content_visual and switching editor_mode -> 'html' syncs updated visual content instead of reverting to old DB HTML
+        $simplePost = BlogPost::create([
+            'category_id' => $cat->id,
+            'author_id' => $admin->id,
+            'locale' => 'en',
+            'title' => 'Simple Post',
+            'slug' => 'simple-post',
+            'content' => '<p>Old simple paragraph</p>',
+            'featured_image' => '/images/blog-assets/mrshort-homepage.png',
+            'is_published' => true,
+            'published_at' => now(),
+        ]);
+
+        Livewire::test(EditBlogPost::class, ['record' => $simplePost->getRouteKey()])
+            ->assertFormSet(['editor_mode' => 'visual'])
+            ->set('data.content_visual', '<p>Freshly updated visual paragraph</p>')
+            ->set('data.editor_mode', 'html')
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $simplePost->refresh();
+        $this->assertStringContainsString('Freshly updated visual paragraph', $simplePost->content);
+    }
+
+    public function test_gumroad_requires_access_token_and_ad_campaign_falls_back_when_cost_exceeds_balance(): void
+    {
+        config([
+            'services.cryptomus.merchant_id' => '',
+            'services.cryptomus.payment_key' => '',
+            'services.gumroad.product_id' => '',
+            'services.gumroad.access_token' => '',
+        ]);
+        SiteSetting::set('cryptomus_merchant_id', '', 'withdraw');
+        SiteSetting::set('cryptomus_api_key', '', 'withdraw');
+        SiteSetting::set('gumroad_product_id', 'mrshort-ads', 'withdraw');
+        SiteSetting::set('gumroad_access_token', '', 'withdraw');
+
+        // Partial Gumroad config (product_id without access_token) must report unconfigured so production webhooks never fail
+        $this->assertFalse(app(GumroadService::class)->isConfigured());
+
+        SiteSetting::set('gumroad_access_token', 'gumroad-secret-token', 'withdraw');
+        $this->assertTrue(app(GumroadService::class)->isConfigured());
+
+        // Reset external gateways to unconfigured and test user with $15 balance whose cost rises to $42
+        SiteSetting::set('gumroad_product_id', '', 'withdraw');
+        SiteSetting::set('gumroad_access_token', '', 'withdraw');
+
+        $us = Country::create(['name' => 'United States', 'iso_code' => 'US']);
+        CpmRate::create(['country_id' => $us->id, 'publisher_rate' => 10.00, 'advertiser_rate' => 14.00]);
+
+        $advertiser = User::factory()->create(['earnings' => 15.00, 'link_earnings' => 15.00]);
+        $this->actingAs($advertiser);
+
+        Livewire::test(CreateAdCampaign::class)
+            ->assertSet('payment_method', 'balance')
+            ->set('selectedCountries', ['US'])
+            ->set('desired_clicks', 3000)
+            // Cost is now $42.00 (> $15.00 balance), so payment_method automatically falls back from disabled 'balance' to 'bank_transfer'
+            ->assertSet('payment_method', 'bank_transfer')
+            // Forcing 'balance' when insufficient must block openConfirmationModal instead of opening an unpayable modal
+            ->set('name', 'High Tier Campaign')
+            ->set('popup_url', 'https://example.com/offer')
+            ->set('payment_method', 'balance')
+            ->call('openConfirmationModal')
+            ->assertHasErrors(['payment_method'])
+            ->assertSet('showConfirmModal', false);
+    }
+
+    public function test_livewire_no_referer_snapshot_locale_feedback_localization_and_cookie_banner(): void
+    {
+        $middleware = app(SetPublicLocale::class);
+        $localeService = app(SeoLocaleService::class);
+
+        // 1. Browser stripping Referer still resolves 'ar' statelessly from Livewire v3 snapshot.memo.path
+        $snapshot = json_encode([
+            'data' => [],
+            'memo' => ['id' => 'lw1', 'name' => 'feedback.feedback-board', 'path' => 'ar/feedback', 'locale' => 'ar'],
+            'checksum' => 'stub',
+        ]);
+        $noRefererReq = Request::create('/livewire/update', 'POST', [
+            'components' => [['snapshot' => $snapshot]],
+        ]);
+        $middleware->handle($noRefererReq, fn () => response('ok'));
+        $this->assertSame('ar', app()->getLocale());
+
+        // 2. SeoLocaleService::localizedCurrentUrl during /livewire/update never emits /livewire/update
+        app()->instance('request', $noRefererReq);
+        $this->assertStringEndsWith('/tr/feedback', $localeService->localizedCurrentUrl('tr'));
+        $this->assertStringNotContainsString('/livewire/update', $localeService->localizedCurrentUrl('es'));
+
+        // 3. FeedbackCreate::save() preserves active locale prefix when redirecting to created suggestion
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        app()->setLocale('tr');
+
+        Livewire::test(FeedbackCreate::class)
+            ->set('title', 'Papara Otomatik Çekim Özelliği')
+            ->set('description', 'Papara çekimleri için otomatik bakiye eşiği belirlenebilsin.')
+            ->call('save')
+            ->assertRedirect('/tr/feedback/papara-otomatik-cekim-ozelligi');
+
+        // 4. /ar/feedback and /tr/feedback/roadmap render native localized UI & localized cookie banner without English leaks
+        SiteSetting::set('display_cookie_notification', '1', 'general');
+
+        $arBoard = $this->get('/ar/feedback');
+        $arBoard->assertOk();
+        $arBoard->assertSee('المقترحات والملاحظات');
+        $arBoard->assertSee('اقترح ميزة جديدة');
+        $arBoard->assertSee('سياسة ملفات الارتباط');
+        $arBoard->assertSee('/ar/cookie-policy', false);
+        $arBoard->assertDontSee('Suggest a Feature');
+
+        $trRoadmap = $this->get('/tr/feedback/roadmap');
+        $trRoadmap->assertOk();
+        $trRoadmap->assertSee('Ürün Yol Haritası');
+        $trRoadmap->assertSee('Planlandı');
+        $trRoadmap->assertDontSee('Product Roadmap');
+    }
+
+    public function test_arabic_autopilot_uses_semantic_slug_localized_cluster_labels_and_parent_post_sitemap_hreflang(): void
+    {
+        $author = User::factory()->create(['is_admin' => true]);
+        SiteSetting::set('seo_ai_provider', 'litellm_openai', 'seo');
+        SiteSetting::set('seo_ai_base_url', 'https://mock-llm.test/v1', 'seo');
+        SiteSetting::set('seo_ai_api_key', 'test-key-123', 'seo');
+        SiteSetting::set('seo_ai_models', 'claude-sonnet-5', 'seo');
+
+        $arSegA = implode(' ', array_map(fn ($i) => "الخطوة العملية رقم {$i}: يمكن للناشرين تحقيق عوائد يومية مرتفعة عبر اختصار الروابط ومشاركتها في قنوات تيليجرام مع تتبع فوري.", range(1, 22)));
+        $arSegB = implode(' ', array_map(fn ($i) => "استراتيجية النمو رقم {$i}: تساعد مستويات العضوية ومكافآت الزيارات المحققة على رفع متوسط الدخل الشهري وسحب الأرباح بسرعة.", range(1, 22)));
+        $arabicHtml = '<div class="p-5 rounded-xl bg-white/5 border border-white/10 mb-6"><strong>ملخص:</strong> دليل الربح من الروابط المختصرة.</div>'
+            . '<h2>كيف تعمل معدلات الدفع لكل ألف ظهور في الدول العربية والعالمية</h2><p>' . $arSegA . '</p>'
+            . '<h2>مضاعفة الأرباح عبر مكافآت تيليجرام ومستويات العضوية</h2><p>' . $arSegB . '</p>'
+            . '<table><thead><tr><th>الميزة</th><th>القيمة</th></tr></thead><tbody><tr><td>الحد الأدنى</td><td>$5.00</td></tr></tbody></table>'
+            . '<ul><li>راجع <a href="/ar/payout-rates">أسعار الدفع</a></li><li>احسب أرباحك عبر <a href="/ar/cpm-calculator">حاسبة الأرباح</a></li></ul>'
+            . '<h2>الأسئلة الشائعة حول السحب الفوري</h2><h3>ما هو الحد الأدنى للسحب في المنصة؟</h3><p>يمكنك سحب أرباحك فور الوصول إلى خمسة دولارات بدون أي عمولة.</p>';
+
+        $overlongArabicTitle = 'كيفية الربح من اختصار الروابط في عام 2026 عبر قنوات تيليجرام والمدونات خطوة بخطوة للمبتدئين';
+        $overlongArabicDesc = 'تعرف بالتفصيل على كيفية الربح من اختصار الروابط في عام 2026 باستخدام أعلى معدلات الدفع لكل ألف ظهور ومكافأة تيليجرام الإضافية والسحب الفوري عبر العملات الرقمية بدون عمولة.';
+
+        $submittedUrls = [];
+        Http::fake([
+            'https://mock-llm.test/v1/chat/completions' => Http::response([
+                'choices' => [[
+                    'message' => [
+                        'content' => json_encode([
+                            'title' => $overlongArabicTitle,
+                            'slug' => 'الربح-من-اختصار-الروابط',
+                            'excerpt' => 'دليل شامل للربح من اختصار الروابط مع سحب فوري.',
+                            'meta_description' => $overlongArabicDesc,
+                            'keywords' => 'الربح من اختصار الروابط, mrshort',
+                            'category' => 'Monetization Guides',
+                            'content_html' => $arabicHtml,
+                        ], JSON_UNESCAPED_UNICODE),
+                    ],
+                ]],
+            ], 200),
+            'https://api.indexnow.org/*' => function ($request) use (&$submittedUrls) {
+                $submittedUrls = (array) data_get($request->data(), 'urlList', []);
+                return Http::response(['ok' => true], 200);
+            },
+        ]);
+
+        $autopilot = app(SeoBlogAutopilotService::class);
+        $log = $autopilot->runAutonomousPublish(null, null, true, 'ar');
+        $this->assertSame('OK', $log->status, $log->summary ?? '');
+
+        $arPost = BlogPost::findOrFail($log->blog_post_id);
+        $this->assertSame('ar', $arPost->locale);
+        // Non-Latin AI slug resolves to a clean ASCII slug (and empty transliteration falls back to topic_key instead of guide-timestamp)
+        $this->assertMatchesRegularExpression('/^[a-z0-9-]+$/', $arPost->slug);
+        $this->assertStringNotContainsString('guide-20', $arPost->slug);
+        $refSlug = new \ReflectionMethod(SeoBlogAutopilotService::class, 'uniqueSlug');
+        $refSlug->setAccessible(true);
+        $this->assertSame('how-to-earn-money-with-short-links', $refSlug->invoke($autopilot, '???', 'ar', 'how-to-earn-money-with-short-links'));
+        // Over-length AI title & meta description were trimmed cleanly on word boundaries into audit-compliant range
+        $this->assertLessThanOrEqual(68, mb_strlen($arPost->title, 'UTF-8'));
+        $this->assertLessThanOrEqual(165, mb_strlen((string) ($arPost->meta_tags['description'] ?? ''), 'UTF-8'));
+        // Cluster callout links use Arabic labels instead of hardcoded English labels
+        $this->assertStringContainsString('أفضل بدائل مواقع اختصار الروابط الربحية', $arPost->content);
+        $this->assertNotEmpty($arPost->faq_json);
+
+        // Link an English parent post via parent_post_id (without translation_group_id) and verify blogs.xml hreflang parity
+        $cat = BlogCategory::firstOrFail();
+        $enParent = BlogPost::create([
+            'category_id' => $cat->id,
+            'author_id' => $author->id,
+            'locale' => 'en',
+            'title' => 'Parent English Guide for Hreflang Sitemap Check',
+            'slug' => 'parent-english-guide-hreflang-check',
+            'excerpt' => 'Complete English parent guide verifying XML and HTML hreflang parity across linked translations on MRShort with live CPM payout strategies.',
+            'meta_tags' => ['description' => 'Complete English parent guide verifying XML and HTML hreflang parity across linked translations on MRShort with live CPM payout strategies.'],
+            'content' => '<p>' . str_repeat('Detailed English publisher monetization guide content with actionable steps. ', 60) . '</p>',
+            'featured_image' => '/images/blog-assets/mrshort-dashboard.png',
+            'cluster_key' => 'cpm-payout-optimization',
+            'topic_key' => 'parent-en-hreflang-check',
+            'faq_json' => [['question' => 'Is hreflang synced?', 'answer' => 'Yes across both HTML head and XML sitemaps.']],
+            'is_published' => true,
+            'published_at' => now(),
+        ]);
+        $trChild = BlogPost::create([
+            'category_id' => $cat->id,
+            'author_id' => $author->id,
+            'locale' => 'tr',
+            'parent_post_id' => $enParent->id,
+            'title' => 'Türkçe Çeviri Rehberi Sitemap Hreflang Kontrolü',
+            'slug' => 'turkce-ceviri-rehberi-hreflang-kontrolu',
+            'excerpt' => 'XML site haritası ve HTML hreflang uyumluluğunu doğrulayan kapsamlı Türkçe yayıncı rehberi.',
+            'meta_tags' => ['description' => 'XML site haritası ve HTML hreflang uyumluluğunu doğrulayan kapsamlı Türkçe yayıncı rehberi ve ödeme stratejileri.'],
+            'content' => '<p>' . str_repeat('Detaylı Türkçe link kısaltma ve yayıncı gelir optimizasyonu rehberi içeriği. ', 60) . '</p>',
+            'featured_image' => '/images/blog-assets/mrshort-dashboard.png',
+            'cluster_key' => 'cpm-payout-optimization',
+            'topic_key' => 'child-tr-hreflang-check',
+            'faq_json' => [['question' => 'Hreflang uyumlu mu?', 'answer' => 'Evet hem HTML hem XML site haritasında tam uyumludur.']],
+            'is_published' => true,
+            'published_at' => now(),
+        ]);
+
+        SeoSitemapService::forgetCaches();
+        $blogsXml = $this->get('/sitemaps/blogs.xml')->assertOk()->getContent();
+        $this->assertStringContainsString('hreflang="tr" href="' . url('/tr/blog/' . $trChild->slug) . '"', $blogsXml);
+        $this->assertStringContainsString('hreflang="en" href="' . url('/blog/' . $enParent->slug) . '"', $blogsXml);
+
+        // Run seo:audit with English, Turkish, and Arabic posts published -> must score 100/100 with 0 open issues!
+        $this->artisan('seo:audit')->assertExitCode(0);
+        $latestAudit = SeoAuditRun::latest('id')->firstOrFail();
+        $this->assertSame(100, $latestAudit->overall_score, json_encode($latestAudit->issues));
+        $this->assertSame(0, $latestAudit->open_issues_count, json_encode($latestAudit->issues));
     }
 }

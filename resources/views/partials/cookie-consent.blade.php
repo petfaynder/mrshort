@@ -1,20 +1,25 @@
 @once
 @if(setting('display_cookie_notification', true))
-<div id="mrshort-cookie-banner" class="hidden fixed bottom-0 inset-x-0 z-50 p-4 sm:p-5 pointer-events-none" role="region" aria-label="Cookie consent">
+@php
+    $cookieLocaleService = app(\App\Services\Seo\SeoLocaleService::class);
+    $cookiePolicyUrl = $cookieLocaleService->localizedUrl('cookie.policy');
+@endphp
+<div id="mrshort-cookie-banner" class="hidden fixed bottom-0 inset-x-0 z-50 p-4 sm:p-5 pointer-events-none" role="region" aria-label="{{ __('seo.footer.cookie_policy') }}">
     <div class="max-w-5xl mx-auto bg-gray-900/95 backdrop-blur-md border border-white/10 rounded-2xl p-4 sm:p-5 shadow-2xl pointer-events-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div class="flex items-start gap-3 text-sm text-gray-300 leading-relaxed">
             <span class="material-symbols-outlined text-cyan-400 shrink-0 mt-0.5">cookie</span>
             <p>
-                We use cookies to keep sessions secure, prevent fraud, and improve your monetization experience.
-                Read our <a href="{{ url('/cookie-policy') }}" class="text-cyan-400 hover:text-cyan-300 underline font-medium">Cookie Policy</a> for details.
+                {{ __('seo.cookie_banner.message') }}
+                <a href="{{ $cookiePolicyUrl }}" class="text-cyan-400 hover:text-cyan-300 underline font-medium">{{ __('seo.cookie_banner.policy_link') }}</a>
+                {{ __('seo.cookie_banner.message_suffix') }}
             </p>
         </div>
         <div class="flex items-center gap-2.5 w-full md:w-auto shrink-0 justify-end">
             <button type="button" data-cookie-choice="essential" class="px-4 py-2 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-gray-200 text-xs sm:text-sm font-medium transition-colors cursor-pointer">
-                Essential Only
+                {{ __('seo.cookie_banner.essential_only') }}
             </button>
             <button type="button" data-cookie-choice="all" class="px-5 py-2 rounded-xl bg-gradient-to-r from-[#00BFFF] to-[#FF00FF] hover:opacity-90 text-white text-xs sm:text-sm font-bold transition-opacity cursor-pointer">
-                Accept All
+                {{ __('seo.cookie_banner.accept_all') }}
             </button>
         </div>
     </div>

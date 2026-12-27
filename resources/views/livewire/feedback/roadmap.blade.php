@@ -4,27 +4,27 @@
     $feedbackIndexUrl = $localeService->localizedUrl('feedback.index');
     $roadmapColumns = [
         [
-            'title' => 'Planned',
+            'title' => __('seo.feedback_ui.status_planned'),
             'dot' => 'bg-blue-500',
             'badge' => 'bg-blue-500/15 text-blue-500 dark:text-blue-400',
             'emptyIcon' => 'event_note',
-            'emptyText' => 'No planned items queued right now. Vote on ideas to move them onto our roadmap!',
+            'emptyText' => __('seo.feedback_ui.planned_empty'),
             'items' => $plannedPosts ?? collect(),
         ],
         [
-            'title' => 'In Progress',
+            'title' => __('seo.feedback_ui.status_in_progress'),
             'dot' => 'bg-amber-500',
             'badge' => 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
             'emptyIcon' => 'construction',
-            'emptyText' => 'No active sprint items published at the moment. Check back soon!',
+            'emptyText' => __('seo.feedback_ui.in_progress_empty'),
             'items' => $inProgressPosts ?? collect(),
         ],
         [
-            'title' => 'Shipped',
+            'title' => __('seo.feedback_ui.status_shipped'),
             'dot' => 'bg-emerald-500',
             'badge' => 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
             'emptyIcon' => 'verified',
-            'emptyText' => 'Recently completed community features will appear here once shipped.',
+            'emptyText' => __('seo.feedback_ui.completed_empty'),
             'items' => $completedPosts ?? collect(),
         ],
     ];
@@ -34,14 +34,14 @@
         <!-- Header -->
         <div class="text-center mb-12">
             <h1 class="text-3xl sm:text-4xl font-bold text-heading-light dark:text-heading-dark mb-3">
-                🗺️ Product Roadmap
+                🗺️ {{ __('seo.feedback_ui.roadmap_title') }}
             </h1>
             <p class="text-lg text-text-light dark:text-text-dark max-w-2xl mx-auto">
-                Track what our engineering team is planning, building, and shipping for {{ $siteName }} publishers.
+                {{ __('seo.feedback_ui.roadmap_subtitle', ['site' => $siteName]) }}
             </p>
             <a href="{{ $feedbackIndexUrl }}" class="inline-flex items-center gap-2 mt-4 text-primary hover:underline text-sm font-medium">
-                <span class="material-symbols-outlined text-lg">arrow_back</span>
-                Back to Feedback Board
+                <span class="material-symbols-outlined text-lg rtl:rotate-180">arrow_back</span>
+                {{ __('seo.feedback_ui.back_to_feedback') }}
             </a>
         </div>
 
@@ -61,7 +61,7 @@
                             <a href="{{ $localeService->localizedUrl('feedback.show', ['slug' => $item->slug]) }}" class="block p-3.5 rounded-xl bg-background-light dark:bg-background-dark border border-border-light dark:border-border-dark hover:border-primary transition-colors">
                                 <p class="text-sm font-semibold text-heading-light dark:text-heading-dark">{{ $item->title }}</p>
                                 <div class="flex items-center justify-between mt-2 text-xs text-text-light dark:text-text-dark">
-                                    <span>▲ {{ $item->vote_count }} {{ \Illuminate\Support\Str::plural('vote', $item->vote_count) }}</span>
+                                    <span>▲ {{ $item->vote_count }} {{ $localeService->currentLocale() === 'en' ? \Illuminate\Support\Str::plural('vote', $item->vote_count) : __('seo.feedback_ui.votes_label') }}</span>
                                     <span>💬 {{ $item->comment_count ?? 0 }}</span>
                                 </div>
                             </a>
@@ -83,21 +83,21 @@
             </div>
 
             <h2 class="text-2xl font-bold text-heading-light dark:text-heading-dark mb-3">
-                Our Roadmap is Shaped by You
+                {{ __('seo.feedback_ui.shaped_by_you_title') }}
             </h2>
 
             <p class="text-base text-text-light dark:text-text-dark max-w-xl mx-auto mb-6 leading-relaxed">
-                The most upvoted publisher requests move directly into our active development sprints.
+                {{ __('seo.feedback_ui.shaped_by_you_desc') }}
             </p>
 
             <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
                 <a href="{{ $feedbackIndexUrl }}" class="inline-flex items-center gap-2 bg-gradient-to-r from-blue-500 to-indigo-600 text-white font-semibold px-6 py-3 rounded-xl hover:shadow-lg transition-all duration-200 hover:scale-105">
                     <span class="material-symbols-outlined">lightbulb</span>
-                    Submit Your Ideas
+                    {{ __('seo.feedback_ui.submit_ideas_cta') }}
                 </a>
                 <a href="{{ $feedbackIndexUrl }}?sort=popular" class="inline-flex items-center gap-2 bg-gray-100 dark:bg-gray-700 text-heading-light dark:text-heading-dark font-semibold px-6 py-3 rounded-xl hover:bg-gray-200 dark:hover:bg-gray-600 transition-all duration-200">
                     <span class="material-symbols-outlined">trending_up</span>
-                    View Top Requests
+                    {{ __('seo.feedback_ui.top_requests_cta') }}
                 </a>
             </div>
         </div>

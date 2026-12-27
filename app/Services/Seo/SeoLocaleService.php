@@ -184,8 +184,25 @@ class SeoLocaleService
             $target = $this->defaultLocale();
         }
 
-        $route = request()->route();
+        $req = request();
+        $reqPath = '/' . ltrim((string) $req->getPathInfo(), '/');
+        $route = $req->route();
         $routeName = $route?->getName();
+
+        if (
+            $reqPath === '/livewire'
+            || str_starts_with($reqPath, '/livewire/')
+            || ($routeName && str_starts_with($routeName, 'livewire.'))
+        ) {
+            $sourcePath = app(\App\Http\Middleware\SetPublicLocale::class)->resolveLivewireSourcePath($req) ?? '/';
+            $segments = array_values(array_filter(explode('/', $sourcePath), fn ($s) => $s !== ''));
+            if (!empty($segments) && in_array($segments[0], $this->activeLocales(), true)) {
+                array_shift($segments);
+            }
+            $cleanPath = empty($segments) ? '/' : '/' . implode('/', $segments);
+
+            return $this->localizedPath($cleanPath, $target);
+        }
 
         if ($routeName) {
             $baseRoute = str_starts_with($routeName, 'localized.')
