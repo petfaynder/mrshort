@@ -73,9 +73,16 @@ class EmailService
      */
     public static function sendAdminNotification(string $type, array $data): void
     {
-        $settingKey = "notify_admin_{$type}";
-        
-        if (!self::shouldSendEmail($settingKey, false)) {
+        $defaultEnabled = in_array($type, ['contact_message', 'ticket', 'dmca'], true);
+        $rawSetting = SiteSetting::get("notify_admin_{$type}");
+        if ($rawSetting === null) {
+            $rawSetting = SiteSetting::get("notify_{$type}");
+        }
+        $shouldSend = $rawSetting !== null
+            ? filter_var($rawSetting, FILTER_VALIDATE_BOOLEAN)
+            : $defaultEnabled;
+
+        if (!$shouldSend) {
             return;
         }
         

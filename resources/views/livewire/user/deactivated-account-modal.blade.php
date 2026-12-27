@@ -63,14 +63,13 @@
                         Dismiss (Admin)
                     </button>
                     @endif
-                    <button 
-                        wire:click="goToSupport" 
-                        type="button" 
+                    <a 
+                        href="{{ route('user.contact') }}" 
                         class="px-5 py-2.5 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2"
                     >
                         <span class="material-symbols-outlined text-lg">support_agent</span>
                         Contact Support to Appeal
-                    </button>
+                    </a>
                     <form method="POST" action="{{ route('logout') }}" class="inline">
                         @csrf
                         <button

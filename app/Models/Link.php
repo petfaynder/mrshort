@@ -55,7 +55,24 @@ class Link extends Model
 
     public static function isReservedCode(string $code): bool
     {
-        return in_array(strtolower(trim($code)), self::reservedCodes(), true);
+        $normalized = strtolower(trim($code));
+        if (in_array($normalized, self::reservedCodes(), true)) {
+            return true;
+        }
+
+        try {
+            $custom = (string) setting('reserved_aliases', '');
+            if ($custom !== '') {
+                $extra = array_filter(array_map(fn ($s) => strtolower(trim($s)), preg_split('/[\s,]+/', $custom) ?: []));
+                if (in_array($normalized, $extra, true)) {
+                    return true;
+                }
+            }
+        } catch (\Throwable $e) {
+            // Safe before migrations
+        }
+
+        return false;
     }
 
     protected static function boot()

@@ -34,17 +34,18 @@ class CpmTierResource extends Resource
         return $form
             ->schema([
                 Forms\Components\TextInput::make('name')
+                    ->label('Seviye Adı')
                     ->required()
                     ->maxLength(255)
                     ->unique(ignoreRecord: true),
                 Forms\Components\TextInput::make('publisher_cpm_rate')
-                    ->label('Default Publisher CPM Rate')
+                    ->label('Varsayılan Yayıncı CPM Oranı')
                     ->required()
                     ->numeric()
                     ->step(0.0001)
                     ->default(0.0000),
                 Forms\Components\TextInput::make('advertiser_cpm_rate')
-                    ->label('Default Advertiser CPM Rate')
+                    ->label('Varsayılan Reklamveren CPM Oranı')
                     ->required()
                     ->numeric()
                     ->step(0.0001)
@@ -57,14 +58,15 @@ class CpmTierResource extends Resource
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('name')
+                    ->label('Seviye Adı')
                     ->searchable()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('publisher_cpm_rate')
-                    ->label('Default Publisher CPM Rate')
+                    ->label('Varsayılan Yayıncı CPM Oranı')
                     ->numeric()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('advertiser_cpm_rate')
-                    ->label('Default Advertiser CPM Rate')
+                    ->label('Varsayılan Reklamveren CPM Oranı')
                     ->numeric()
                     ->sortable(),
             ])

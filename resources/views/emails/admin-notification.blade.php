@@ -30,6 +30,10 @@
                 💳 New Withdrawal Request
             @elseif($type === 'contact_message')
                 ✉️ New Contact Inquiry
+            @elseif($type === 'ticket')
+                🎫 New Support Ticket
+            @elseif($type === 'dmca')
+                ⚖️ New DMCA / Abuse Report
             @else
                 🔔 Admin Notification
             @endif
@@ -66,11 +70,11 @@
                 </div>
                 <div class="info-row">
                     <div class="label">Amount</div>
-                    <div class="value">${{ number_format($data['amount'] ?? 0, 2) }}</div>
+                    <div class="value">${{ is_numeric($data['amount'] ?? null) ? number_format((float) $data['amount'], 2) : ($data['amount'] ?? '0.00') }}</div>
                 </div>
                 <div class="info-row">
                     <div class="label">Payment Method</div>
-                    <div class="value">{{ ucfirst($data['payment_method'] ?? 'N/A') }}</div>
+                    <div class="value">{{ ucfirst($data['payment_method'] ?? $data['method'] ?? 'N/A') }}</div>
                 </div>
                 <div class="info-row">
                     <div class="label">Requested At</div>
@@ -78,7 +82,7 @@
                 </div>
             </div>
 
-            <a href="{{ url('/admin/withdraw-requests') }}" class="button">Review Requests</a>
+            <a href="{{ url('/admin/withdrawal-requests') }}" class="button">Review Requests</a>
 
         @elseif($type === 'contact_message')
             <p>A visitor sent a message via the {{ $siteName }} contact form.</p>
@@ -101,6 +105,50 @@
                     <div class="value">{{ $data['message'] ?? '' }}</div>
                 </div>
             </div>
+
+        @elseif($type === 'ticket')
+            <p>A publisher submitted a new support ticket.</p>
+            <div class="info-box">
+                <div class="info-row">
+                    <div class="label">User</div>
+                    <div class="value">{{ $data['user_name'] ?? 'N/A' }} ({{ $data['user_email'] ?? 'N/A' }})</div>
+                </div>
+                <div class="info-row">
+                    <div class="label">Subject</div>
+                    <div class="value">{{ $data['subject'] ?? 'N/A' }}</div>
+                </div>
+                <div class="info-row">
+                    <div class="label">Priority / Category</div>
+                    <div class="value">{{ ucfirst($data['priority'] ?? 'normal') }} / {{ ucfirst($data['category'] ?? 'general') }}</div>
+                </div>
+                <div class="info-row">
+                    <div class="label">Message</div>
+                    <div class="value">{{ $data['message'] ?? '' }}</div>
+                </div>
+            </div>
+            <a href="{{ url('/admin/tickets') }}" class="button">Review Support Tickets</a>
+
+        @elseif($type === 'dmca')
+            <p>A new DMCA / abuse complaint was submitted.</p>
+            <div class="info-box">
+                <div class="info-row">
+                    <div class="label">Short Code</div>
+                    <div class="value">{{ $data['link_code'] ?? 'N/A' }}</div>
+                </div>
+                <div class="info-row">
+                    <div class="label">Complaint Type</div>
+                    <div class="value">{{ ucfirst(str_replace('_', ' ', $data['complaint_type'] ?? 'other')) }}</div>
+                </div>
+                <div class="info-row">
+                    <div class="label">Reporter</div>
+                    <div class="value">{{ $data['reporter_name'] ?? 'N/A' }} ({{ $data['reporter_email'] ?? 'N/A' }})</div>
+                </div>
+                <div class="info-row">
+                    <div class="label">Details</div>
+                    <div class="value">{{ $data['description'] ?? '' }}</div>
+                </div>
+            </div>
+            <a href="{{ url('/admin/dmca-complaints') }}" class="button">Review DMCA Reports</a>
         @endif
 
         <p style="margin-top: 30px; color: #666; font-size: 12px;">This is an automated admin notification from {{ $siteName }}.</p>

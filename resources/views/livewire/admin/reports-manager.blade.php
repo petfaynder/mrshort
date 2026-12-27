@@ -15,25 +15,25 @@
         <x-filament::card>
             <div class="text-center">
                 <p class="text-3xl font-bold text-primary">{{ number_format($totalClicks) }}</p>
-                <p class="text-sm text-gray-400">Toplam Tıklama</p>
+                <p class="text-sm text-gray-500 dark:text-gray-400">Toplam Tıklama</p>
             </div>
         </x-filament::card>
         <x-filament::card>
             <div class="text-center">
                 <p class="text-3xl font-bold text-green-500">{{ number_format($humanClicks) }}</p>
-                <p class="text-sm text-gray-400">İnsan Tıklaması</p>
+                <p class="text-sm text-gray-500 dark:text-gray-400">İnsan Tıklaması</p>
             </div>
         </x-filament::card>
         <x-filament::card>
             <div class="text-center">
                 <p class="text-3xl font-bold text-red-500">{{ number_format($botClicks) }}</p>
-                <p class="text-sm text-gray-400">Bot Tıklaması</p>
+                <p class="text-sm text-gray-500 dark:text-gray-400">Bot Tıklaması</p>
             </div>
         </x-filament::card>
         <x-filament::card>
             <div class="text-center">
                 <p class="text-3xl font-bold text-yellow-500">{{ $topCountry[0] ?? '-' }}</p>
-                <p class="text-sm text-gray-400">En Çok Tıklanan Ülke</p>
+                <p class="text-sm text-gray-500 dark:text-gray-400">En Çok Tıklanan Ülke</p>
             </div>
         </x-filament::card>
     </div>
@@ -43,9 +43,9 @@
         {{-- Coğrafi Yoğunluk Haritası (Geographic Density Map) --}}
         <x-filament::card class="lg:col-span-2">
             <div class="flex justify-between items-center mb-4">
-                <h3 class="text-lg font-bold">Coğrafi Yoğunluk Haritası</h3>
+                <h3 class="text-lg font-bold text-gray-900 dark:text-white">Coğrafi Yoğunluk Haritası</h3>
                 
-                <div class="flex items-center gap-2 text-sm text-gray-400">
+                <div class="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
                     <span>Düşük</span>
                     <div class="h-3 w-32 rounded-full" style="background: linear-gradient(to right, #2c3e50, #00f2ff);"></div>
                     <span>Yüksek</span>
@@ -66,7 +66,7 @@
         </x-filament::card>
         <x-filament::card>
             <div class="flex justify-between items-center mb-4">
-                <h3 class="text-lg font-semibold">Günlük Tıklama Trendleri</h3>
+                <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Günlük Tıklama Trendleri</h3>
                 <x-filament::button wire:click="exportCsv('time_trends')" size="sm" color="gray">
                     CSV İndir
                 </x-filament::button>
@@ -89,9 +89,9 @@
             <div class="flex justify-between items-center mb-6">
                 <div class="flex items-center gap-2">
                     <span class="material-symbols-outlined text-primary">devices</span>
-                    <h3 class="text-lg font-bold text-white">Cihazlar</h3>
+                    <h3 class="text-lg font-bold text-gray-900 dark:text-white">Cihazlar</h3>
                 </div>
-                <button wire:click="exportCsv('device_types')" class="text-gray-400 hover:text-white transition">
+                <button wire:click="exportCsv('device_types')" class="text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white transition">
                     <span class="material-symbols-outlined !text-xl">download</span>
                 </button>
             </div>
@@ -100,10 +100,10 @@
                 @forelse($this->clicksByDeviceType as $device)
                 <div>
                     <div class="flex justify-between text-sm mb-1">
-                        <span class="font-medium text-gray-200">{{ $device->device_type ?? 'Diğer' }}</span>
-                        <span class="text-gray-400">{{ number_format($device->total) }}</span>
+                        <span class="font-medium text-gray-700 dark:text-gray-200">{{ $device->device_type ?? 'Diğer' }}</span>
+                        <span class="text-gray-500 dark:text-gray-400">{{ number_format($device->total) }}</span>
                     </div>
-                    <div class="w-full bg-gray-800 rounded-full h-1.5">
+                    <div class="w-full bg-gray-200 dark:bg-gray-800 rounded-full h-1.5">
                         <div class="bg-primary h-1.5 rounded-full" style="width: {{ ($device->total / $maxDevice) * 100 }}%"></div>
                     </div>
                 </div>
@@ -118,9 +118,9 @@
             <div class="flex justify-between items-center mb-6">
                 <div class="flex items-center gap-2">
                     <span class="material-symbols-outlined text-green-500">computer</span>
-                    <h3 class="text-lg font-bold text-white">İşletim Sistemleri</h3>
+                    <h3 class="text-lg font-bold text-gray-900 dark:text-white">İşletim Sistemleri</h3>
                 </div>
-                <button wire:click="exportCsv('operating_systems')" class="text-gray-400 hover:text-white transition">
+                <button wire:click="exportCsv('operating_systems')" class="text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white transition">
                     <span class="material-symbols-outlined !text-xl">download</span>
                 </button>
             </div>
@@ -129,10 +129,10 @@
                 @forelse($this->clicksByOs as $os)
                 <div>
                     <div class="flex justify-between text-sm mb-1">
-                        <span class="font-medium text-gray-200">{{ $os->os ?? 'Bilinmiyor' }}</span>
-                        <span class="text-gray-400">{{ number_format($os->total) }}</span>
+                        <span class="font-medium text-gray-700 dark:text-gray-200">{{ $os->os ?? 'Bilinmiyor' }}</span>
+                        <span class="text-gray-500 dark:text-gray-400">{{ number_format($os->total) }}</span>
                     </div>
-                    <div class="w-full bg-gray-800 rounded-full h-1.5">
+                    <div class="w-full bg-gray-200 dark:bg-gray-800 rounded-full h-1.5">
                         <div class="bg-green-500 h-1.5 rounded-full" style="width: {{ ($os->total / $maxOs) * 100 }}%"></div>
                     </div>
                 </div>
@@ -147,9 +147,9 @@
             <div class="flex justify-between items-center mb-6">
                 <div class="flex items-center gap-2">
                     <span class="material-symbols-outlined text-purple-500">public</span>
-                    <h3 class="text-lg font-bold text-white">Tarayıcılar</h3>
+                    <h3 class="text-lg font-bold text-gray-900 dark:text-white">Tarayıcılar</h3>
                 </div>
-                <button wire:click="exportCsv('browsers')" class="text-gray-400 hover:text-white transition">
+                <button wire:click="exportCsv('browsers')" class="text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white transition">
                     <span class="material-symbols-outlined !text-xl">download</span>
                 </button>
             </div>
@@ -158,10 +158,10 @@
                 @forelse($this->clicksByBrowser as $browser)
                 <div>
                     <div class="flex justify-between text-sm mb-1">
-                        <span class="font-medium text-gray-200">{{ $browser->browser ?? 'Bilinmiyor' }}</span>
-                        <span class="text-gray-400">{{ number_format($browser->total) }}</span>
+                        <span class="font-medium text-gray-700 dark:text-gray-200">{{ $browser->browser ?? 'Bilinmiyor' }}</span>
+                        <span class="text-gray-500 dark:text-gray-400">{{ number_format($browser->total) }}</span>
                     </div>
-                    <div class="w-full bg-gray-800 rounded-full h-1.5">
+                    <div class="w-full bg-gray-200 dark:bg-gray-800 rounded-full h-1.5">
                         <div class="bg-purple-500 h-1.5 rounded-full" style="width: {{ ($browser->total / $maxBrowser) * 100 }}%"></div>
                     </div>
                 </div>
@@ -179,9 +179,9 @@
             <div class="flex justify-between items-center mb-6">
                 <div class="flex items-center gap-2">
                     <span class="material-symbols-outlined text-yellow-500">link</span>
-                    <h3 class="text-lg font-bold text-white">Yönlendiren Domainler (Referrers)</h3>
+                    <h3 class="text-lg font-bold text-gray-900 dark:text-white">Yönlendiren Domainler (Referrers)</h3>
                 </div>
-                <button wire:click="exportCsv('referrers')" class="text-gray-400 hover:text-white transition">
+                <button wire:click="exportCsv('referrers')" class="text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white transition">
                     <span class="material-symbols-outlined !text-xl">download</span>
                 </button>
             </div>
@@ -190,10 +190,10 @@
                 @forelse($this->clicksByReferrer as $referrer)
                 <div>
                     <div class="flex justify-between text-sm mb-1">
-                        <span class="font-medium text-gray-200 truncate max-w-[200px]">{{ $referrer->referrer ?? 'Direkt (Katalog Dışı)' }}</span>
-                        <span class="text-gray-400">{{ number_format($referrer->total) }}</span>
+                        <span class="font-medium text-gray-700 dark:text-gray-200 truncate max-w-[200px]">{{ $referrer->referrer ?? 'Direkt (Katalog Dışı)' }}</span>
+                        <span class="text-gray-500 dark:text-gray-400">{{ number_format($referrer->total) }}</span>
                     </div>
-                    <div class="w-full bg-gray-800 rounded-full h-1.5">
+                    <div class="w-full bg-gray-200 dark:bg-gray-800 rounded-full h-1.5">
                         <div class="bg-yellow-500 h-1.5 rounded-full" style="width: {{ ($referrer->total / $maxRef) * 100 }}%"></div>
                     </div>
                 </div>
@@ -208,9 +208,9 @@
             <div class="flex justify-between items-center mb-6">
                 <div class="flex items-center gap-2">
                     <span class="material-symbols-outlined text-blue-400">flag</span>
-                    <h3 class="text-lg font-bold text-white">Top 10 Ülke</h3>
+                    <h3 class="text-lg font-bold text-gray-900 dark:text-white">Top 10 Ülke</h3>
                 </div>
-                <button wire:click="exportCsv('countries_table')" class="text-gray-400 hover:text-white transition">
+                <button wire:click="exportCsv('countries_table')" class="text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white transition">
                     <span class="material-symbols-outlined !text-xl">download</span>
                 </button>
             </div>
@@ -226,11 +226,11 @@
                             @if($country[0] && $country[0] !== 'Bilinmiyor')
                                 <span class="fi fi-{{ strtolower(substr($country[0], 0, 2)) }}"></span>
                             @endif
-                            <span class="font-medium text-gray-200">{{ $country[0] ?? 'Bilinmiyor' }}</span>
+                            <span class="font-medium text-gray-700 dark:text-gray-200">{{ $country[0] ?? 'Bilinmiyor' }}</span>
                         </div>
-                        <span class="text-gray-400">{{ number_format($country[1]) }}</span>
+                        <span class="text-gray-500 dark:text-gray-400">{{ number_format($country[1]) }}</span>
                     </div>
-                    <div class="w-full bg-gray-800 rounded-full h-1.5">
+                    <div class="w-full bg-gray-200 dark:bg-gray-800 rounded-full h-1.5">
                         <div class="bg-blue-400 h-1.5 rounded-full" style="width: {{ ($country[1] / $maxCountry) * 100 }}%"></div>
                     </div>
                 </div>
@@ -244,26 +244,26 @@
     {{-- Linklere Göre Tıklamalar --}}
     <x-filament::card class="mb-6">
         <div class="flex justify-between items-center mb-4">
-            <h3 class="text-lg font-semibold">Linklere Göre Tıklamalar</h3>
+            <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Linklere Göre Tıklamalar</h3>
             <x-filament::button wire:click="exportCsv('links')" size="sm" color="gray">
-                CSV Export
+                CSV İndir
             </x-filament::button>
         </div>
         <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-700">
+            <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                 <thead>
                     <tr>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase">Kısa Link</th>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase">Orijinal URL</th>
-                        <th class="px-4 py-3 text-right text-xs font-medium text-gray-400 uppercase">Tıklama</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Kısa Link</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Orijinal URL</th>
+                        <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Tıklama</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-700">
+                <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
                     @forelse($this->clicksByLink as $link)
                     <tr>
                         <td class="px-4 py-3 text-sm text-primary">{{ $link['short_link'] }}</td>
-                        <td class="px-4 py-3 text-sm text-gray-300 truncate max-w-xs">{{ Str::limit($link['original_url'], 50) }}</td>
-                        <td class="px-4 py-3 text-sm text-right font-semibold">{{ number_format($link['total_clicks']) }}</td>
+                        <td class="px-4 py-3 text-sm text-gray-700 dark:text-gray-200 truncate max-w-xs">{{ Str::limit($link['original_url'], 50) }}</td>
+                        <td class="px-4 py-3 text-sm text-right font-semibold text-gray-900 dark:text-white">{{ number_format($link['total_clicks']) }}</td>
                     </tr>
                     @empty
                     <tr>
@@ -463,13 +463,13 @@
                 // Add series
                 let series = chart.series.push(
                     am5xy.SmoothedXLineSeries.new(this.root, {
-                        name: "Clicks",
+                        name: "Tıklama",
                         xAxis: xAxis,
                         yAxis: yAxis,
                         valueYField: "value",
                         valueXField: "date",
                         tooltip: am5.Tooltip.new(this.root, {
-                            labelText: "{valueY} clicks"
+                            labelText: "{valueY} tıklama"
                         }),
                         tension: 0.4
                     })

@@ -3,7 +3,6 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Clusters\Gamification;
-
 use App\Filament\Resources\TeamResource\Pages;
 use App\Filament\Resources\TeamResource\RelationManagers;
 use App\Models\Team;
@@ -20,6 +19,8 @@ class TeamResource extends Resource
     protected static ?string $navigationIcon = 'heroicon-o-user-group';
     protected static ?string $cluster = Gamification::class;
     protected static ?string $navigationLabel = 'Takımlar';
+    protected static ?string $modelLabel = 'Takım';
+    protected static ?string $pluralModelLabel = 'Takımlar';
     protected static ?int $navigationSort = 11;
 
     public static function form(Form $form): Form
@@ -157,5 +158,3 @@ class TeamResource extends Resource
         ];
     }
 }
-
-

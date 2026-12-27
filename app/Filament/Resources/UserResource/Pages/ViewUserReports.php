@@ -22,29 +22,35 @@ class ViewUserReports extends Page
         $this->user = User::findOrFail($record);
     }
 
+    public function getTitle(): string
+    {
+        return $this->user ? "Raporlar: {$this->user->name}" : 'Kullanıcı Raporları';
+    }
+
     public function getHeading(): string
     {
-        return $this->user ? "Reports: {$this->user->name} (#{$this->user->id})" : 'User Reports';
+        return $this->user ? "Raporlar: {$this->user->name}" : 'Kullanıcı Raporları';
     }
 
     protected function getHeaderActions(): array
     {
         return [
             Action::make('back_to_user')
-                ->label('Back to User')
+                ->label('Kullanıcıya Dön')
                 ->icon('heroicon-o-arrow-left')
                 ->color('gray')
                 ->url(fn () => UserResource::getUrl('edit', ['record' => $this->record])),
 
             Action::make('send_warning')
-                ->label('Send Warning')
+                ->label('Uyarı Gönder')
                 ->icon('heroicon-o-exclamation-triangle')
                 ->color('warning')
                 ->form([
                     \Filament\Forms\Components\Textarea::make('warning_message')
-                        ->label('Warning Message')
+                        ->label('Uyarı Mesajı')
                         ->required()
                         ->rows(4)
+                        ->default('Your account has been flagged for suspicious activity. Please review our Terms of Service.')
                         ->placeholder('Your account has been flagged for suspicious activity...'),
                 ])
                 ->action(function (array $data): void {
@@ -59,12 +65,12 @@ class ViewUserReports extends Page
                         ]);
                     }
                     \Filament\Notifications\Notification::make()
-                        ->title('Warning sent to user')
+                        ->title('Kullanıcıya uyarı gönderildi')
                         ->success()
                         ->send();
                 })
-                ->modalHeading('Send Warning to User')
-                ->modalDescription('This will create a high-priority support ticket visible to the user.'),
+                ->modalHeading('Kullanıcıya Uyarı Gönder')
+                ->modalDescription('Bu işlem kullanıcıya yüksek öncelikli bir destek bildirimi oluşturur.'),
 
             Action::make('deactivate_user')
                 ->label('Kullanıcıyı Askıya Al')

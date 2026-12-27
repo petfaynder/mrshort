@@ -376,25 +376,91 @@
         </div>
     </main>
 
-    @push('scripts')
-    <script src="https://cdn.amcharts.com/lib/5/index.js"></script>
-    <script src="https://cdn.amcharts.com/lib/5/map.js"></script>
-    <script src="https://cdn.amcharts.com/lib/5/geodata/worldLow.js"></script>
-    <script src="https://cdn.amcharts.com/lib/5/themes/Animated.js"></script>
-
+    <div wire:ignore>
     <script>
     (function() {
         var clicksData = @json($clicksByCountryChartData);
         var mapRoot = null;
         var mapChart = null;
         var mapPolygonSeries = null;
+        var maxRetries = 40;
+        var retryCount = 0;
+
+        function ensureAmChartsLoaded(callback) {
+            if (
+                typeof am5 !== 'undefined' &&
+                typeof am5map !== 'undefined' &&
+                typeof am5geodata_worldLow !== 'undefined' &&
+                typeof am5themes_Animated !== 'undefined'
+            ) {
+                callback();
+                return;
+            }
+
+            window.__amCharts5Callbacks = window.__amCharts5Callbacks || [];
+            window.__amCharts5Callbacks.push(callback);
+
+            if (window.__amCharts5Loading) {
+                return;
+            }
+            window.__amCharts5Loading = true;
+
+            var scripts = [
+                { src: 'https://cdn.amcharts.com/lib/5/index.js', ready: function () { return typeof am5 !== 'undefined'; } },
+                { src: 'https://cdn.amcharts.com/lib/5/map.js', ready: function () { return typeof am5map !== 'undefined'; } },
+                { src: 'https://cdn.amcharts.com/lib/5/geodata/worldLow.js', ready: function () { return typeof am5geodata_worldLow !== 'undefined'; } },
+                { src: 'https://cdn.amcharts.com/lib/5/themes/Animated.js', ready: function () { return typeof am5themes_Animated !== 'undefined'; } }
+            ];
+
+            function loadNext(index) {
+                if (index >= scripts.length) {
+                    window.__amCharts5Loading = false;
+                    var cbs = window.__amCharts5Callbacks.splice(0);
+                    for (var i = 0; i < cbs.length; i++) {
+                        try { cbs[i](); } catch (err) { console.error(err); }
+                    }
+                    return;
+                }
+                if (scripts[index].ready()) {
+                    loadNext(index + 1);
+                    return;
+                }
+                var existing = document.querySelector('script[src="' + scripts[index].src + '"]');
+                if (existing) {
+                    existing.addEventListener('load', function () { loadNext(index + 1); }, { once: true });
+                    existing.addEventListener('error', function () { window.__amCharts5Loading = false; }, { once: true });
+                    return;
+                }
+                var tag = document.createElement('script');
+                tag.src = scripts[index].src;
+                tag.async = false;
+                tag.onload = function () { loadNext(index + 1); };
+                tag.onerror = function () {
+                    window.__amCharts5Loading = false;
+                    console.error('Failed to load amCharts script:', scripts[index].src);
+                };
+                document.head.appendChild(tag);
+            }
+
+            loadNext(0);
+        }
 
         function initWorldMap() {
             var el = document.getElementById('user-reports-worldmap');
-            if (!el) { setTimeout(initWorldMap, 100); return; }
+            if (!el) {
+                if (retryCount < maxRetries) {
+                    retryCount++;
+                    setTimeout(initWorldMap, 100);
+                }
+                return;
+            }
             if (typeof am5 === 'undefined' || typeof am5map === 'undefined' ||
                 typeof am5geodata_worldLow === 'undefined' || typeof am5themes_Animated === 'undefined') {
-                setTimeout(initWorldMap, 100);
+                ensureAmChartsLoaded(initWorldMap);
+                if (retryCount < maxRetries) {
+                    retryCount++;
+                    setTimeout(initWorldMap, 150);
+                }
                 return;
             }
             if (mapRoot) return;
@@ -512,7 +578,10 @@
             } catch(e) {
                 console.error('Map init error:', e);
                 el._amcharts = false;
-                setTimeout(initWorldMap, 300);
+                if (retryCount < maxRetries) {
+                    retryCount++;
+                    setTimeout(initWorldMap, 300);
+                }
             }
         }
 
@@ -535,18 +604,22 @@
             }
         }
 
-        initWorldMap();
+        ensureAmChartsLoaded(initWorldMap);
 
         document.addEventListener('livewire:navigated', function() {
             mapRoot = null;
             mapChart = null;
             mapPolygonSeries = null;
+            retryCount = 0;
             var el = document.getElementById('user-reports-worldmap');
             if (el) el._amcharts = false;
-            initWorldMap();
+            ensureAmChartsLoaded(initWorldMap);
         });
 
-        if (typeof Livewire !== 'undefined') {
+        var heatmapListenerBound = false;
+        function bindHeatmapEvents() {
+            if (heatmapListenerBound || typeof Livewire === 'undefined') return;
+            heatmapListenerBound = true;
             Livewire.on('heatmap-data-updated', function(event) {
                 var payload = Array.isArray(event) ? event[0] : event;
                 if (payload && payload.labels !== undefined) {
@@ -556,7 +629,11 @@
                 }
             });
         }
+
+        bindHeatmapEvents();
+        document.addEventListener('livewire:init', bindHeatmapEvents);
+        document.addEventListener('livewire:initialized', bindHeatmapEvents);
     })();
     </script>
-    @endpush
+    </div>
 </div>

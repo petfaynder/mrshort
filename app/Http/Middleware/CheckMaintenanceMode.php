@@ -16,9 +16,13 @@ class CheckMaintenanceMode
         'admin/*',
         'livewire/*',
         'filament/*',
+        'payment/*',
+        'up',
         'login',
         'logout',
         'register',
+        'forgot-password',
+        'reset-password/*',
     ];
 
     /**

@@ -16,6 +16,10 @@ class WithdrawalsRelationManager extends RelationManager
 
     protected static ?string $title = 'Çekim Talepleri';
 
+    protected static ?string $modelLabel = 'Çekim Talebi';
+
+    protected static ?string $pluralModelLabel = 'Çekim Talepleri';
+
     protected static ?string $icon = 'heroicon-o-banknotes';
 
     public function form(Form $form): Form
@@ -67,6 +71,14 @@ class WithdrawalsRelationManager extends RelationManager
                 Tables\Columns\TextColumn::make('status')
                     ->label('Durum')
                     ->badge()
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
+                        'pending' => 'Beklemede',
+                        'approved' => 'Onaylandı',
+                        'completed' => 'Tamamlandı',
+                        'cancelled' => 'İptal Edildi',
+                        'rejected' => 'Reddedildi',
+                        default => $state,
+                    })
                     ->color(fn (string $state): string => match ($state) {
                         'pending' => 'warning',
                         'approved' => 'info',

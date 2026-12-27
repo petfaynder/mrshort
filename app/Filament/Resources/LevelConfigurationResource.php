@@ -74,10 +74,12 @@ class LevelConfigurationResource extends Resource
                     ->label('Ödül Açıklaması')
                     ->limit(50),
                 Tables\Columns\TextColumn::make('created_at')
+                    ->label('Oluşturulma')
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('updated_at')
+                    ->label('Güncellenme')
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),

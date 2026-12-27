@@ -5,7 +5,7 @@
     <main class="w-full">
         <div class="layout-content-container flex flex-col w-full max-w-[1200px] flex-1 mx-auto">
             <div class="flex flex-wrap items-center justify-between gap-3 p-4">
-                <p class="text-slate-900 dark:text-white text-2xl sm:text-4xl font-black leading-tight tracking-[-0.033em]">Achievements Collection</p>
+                <p class="text-heading-light dark:text-white text-2xl sm:text-4xl font-black leading-tight tracking-[-0.033em]">Achievements Collection</p>
                 <livewire:user.share-link buttonLabel="Quick Share & Earn" />
             </div>
             
@@ -100,12 +100,12 @@
             <div class="p-4 mb-6">
                 <div class="flex items-center justify-between mb-4">
                     <div class="flex items-center gap-3">
-                        <span class="material-symbols-outlined text-orange-400" style="font-size: 28px;">local_fire_department</span>
-                        <h3 class="text-white text-xl font-bold">Streak Rewards</h3>
+                        <span class="material-symbols-outlined text-orange-500 dark:text-orange-400" style="font-size: 28px;">local_fire_department</span>
+                        <h3 class="text-heading-light dark:text-white text-xl font-bold">Streak Rewards</h3>
                     </div>
-                    <div class="flex items-center gap-2 bg-orange-500/20 px-4 py-2 rounded-full">
-                        <span class="material-symbols-outlined text-orange-400">whatshot</span>
-                        <span class="text-orange-400 font-bold">{{ $currentStreak }} Day Streak</span>
+                    <div class="flex items-center gap-2 bg-orange-500/15 dark:bg-orange-500/20 px-4 py-2 rounded-full">
+                        <span class="material-symbols-outlined text-orange-600 dark:text-orange-400">whatshot</span>
+                        <span class="text-orange-600 dark:text-orange-400 font-bold">{{ $currentStreak }} Day Streak</span>
                     </div>
                 </div>
                 
@@ -113,22 +113,22 @@
                     @foreach($streakMilestones as $milestone)
                         <div class="relative rounded-xl p-4 transition-all duration-300 hover:scale-105
                             {{ $milestone['claimed'] 
-                                ? 'bg-green-900/30 border border-green-500/40' 
+                                ? 'bg-emerald-50 dark:bg-green-900/30 border border-emerald-300 dark:border-green-500/40' 
                                 : ($milestone['reachable'] 
-                                    ? 'bg-orange-900/30 border-2 border-orange-500/60 shadow-lg shadow-orange-500/20' 
-                                    : 'bg-slate-800/50 border border-slate-700') }}">
+                                    ? 'bg-orange-50 dark:bg-orange-900/30 border-2 border-orange-400 dark:border-orange-500/60 shadow-lg shadow-orange-500/20' 
+                                    : 'bg-card-light dark:bg-slate-800/50 border border-border-light dark:border-slate-700') }}">
                             
                             {{-- Days Badge --}}
                             <div class="text-center mb-3">
                                 <div class="inline-flex items-center justify-center w-14 h-14 rounded-full mb-2
                                     {{ $milestone['claimed'] 
-                                        ? 'bg-green-500/20 text-green-400' 
+                                        ? 'bg-emerald-500/15 dark:bg-green-500/20 text-emerald-600 dark:text-green-400' 
                                         : ($milestone['reachable'] 
-                                            ? 'bg-orange-500/20 text-orange-400 animate-pulse' 
-                                            : 'bg-slate-700/50 text-slate-500') }}">
+                                            ? 'bg-orange-500/15 dark:bg-orange-500/20 text-orange-600 dark:text-orange-400 animate-pulse' 
+                                            : 'bg-slate-200/70 dark:bg-slate-700/50 text-slate-500') }}">
                                     <span class="text-2xl">🔥</span>
                                 </div>
-                                <div class="text-2xl font-black {{ $milestone['claimed'] ? 'text-green-400' : ($milestone['reachable'] ? 'text-orange-400' : 'text-slate-400') }}">
+                                <div class="text-2xl font-black {{ $milestone['claimed'] ? 'text-emerald-600 dark:text-green-400' : ($milestone['reachable'] ? 'text-orange-600 dark:text-orange-400' : 'text-slate-500 dark:text-slate-400') }}">
                                     {{ $milestone['days'] }}
                                 </div>
                                 <div class="text-xs text-slate-500 font-medium">DAYS</div>
@@ -136,18 +136,18 @@
                             
                             {{-- Reward Info --}}
                             <div class="text-center text-sm mb-3">
-                                <div class="text-white font-semibold">+{{ number_format($milestone['points']) }}</div>
-                                <div class="text-slate-400 text-xs">Points</div>
+                                <div class="text-heading-light dark:text-white font-semibold">+{{ number_format($milestone['points']) }}</div>
+                                <div class="text-text-light dark:text-slate-400 text-xs">Points</div>
                                 @if($milestone['bonus_type'] === 'streak_freeze')
-                                    <div class="text-cyan-400 text-xs mt-1">+{{ $milestone['bonus_value'] }} Streak Freeze 🧊</div>
+                                    <div class="text-cyan-600 dark:text-cyan-400 text-xs font-medium mt-1">+{{ $milestone['bonus_value'] }} Streak Freeze 🧊</div>
                                 @elseif($milestone['bonus_type'] === 'xp_boost')
-                                    <div class="text-purple-400 text-xs mt-1">+{{ $milestone['bonus_value'] }}% XP Boost 🚀</div>
+                                    <div class="text-purple-600 dark:text-purple-400 text-xs font-medium mt-1">+{{ $milestone['bonus_value'] }}% XP Boost 🚀</div>
                                 @endif
                             </div>
                             
                             {{-- Status / Claim Button --}}
                             @if($milestone['claimed'])
-                                <div class="flex items-center justify-center gap-1 text-green-400 text-xs font-bold">
+                                <div class="flex items-center justify-center gap-1 text-emerald-600 dark:text-green-400 text-xs font-bold">
                                     <span class="material-symbols-outlined" style="font-size: 14px;">check_circle</span>
                                     <span>Claimed</span>
                                 </div>
@@ -161,10 +161,10 @@
                                 </button>
                             @else
                                 <div class="w-full">
-                                    <div class="h-1.5 bg-slate-700 rounded-full overflow-hidden">
+                                    <div class="h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
                                         <div class="h-full bg-slate-500 transition-all duration-500" style="width: {{ $milestone['progress'] }}%"></div>
                                     </div>
-                                    <div class="text-center text-xs text-slate-500 mt-1">%{{ $milestone['progress'] }}</div>
+                                    <div class="text-center text-xs text-slate-500 mt-1">{{ $milestone['progress'] }}%</div>
                                 </div>
                             @endif
                         </div>
@@ -174,50 +174,63 @@
             @endif
                 <div class="flex flex-col gap-4 p-4">
                     <div class="flex items-center justify-between">
-                        <h3 class="text-white text-2xl font-bold tracking-tight">Special Achievement Collections</h3>
+                        <h3 class="text-heading-light dark:text-white text-2xl font-bold tracking-tight">Special Achievement Collections</h3>
                     </div>
                     @if(count($goalCollections) > 0)
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         @foreach($goalCollections as $collection)
                         @php
-                            $colorClasses = match($collection['color']) {
+                            $colorClasses = match($collection['color'] ?? '') {
                                 'primary' => ['bg' => 'bg-primary/20', 'text' => 'text-primary', 'progress' => 'bg-primary'],
-                                'green' => ['bg' => 'bg-green-500/20', 'text' => 'text-green-400', 'progress' => 'bg-green-500'],
-                                'purple' => ['bg' => 'bg-purple-500/20', 'text' => 'text-purple-400', 'progress' => 'bg-purple-500'],
-                                'yellow' => ['bg' => 'bg-yellow-500/20', 'text' => 'text-yellow-400', 'progress' => 'bg-yellow-500'],
-                                default => ['bg' => 'bg-slate-500/20', 'text' => 'text-slate-400', 'progress' => 'bg-slate-500'],
+                                'blue' => ['bg' => 'bg-blue-500/20', 'text' => 'text-blue-600 dark:text-blue-400', 'progress' => 'bg-blue-500'],
+                                'emerald' => ['bg' => 'bg-emerald-500/20', 'text' => 'text-emerald-600 dark:text-emerald-400', 'progress' => 'bg-emerald-500'],
+                                'green' => ['bg' => 'bg-green-500/20', 'text' => 'text-green-600 dark:text-green-400', 'progress' => 'bg-green-500'],
+                                'purple' => ['bg' => 'bg-purple-500/20', 'text' => 'text-purple-600 dark:text-purple-400', 'progress' => 'bg-purple-500'],
+                                'amber' => ['bg' => 'bg-amber-500/20', 'text' => 'text-amber-600 dark:text-amber-400', 'progress' => 'bg-amber-500'],
+                                'yellow' => ['bg' => 'bg-yellow-500/20', 'text' => 'text-yellow-600 dark:text-yellow-400', 'progress' => 'bg-yellow-500'],
+                                default => ['bg' => 'bg-slate-500/20', 'text' => 'text-slate-600 dark:text-slate-400', 'progress' => 'bg-slate-500'],
+                            };
+                            $collectionBorderClass = match($collection['color'] ?? '') {
+                                'blue' => 'border-blue-400',
+                                'purple' => 'border-purple-400',
+                                'amber' => 'border-amber-400',
+                                'yellow' => 'border-yellow-400',
+                                'emerald' => 'border-emerald-400',
+                                'green' => 'border-green-400',
+                                'primary' => 'border-primary',
+                                default => 'border-blue-400',
                             };
                         @endphp
-                        <div class="flex flex-col gap-4 rounded-xl border border-slate-700 bg-[#233648]/50 p-6 hover:bg-[#233648] transition-colors">
+                        <div class="flex flex-col gap-4 rounded-xl border border-border-light dark:border-slate-700 bg-card-light dark:bg-[#233648]/50 p-6 hover:bg-slate-50 dark:hover:bg-[#233648] shadow-xs transition-colors">
                             <div class="flex items-center gap-4">
                                 <div class="flex size-12 items-center justify-center rounded-lg {{ $colorClasses['bg'] }} {{ $colorClasses['text'] }}">
                                     <span class="material-symbols-outlined" style="font-size: 32px;">{{ $collection['icon'] }}</span>
                                 </div>
                                 <div class="flex-1">
-                                    <h4 class="text-lg font-bold text-white">{{ $collection['name'] }}</h4>
-                                    <p class="text-sm text-slate-400">{{ $collection['description'] }}</p>
+                                    <h4 class="text-lg font-bold text-heading-light dark:text-white">{{ $collection['name'] }}</h4>
+                                    <p class="text-sm text-text-light dark:text-slate-400">{{ $collection['description'] }}</p>
                                 </div>
                                 @if($collection['completed'] === $collection['total'])
-                                <div class="flex items-center gap-2 text-sm font-semibold text-yellow-400">
+                                <div class="flex items-center gap-2 text-sm font-semibold text-amber-600 dark:text-yellow-400">
                                     <span class="material-symbols-outlined">emoji_events</span>
                                     <span>Completed!</span>
                                 </div>
                                 @else
-                                <div class="flex items-center gap-2 text-sm font-semibold text-slate-400 opacity-60">
+                                <div class="flex items-center gap-2 text-sm font-semibold text-slate-500 dark:text-slate-400 opacity-75">
                                     <span class="material-symbols-outlined">lock</span>
                                     <span>In Progress</span>
                                 </div>
                                 @endif
                             </div>
                             <div class="flex items-center gap-3">
-                                <div class="h-2 flex-1 rounded-full bg-slate-700">
+                                <div class="h-2 flex-1 rounded-full bg-slate-200 dark:bg-slate-700">
                                     <div class="h-2 rounded-full {{ $colorClasses['progress'] }} transition-all" style="width: {{ $collection['progress'] }}%"></div>
                                 </div>
-                                <span class="text-sm font-medium text-slate-300">{{ $collection['completed'] }} / {{ $collection['total'] }}</span>
+                                <span class="text-sm font-medium text-slate-600 dark:text-slate-300">{{ $collection['completed'] }} / {{ $collection['total'] }}</span>
                             </div>
                             <div class="flex flex-wrap gap-2">
                                 @foreach($collection['goals'] as $goal)
-                                <div class="relative size-10 rounded-lg border-2 {{ $goal['completed'] ? 'border-'.$collection['color'].'-400 bg-[#233648]' : 'border-slate-600 bg-[#192532] locked-card' }}" title="{{ $goal['title'] }}">
+                                <div class="relative size-10 rounded-lg border-2 {{ $goal['completed'] ? $collectionBorderClass . ' bg-slate-50 dark:bg-[#233648]' : 'border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-[#192532] locked-card' }}" title="{{ $goal['title'] }}">
                                     <div class="flex h-full w-full items-center justify-center">
                                         @if($goal['completed'])
                                         <span class="material-symbols-outlined {{ $colorClasses['text'] }}" style="font-size: 18px;">check_circle</span>
@@ -232,7 +245,7 @@
                         @endforeach
                     </div>
                     @else
-                    <div class="text-center py-8 text-slate-400">
+                    <div class="text-center py-8 text-text-light dark:text-slate-400">
                         <span class="material-symbols-outlined mb-2" style="font-size: 48px;">collections_bookmark</span>
                         <p>No achievement collections available yet.</p>
                     </div>
@@ -242,15 +255,15 @@
                 @foreach(['all' => 'All', 'daily' => 'Daily', 'weekly' => 'Weekly', 'one_time' => 'Career', 'social' => 'Social', 'economic' => 'Economy', 'discovery' => 'Discovery'] as $categoryKey => $categoryName)
                     <div wire:click="$set('filterCategory', '{{ $categoryKey }}')"
                          class="flex h-10 shrink-0 cursor-pointer items-center justify-center gap-x-2 rounded-lg px-4
-                                {{ $filterCategory === $categoryKey ? 'bg-primary/20 border border-primary' : 'bg-[#233648] hover:bg-primary/20' }}">
-                        <span wire:loading wire:target="$set('filterCategory', '{{ $categoryKey }}')" class="material-symbols-outlined text-sm animate-spin {{ $filterCategory === $categoryKey ? 'text-primary' : 'text-slate-300' }}">progress_activity</span>
-                        <p class="{{ $filterCategory === $categoryKey ? 'text-primary text-sm font-bold' : 'text-slate-300 hover:text-white text-sm font-medium' }} leading-normal">{{ $categoryName }}</p>
+                                {{ $filterCategory === $categoryKey ? 'bg-primary/15 dark:bg-primary/20 border border-primary' : 'bg-card-light dark:bg-[#233648] border border-border-light dark:border-transparent hover:bg-primary/10 dark:hover:bg-primary/20' }}">
+                        <span wire:loading wire:target="$set('filterCategory', '{{ $categoryKey }}')" class="material-symbols-outlined text-sm animate-spin {{ $filterCategory === $categoryKey ? 'text-primary' : 'text-text-light dark:text-slate-300' }}">progress_activity</span>
+                        <p class="{{ $filterCategory === $categoryKey ? 'text-primary text-sm font-bold' : 'text-text-light dark:text-slate-300 hover:text-heading-light dark:hover:text-white text-sm font-medium' }} leading-normal">{{ $categoryName }}</p>
                     </div>
                 @endforeach
             </div>
 
             @if($goals->isEmpty())
-                <div class="p-4 text-center text-slate-400">
+                <div class="p-4 text-center text-text-light dark:text-slate-400">
                     <p>No achievements to display in this category yet.</p>
                 </div>
             @else

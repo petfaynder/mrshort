@@ -14,6 +14,10 @@ class TeamMembersRelationManager extends RelationManager
 
     protected static ?string $title = 'Takım Üyeleri';
 
+    protected static ?string $modelLabel = 'Takım Üyesi';
+
+    protected static ?string $pluralModelLabel = 'Takım Üyeleri';
+
     protected static ?string $icon = 'heroicon-o-users';
 
     public function form(Form $form): Form
@@ -49,6 +53,12 @@ class TeamMembersRelationManager extends RelationManager
                 Tables\Columns\TextColumn::make('role')
                     ->label('Rol')
                     ->badge()
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
+                        'leader' => 'Lider',
+                        'officer' => 'Yetkili',
+                        'member' => 'Üye',
+                        default => $state,
+                    })
                     ->color(fn (string $state): string => match ($state) {
                         'leader' => 'danger',
                         'officer' => 'warning',

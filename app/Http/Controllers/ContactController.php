@@ -60,6 +60,19 @@ class ContactController extends Controller
         ]);
 
         try {
+            $admins = \App\Models\User::where('is_admin', true)->where('status', 'active')->get();
+            if ($admins->isNotEmpty()) {
+                \Filament\Notifications\Notification::make()
+                    ->title('Yeni İletişim Mesajı: ' . ucfirst($validated['subject']))
+                    ->body("{$validated['name']} ({$validated['email']}): " . \Illuminate\Support\Str::limit($validated['message'], 140))
+                    ->info()
+                    ->sendToDatabase($admins);
+            }
+        } catch (\Throwable $e) {
+            // Non-blocking
+        }
+
+        try {
             EmailService::sendAdminNotification('contact_message', [
                 'name' => $validated['name'],
                 'email' => $validated['email'],

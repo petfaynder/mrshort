@@ -26,23 +26,24 @@
         if (!banner) return;
 
         function hasConsent() {
+            var localChoice = null;
             try {
-                if (window.localStorage && localStorage.getItem(STORAGE_KEY)) {
-                    return true;
+                if (window.localStorage) {
+                    localChoice = localStorage.getItem('mrshort_cookie_consent');
                 }
             } catch (e) {}
-            return document.cookie.indexOf(STORAGE_KEY + '=') !== -1 || document.cookie.indexOf('cookie_consent=') !== -1;
+            var hasCookie = document.cookie.indexOf('cookie_consent=') !== -1 || document.cookie.indexOf(STORAGE_KEY + '=') !== -1;
+            return Boolean(localChoice) || hasCookie;
         }
 
         function saveConsent(choice) {
             try {
                 if (window.localStorage) {
-                    localStorage.setItem(STORAGE_KEY, choice);
+                    localStorage.setItem('mrshort_cookie_consent', choice);
                 }
             } catch (e) {}
-            var d = new Date();
-            d.setTime(d.getTime() + (365 * 24 * 60 * 60 * 1000));
-            document.cookie = STORAGE_KEY + '=' + encodeURIComponent(choice) + ';expires=' + d.toUTCString() + ';path=/;SameSite=Lax';
+            document.cookie = 'cookie_consent=' + choice + '; path=/; max-age=31536000; SameSite=Lax';
+            document.cookie = STORAGE_KEY + '=' + encodeURIComponent(choice) + '; path=/; max-age=31536000; SameSite=Lax';
             banner.classList.add('hidden');
         }
 

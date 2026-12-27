@@ -15,14 +15,14 @@ class ReportsExporter extends Exporter
     {
         return [
             ExportColumn::make('id')->label('ID'),
-            ExportColumn::make('link.code')->label('Short Code'),
-            ExportColumn::make('country')->label('Country'),
-            ExportColumn::make('device_type')->label('Device'),
-            ExportColumn::make('os')->label('OS'),
-            ExportColumn::make('browser')->label('Browser'),
-            ExportColumn::make('cpm_rate')->label('CPM Rate'),
-            ExportColumn::make('is_bot')->label('Is Bot'),
-            ExportColumn::make('created_at')->label('Created At'),
+            ExportColumn::make('link.code')->label('Kısa Kod'),
+            ExportColumn::make('country')->label('Ülke'),
+            ExportColumn::make('device_type')->label('Cihaz'),
+            ExportColumn::make('os')->label('İşletim Sistemi'),
+            ExportColumn::make('browser')->label('Tarayıcı'),
+            ExportColumn::make('cpm_rate')->label('CPM Oranı'),
+            ExportColumn::make('is_bot')->label('Bot mu?'),
+            ExportColumn::make('created_at')->label('Tarih'),
         ];
     }
 

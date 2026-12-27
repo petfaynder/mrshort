@@ -84,7 +84,7 @@
                                             ? route('links.stats', $link->code)
                                             : url('/stats/' . $link->code);
                                     @endphp
-                                    <tr class="hover:bg-gray-50/50 dark:hover:bg-gray-900" x-data="{ copied: false }">
+                                    <tr wire:key="hidden-desktop-{{ $link->id }}" class="hover:bg-gray-50/50 dark:hover:bg-gray-900" x-data="{ copied: false }">
                                         <td class="w-4 p-4">
                                             <input wire:model.live="selectedLinks" value="{{ $link->id }}" class="form-checkbox h-4 w-4 rounded border-gray-300 bg-gray-100 text-primary dark:border-gray-600 dark:bg-gray-700" id="checkbox-{{ $link->id }}" type="checkbox"/>
                                         </td>
@@ -170,7 +170,7 @@
                                     ? route('links.stats', $link->code)
                                     : url('/stats/' . $link->code);
                             @endphp
-                            <div class="p-4" x-data="{ copied: false }">
+                            <div wire:key="hidden-mobile-{{ $link->id }}" class="p-4" x-data="{ copied: false }">
                                 <div class="flex items-start gap-3">
                                     <input wire:model.live="selectedLinks" value="{{ $link->id }}" class="form-checkbox mt-1 h-4 w-4 flex-shrink-0 rounded border-gray-300" type="checkbox"/>
                                     <div class="min-w-0 flex-1">

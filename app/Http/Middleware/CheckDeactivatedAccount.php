@@ -31,6 +31,7 @@ class CheckDeactivatedAccount
         'support',
         'ticket',
         'appeal',
+        'deactivated-account',
     ];
 
     /**

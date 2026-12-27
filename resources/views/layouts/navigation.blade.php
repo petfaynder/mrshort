@@ -22,10 +22,10 @@
                         {{ __('Hidden Links') }}
                     </x-nav-link>
                     <x-nav-link :href="route('user.ads.index')" :active="request()->routeIs('user.ads.index')">
-                        {{ __('Reklamlarım') }}
+                        {{ __('Ad Campaigns') }}
                     </x-nav-link>
                     <x-nav-link :href="route('user.ads.create')" :active="request()->routeIs('user.ads.create')">
-                        {{ __('Yeni Kampanya') }}
+                        {{ __('New Campaign') }}
                     </x-nav-link>
                 </div>
             </div>
@@ -89,10 +89,10 @@
                 {{ __('Hidden Links') }}
             </x-responsive-nav-link>
             <x-responsive-nav-link :href="route('user.ads.index')" :active="request()->routeIs('user.ads.index')">
-                {{ __('Reklamlarım') }}
+                {{ __('Ad Campaigns') }}
             </x-responsive-nav-link>
             <x-responsive-nav-link :href="route('user.ads.create')" :active="request()->routeIs('user.ads.create')">
-                {{ __('Yeni Kampanya') }}
+                {{ __('New Campaign') }}
             </x-responsive-nav-link>
         </div>
 

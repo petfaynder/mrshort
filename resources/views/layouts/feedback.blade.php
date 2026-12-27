@@ -2,24 +2,29 @@
     $siteName = setting('site_name') ?: (config('app.name') && config('app.name') !== 'Laravel' ? config('app.name') : 'MRShort');
 @endphp
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="{{ auth()->user()->theme_preference ?? 'dark' }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="{{ (auth()->user()?->theme_preference ?? 'dark') === 'dark' ? 'dark' : '' }}">
 <head>
     <meta charset="utf-8">
     <script>
-        if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-            document.documentElement.classList.add('dark');
-        } else {
-            document.documentElement.classList.remove('dark');
-        }
-        @if(auth()->check() && auth()->user()->theme_preference)
-            if ("{{ auth()->user()->theme_preference }}" === 'dark') {
-                document.documentElement.classList.add('dark');
-                localStorage.theme = 'dark';
-            } else {
-                document.documentElement.classList.remove('dark');
-                localStorage.theme = 'light';
-            }
-        @endif
+        (function () {
+            try {
+                var savedTheme = localStorage.getItem('theme');
+                var serverTheme = @json(auth()->user()?->theme_preference);
+                var effectiveTheme = savedTheme
+                    || serverTheme
+                    || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+
+                if (effectiveTheme === 'dark') {
+                    document.documentElement.classList.add('dark');
+                } else {
+                    document.documentElement.classList.remove('dark');
+                }
+
+                if (!savedTheme && serverTheme) {
+                    localStorage.setItem('theme', serverTheme);
+                }
+            } catch (e) {}
+        })();
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">

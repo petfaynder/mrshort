@@ -41,6 +41,7 @@ class AdCampaignsRelationManager extends RelationManager
                     ->label('Ödeme Durumu')
                     ->options([
                         'paid' => 'Ödendi',
+                        'pending' => 'Havale Onayı Bekliyor',
                         'unpaid' => 'Ödenmedi',
                         'failed' => 'Başarısız',
                         'refunded' => 'İade Edildi',
@@ -80,12 +81,14 @@ class AdCampaignsRelationManager extends RelationManager
                     ->badge()
                     ->formatStateUsing(fn (?string $state): string => match ($state) {
                         'paid' => 'Ödendi',
+                        'pending' => 'Havale Onayı Bekliyor',
                         'refunded' => 'İade Edildi',
                         'failed' => 'Başarısız',
                         default => 'Ödenmedi',
                     })
                     ->color(fn (?string $state): string => match ($state) {
                         'paid' => 'success',
+                        'pending' => 'warning',
                         'refunded' => 'info',
                         'failed' => 'danger',
                         default => 'warning',

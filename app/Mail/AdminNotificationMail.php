@@ -34,11 +34,14 @@ class AdminNotificationMail extends Mailable implements ShouldQueue
      */
     public function envelope(): Envelope
     {
-        $siteName = SiteSetting::get('site_name', 'MrShort');
+        $siteName = SiteSetting::get('site_name', 'MRShort');
         
         $subjects = [
             'new_user' => "[Admin] New User Registration - {$siteName}",
             'new_withdrawal' => "[Admin] New Withdrawal Request - {$siteName}",
+            'contact_message' => "[Admin] New Contact Form Inquiry - {$siteName}",
+            'ticket' => "[Admin] New Support Ticket - {$siteName}",
+            'dmca' => "[Admin] New DMCA / Abuse Complaint - {$siteName}",
         ];
         
         return new Envelope(

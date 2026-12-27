@@ -3,10 +3,8 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Clusters\Gamification;
-
 use App\Filament\Resources\SeasonResource\Pages;
 use App\Models\Season;
-use App\Models\SeasonReward;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
@@ -20,6 +18,8 @@ class SeasonResource extends Resource
     protected static ?string $navigationIcon = 'heroicon-o-trophy';
     protected static ?string $cluster = Gamification::class;
     protected static ?string $navigationLabel = 'Sezonlar & Battle Pass';
+    protected static ?string $modelLabel = 'Sezon';
+    protected static ?string $pluralModelLabel = 'Sezonlar';
     protected static ?int $navigationSort = 10;
 
     public static function form(Form $form): Form
@@ -78,6 +78,7 @@ class SeasonResource extends Resource
                 Forms\Components\Section::make('Sezon Ödülleri')
                     ->schema([
                         Forms\Components\Repeater::make('rewards')
+                            ->label('Sezon Ödülleri')
                             ->relationship()
                             ->schema([
                                 Forms\Components\Grid::make(4)
@@ -118,8 +119,8 @@ class SeasonResource extends Resource
                             ])
                             ->defaultItems(0)
                             ->collapsible()
-                            ->itemLabel(fn (array $state): ?string => 
-                                isset($state['level']) 
+                            ->itemLabel(fn (array $state): ?string =>
+                                isset($state['level'])
                                     ? 'Seviye ' . $state['level'] . ($state['is_premium'] ? ' (Premium)' : ' (Ücretsiz)')
                                     : null
                             ),
@@ -163,12 +164,12 @@ class SeasonResource extends Resource
             ->actions([
                 Tables\Actions\EditAction::make(),
                 Tables\Actions\Action::make('replicateSeason')
-                    ->label('Clone Season')
+                    ->label('Sezonu Kopyala')
                     ->icon('heroicon-o-document-duplicate')
                     ->requiresConfirmation()
                     ->action(function (Season $record) {
                         $newSeason = $record->replicate(['rewards_count']);
-                        $newSeason->name = $newSeason->name . ' (Copy)';
+                        $newSeason->name = $newSeason->name . ' (Kopya)';
                         $newSeason->is_active = false;
                         $newSeason->save();
 
@@ -177,10 +178,10 @@ class SeasonResource extends Resource
                             $newReward->season_id = $newSeason->id;
                             $newReward->save();
                         }
-                        
+
                         \Filament\Notifications\Notification::make()
-                            ->title('Season cloned successfully')
-                            ->body('Season and all rewards have been duplicated.')
+                            ->title('Sezon başarıyla kopyalandı')
+                            ->body('Sezon ve tüm ödülleri kopyalandı.')
                             ->success()
                             ->send();
                     }),
@@ -207,5 +208,3 @@ class SeasonResource extends Resource
         ];
     }
 }
-
-

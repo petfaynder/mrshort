@@ -584,6 +584,7 @@ class CampaignTemplateResource extends Resource
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('category')
+                    ->label('Kategori')
                     ->options([
                         'quick_start' => 'Hızlı Başlat',
                         'brand_awareness' => 'Marka Bilinirliği',

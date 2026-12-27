@@ -21,9 +21,9 @@ class DefaultCampaignTemplateSeeder extends Seeder
             ->toArray();
 
         $template = CampaignTemplate::create([
-            'name' => 'Varsayılan Global Reklam Akışı',
+            'name' => 'Default Global Monetization',
             'slug' => 'default-global-monetization',
-            'description' => 'Tüm ülkeler ve cihazlar için 2 adımlı standart reklam ve güvenlik geçiş şablonu.',
+            'description' => 'Standard 2-step global advertising and security transition flow for all countries and devices.',
             'category' => 'traffic_drive',
             'is_active' => true,
             'sort_order' => 1,

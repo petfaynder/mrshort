@@ -5,6 +5,16 @@
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
     <meta name="robots" content="noindex, nofollow"/>
     <title>{{ setting('site_name', config('app.name', 'MRShort')) }} — Preparing Your Link</title>
+    <script data-cfasync="false">
+        (function () {
+            try {
+                var saved = localStorage.getItem('theme');
+                if (saved === 'dark' || (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                    document.documentElement.classList.add('dark');
+                }
+            } catch (e) {}
+        })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="{{ setting('favicon_url') ?: asset('favicon.svg') }}"/>
     <link rel="alternate icon" href="{{ asset('favicon.ico') }}"/>
     @vite(['resources/css/app.css', 'resources/js/app.js'])

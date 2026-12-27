@@ -69,10 +69,12 @@ class UserRewardResource extends Resource
                     ->dateTime()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('created_at')
+                    ->label('Oluşturulma')
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('updated_at')
+                    ->label('Güncellenme')
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
@@ -97,8 +99,10 @@ class UserRewardResource extends Resource
                 Tables\Filters\Filter::make('claimed_at')
                     ->form([
                         Forms\Components\DatePicker::make('claimed_from')
+                            ->label('Talep Başlangıç Tarihi')
                             ->placeholder('Talep Başlangıç Tarihi'),
                         Forms\Components\DatePicker::make('claimed_until')
+                            ->label('Talep Bitiş Tarihi')
                             ->placeholder('Talep Bitiş Tarihi'),
                     ])
                     ->query(function (Builder $query, array $data): Builder {

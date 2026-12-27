@@ -64,13 +64,7 @@ class LinkClick extends Model
                     $activityService->recordActivity($user, 'get_clicks', 1);
 
                     if ($linkClick->country) {
-                        $countriesKey = 'daily_countries_' . $userId . '_' . now()->toDateString();
-                        $countries = cache()->get($countriesKey, []);
-                        if (!in_array($linkClick->country, $countries, true)) {
-                            $countries[] = $linkClick->country;
-                            cache()->put($countriesKey, $countries, now()->endOfDay());
-                            $activityService->recordActivity($user, 'different_countries', 1, ['country' => $linkClick->country]);
-                        }
+                        $activityService->recordActivity($user, 'different_countries', 1, ['country' => $linkClick->country]);
                     }
 
                     // Update active competition scores

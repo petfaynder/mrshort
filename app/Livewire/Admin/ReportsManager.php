@@ -172,10 +172,12 @@ class ReportsManager extends Component implements HasForms, HasTable
                     ->boolean()
                     ->sortable(),
                 TextColumn::make('created_at')
+                    ->label('Oluşturulma')
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('updated_at')
+                    ->label('Güncellenme')
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
@@ -600,7 +602,7 @@ class ReportsManager extends Component implements HasForms, HasTable
                 break;
             case 'countries_table':
                  $data = collect($this->clicksByCountryChartData);
-                 $view = 'reports.pdf.countries_table';
+                 $view = 'reports.pdf.countries';
                  $fileName = 'ulkeler_tablo_raporu.pdf';
                  break;
             case 'links':

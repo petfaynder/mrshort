@@ -97,7 +97,8 @@ class TicketManager extends Component
         $this->validate();
 
         try {
-            Auth::user()->tickets()->create([
+            $user = Auth::user();
+            $user->tickets()->create([
                 'subject'  => $this->newTicketSubject,
                 'message'  => $this->newTicketMessage,
                 'category' => $this->newTicketCategory,
@@ -106,6 +107,21 @@ class TicketManager extends Component
             ]);
             cache()->forget('admin_nav_open_tickets');
             cache()->forget('admin_exec_stats_v2');
+
+            try {
+                app(\App\Services\GamificationService::class)->updateGoalProgress($user, 'support_ticket', 1);
+            } catch (\Throwable $e) {}
+
+            try {
+                \App\Services\EmailService::sendAdminNotification('ticket', [
+                    'user_name'  => $user->name,
+                    'user_email' => $user->email,
+                    'subject'    => $this->newTicketSubject,
+                    'category'   => $this->newTicketCategory,
+                    'priority'   => $this->newTicketPriority,
+                    'message'    => $this->newTicketMessage,
+                ]);
+            } catch (\Throwable $e) {}
 
             $msg = 'Support ticket created successfully.';
             session()->flash('message', $msg);

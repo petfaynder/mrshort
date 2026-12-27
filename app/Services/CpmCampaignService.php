@@ -208,6 +208,9 @@ class CpmCampaignService
     protected function clearCpmCaches(): void
     {
         Cache::forget('public_payout_rates_v1');
+        Cache::forget('seo_live_country_cpm_rates');
+        Cache::forget('admin_country_adv_rates_map');
+        Cache::forget('seo_llms_txt_v1');
         Cache::forget('cpm_rates');
         Cache::forget('cpm_rates_all');
         Cache::forget('default_cpm_rates');
@@ -232,6 +235,8 @@ class CpmCampaignService
                     Cache::forget("cpm_rate_{$lower}");
                     Cache::forget("cpm_rate_iso_{$upper}");
                     Cache::forget("country_cpm_{$upper}");
+                    Cache::forget("geo_country_cpm:{$upper}");
+                    Cache::forget("geo_country_cpm:{$lower}");
                 }
             }
         }

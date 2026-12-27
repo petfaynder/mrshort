@@ -215,7 +215,7 @@
                                             ? route('links.stats', $link->code)
                                             : url('/stats/' . $link->code);
                                     @endphp
-                                    <tr class="hover:bg-gray-50/50 dark:hover:bg-gray-900">
+                                    <tr wire:key="link-desktop-{{ $link->id }}" class="hover:bg-gray-50/50 dark:hover:bg-gray-900">
                                         <td class="w-4 p-4">
                                             <input wire:model.live="selectedLinks" value="{{ $link->id }}" class="form-checkbox h-4 w-4 rounded border-gray-300 bg-gray-100 text-primary focus:ring-2 focus:ring-primary dark:border-gray-600 dark:bg-gray-700" id="checkbox-{{ $link->id }}" type="checkbox"/>
                                         </td>
@@ -307,7 +307,7 @@
                                         </td>
                                     </tr>
                                     @if ($showingStats === $link->id)
-                                        <tr>
+                                        <tr wire:key="link-desktop-stats-{{ $link->id }}">
                                             <td colspan="7" class="px-6 py-4 bg-gray-50/70 dark:bg-gray-900/80">
                                                 <div class="flex items-center justify-between mb-2">
                                                     <h5 class="text-sm font-bold text-gray-800 dark:text-gray-200">Last 7 Days Daily Clicks</h5>
@@ -361,7 +361,7 @@
                                     ? route('links.stats', $link->code)
                                     : url('/stats/' . $link->code);
                             @endphp
-                            <div class="p-4" x-data="{ copied: false }">
+                            <div wire:key="link-mobile-{{ $link->id }}" class="p-4" x-data="{ copied: false }">
                                 <div class="flex items-start justify-between gap-2 mb-2">
                                     <div class="flex items-center gap-2 min-w-0">
                                         <input wire:model.live="selectedLinks" value="{{ $link->id }}" class="form-checkbox h-4 w-4 flex-shrink-0 rounded border-gray-300" type="checkbox"/>

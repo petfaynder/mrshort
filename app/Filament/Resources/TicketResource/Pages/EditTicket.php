@@ -50,8 +50,8 @@ class EditTicket extends EditRecord
                 ]);
 
                 Notification::make()
-                    ->title('Destek Talebinize Yanıt Verildi')
-                    ->body("\"{$this->record->subject}\" başlıklı talebinize yeni bir yanıt gönderildi.")
+                    ->title('Support Ticket Reply')
+                    ->body("A new reply has been posted to your ticket \"{$this->record->subject}\".")
                     ->info()
                     ->sendToDatabase($this->record->user);
             }

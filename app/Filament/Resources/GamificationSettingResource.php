@@ -3,32 +3,28 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Clusters\Gamification;
-
 use App\Filament\Resources\GamificationSettingResource\Pages;
-use App\Filament\Resources\GamificationSettingResource\RelationManagers;
 use App\Models\GamificationSetting;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class GamificationSettingResource extends Resource
 {
     protected static ?string $model = GamificationSetting::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-cog-6-tooth';
-    
+
     protected static ?string $cluster = Gamification::class;
-    
+
     protected static ?string $navigationLabel = 'Ayarlar';
-    
-    protected static ?string $modelLabel = 'Gamification Ayarı';
-    
-    protected static ?string $pluralModelLabel = 'Gamification Ayarları';
-    
+
+    protected static ?string $modelLabel = 'Oyunlaştırma Ayarı';
+
+    protected static ?string $pluralModelLabel = 'Oyunlaştırma Ayarları';
+
     protected static ?int $navigationSort = 15;
 
     public static function form(Form $form): Form
@@ -67,10 +63,12 @@ class GamificationSettingResource extends Resource
                     ->label('Açıklama')
                     ->limit(50),
                 Tables\Columns\TextColumn::make('created_at')
+                    ->label('Oluşturulma')
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('updated_at')
+                    ->label('Güncellenme')
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
@@ -79,8 +77,7 @@ class GamificationSettingResource extends Resource
                 Tables\Filters\SelectFilter::make('setting_key')
                     ->options([
                         'points_to_currency_rate' => 'Puan Çevrim Kuru',
-                        'gamification_enabled' => 'Gamification Etkin',
-                        // Diğer ayar anahtarları buraya eklenebilir
+                        'gamification_enabled' => 'Oyunlaştırma Etkin',
                     ])
                     ->label('Ayar Anahtarı'),
             ])
@@ -97,9 +94,7 @@ class GamificationSettingResource extends Resource
 
     public static function getRelations(): array
     {
-        return [
-            //
-        ];
+        return [];
     }
 
     public static function getPages(): array
@@ -111,4 +106,3 @@ class GamificationSettingResource extends Resource
         ];
     }
 }
-

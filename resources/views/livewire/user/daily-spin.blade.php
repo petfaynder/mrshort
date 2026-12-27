@@ -151,15 +151,19 @@
                             <p class="text-gray-300 mb-2">Next spin available in:</p>
                             <div
                                 class="text-2xl font-bold text-yellow-400"
-                                x-data="{ seconds: {{ (int) $timeUntilNextSpin }} }"
+                                x-data="{ seconds: {{ max(0, (int) $timeUntilNextSpin) }}, timer: null }"
                                 x-init="
-                                    setInterval(() => {
-                                        if (seconds > 0) {
-                                            seconds--;
-                                        } else {
-                                            $wire.$refresh();
-                                        }
-                                    }, 1000)
+                                    if (this.seconds > 0) {
+                                        this.timer = setInterval(() => {
+                                            this.seconds--;
+                                            if (this.seconds <= 0) {
+                                                this.seconds = 0;
+                                                clearInterval(this.timer);
+                                                this.timer = null;
+                                                $wire.$refresh();
+                                            }
+                                        }, 1000);
+                                    }
                                 "
                             >
                                 <span x-text="Math.floor(seconds / 3600).toString().padStart(2, '0')"></span>:

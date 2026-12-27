@@ -3,7 +3,6 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Clusters\Gamification;
-
 use App\Filament\Resources\MysteryBoxResource\Pages;
 use App\Models\MysteryBox;
 use Filament\Forms;
@@ -77,7 +76,7 @@ class MysteryBoxResource extends Resource
                                     ->numeric()
                                     ->visible(fn ($get) => $get('type') === 'points'),
                                 Forms\Components\TextInput::make('max')
-                                    ->label('Max')
+                                    ->label('Maks')
                                     ->numeric()
                                     ->visible(fn ($get) => $get('type') === 'points'),
                                 Forms\Components\TextInput::make('value')
@@ -106,6 +105,13 @@ class MysteryBoxResource extends Resource
                 Tables\Columns\TextColumn::make('tier')
                     ->label('Seviye')
                     ->badge()
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
+                        'bronze' => 'Bronz',
+                        'silver' => 'Gümüş',
+                        'gold' => 'Altın',
+                        'diamond' => 'Elmas',
+                        default => $state,
+                    })
                     ->color(fn (string $state): string => match ($state) {
                         'bronze' => 'warning',
                         'silver' => 'gray',
@@ -122,6 +128,7 @@ class MysteryBoxResource extends Resource
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('tier')
+                    ->label('Seviye')
                     ->options([
                         'bronze' => 'Bronz',
                         'silver' => 'Gümüş',
@@ -153,5 +160,3 @@ class MysteryBoxResource extends Resource
         ];
     }
 }
-
-

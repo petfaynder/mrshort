@@ -206,17 +206,17 @@
 
 {{-- Impersonation Banner (Admin logged in as another user) --}}
 @if($isImpersonating)
-<div class="bg-amber-500 text-white py-2 px-4 text-center fixed top-0 left-0 right-0 z-50 shadow-lg h-[44px] flex items-center justify-center" style="z-index:9999">
-    <div class="flex items-center justify-center gap-2 flex-wrap text-sm">
-        <span class="material-symbols-outlined text-base">visibility</span>
-        <span class="font-medium">Logged in as: <strong>{{ Auth::user()->name }} ({{ Auth::user()->email }})</strong></span>
-        <form method="POST" action="{{ route('admin.stop-impersonation') }}" class="inline">
-            @csrf
-            <button type="submit" class="bg-white text-amber-600 px-3 py-0.5 rounded-md font-semibold hover:bg-amber-100 transition-colors text-sm cursor-pointer">
-                ← Return to Admin Panel
-            </button>
-        </form>
+<div class="bg-amber-500 text-white fixed top-0 left-0 right-0 z-50 shadow-lg h-[44px] flex items-center justify-between gap-2 px-3 sm:px-4 whitespace-nowrap" style="z-index:9999">
+    <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 text-xs sm:text-sm">
+        <span class="material-symbols-outlined text-base shrink-0">visibility</span>
+        <span class="font-medium truncate max-w-[55vw] sm:max-w-none">Logged in as: <strong>{{ Auth::user()->name }} ({{ Auth::user()->email }})</strong></span>
     </div>
+    <form method="POST" action="{{ route('admin.stop-impersonation') }}" class="inline shrink-0">
+        @csrf
+        <button type="submit" class="bg-white text-amber-600 px-2.5 sm:px-3 py-0.5 rounded-md font-semibold hover:bg-amber-100 transition-colors text-xs sm:text-sm cursor-pointer">
+            ← <span class="sm:hidden">Return</span><span class="hidden sm:inline">Return to Admin Panel</span>
+        </button>
+    </form>
 </div>
 <style>
     body { padding-top: 44px; }
@@ -483,14 +483,64 @@
 
                 <livewire:user.notifications />
 
-                {{-- User Avatar + Info --}}
-                <div class="flex items-center gap-2">
-                    <img alt="User avatar"
-                         class="w-8 h-8 lg:w-10 lg:h-10 rounded-full flex-shrink-0 ring-2 ring-primary/20 object-cover"
-                         src="{{ Auth::user()->avatar ?: 'https://ui-avatars.com/api/?name=' . urlencode(Auth::user()->name) . '&size=40&background=0D8ABC&color=fff' }}"/>
-                    <div class="hidden sm:block leading-tight">
-                        <p class="font-semibold text-heading-light dark:text-heading-dark text-sm">{{ Auth::user()->name }}</p>
-                        <p class="text-xs text-emerald-600 dark:text-emerald-400 font-medium">Balance: ${{ number_format(Auth::user()->earnings, 5) }}</p>
+                {{-- Interactive User Profile Dropdown --}}
+                <div class="relative" x-data="{ userMenuOpen: false }" @click.outside="userMenuOpen = false" @keydown.escape.window="userMenuOpen = false">
+                    <button type="button"
+                            @click="userMenuOpen = !userMenuOpen"
+                            :aria-expanded="userMenuOpen"
+                            aria-haspopup="true"
+                            class="flex items-center gap-2 rounded-xl p-1 sm:pr-2 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-left focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer">
+                        <img alt="User avatar"
+                             class="w-8 h-8 lg:w-10 lg:h-10 rounded-full flex-shrink-0 ring-2 ring-primary/20 object-cover"
+                             src="{{ Auth::user()->avatar ?: 'https://ui-avatars.com/api/?name=' . urlencode(Auth::user()->name) . '&size=40&background=0D8ABC&color=fff' }}"/>
+                        <div class="hidden sm:block leading-tight">
+                            <p class="font-semibold text-heading-light dark:text-heading-dark text-sm">{{ Auth::user()->name }}</p>
+                            <p class="text-xs text-emerald-600 dark:text-emerald-400 font-medium">Balance: ${{ number_format(Auth::user()->earnings, 5) }}</p>
+                        </div>
+                        <span class="material-symbols-outlined hidden sm:inline-block text-base text-gray-400 transition-transform duration-200" :class="{ 'rotate-180': userMenuOpen }">expand_more</span>
+                    </button>
+
+                    <div x-cloak
+                         x-show="userMenuOpen"
+                         x-transition:enter="transition ease-out duration-150"
+                         x-transition:enter-start="opacity-0 scale-95 translate-y-1"
+                         x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                         x-transition:leave="transition ease-in duration-100"
+                         x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                         x-transition:leave-end="opacity-0 scale-95 translate-y-1"
+                         class="absolute right-0 mt-2 w-60 rounded-xl bg-card-light dark:bg-card-dark border border-border-light dark:border-border-dark shadow-xl py-1.5 z-50">
+                        <div class="px-4 py-2.5 border-b border-border-light dark:border-border-dark sm:hidden">
+                            <p class="font-semibold text-heading-light dark:text-heading-dark text-sm truncate">{{ Auth::user()->name }}</p>
+                            <p class="text-xs text-emerald-600 dark:text-emerald-400 font-medium mt-0.5">Balance: ${{ number_format(Auth::user()->earnings, 5) }}</p>
+                        </div>
+                        <div class="py-1">
+                            <a href="{{ route('dashboard') }}" class="flex items-center gap-2.5 px-4 py-2 text-sm text-text-light dark:text-text-dark hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-heading-light dark:hover:text-white transition-colors">
+                                <span class="material-symbols-outlined text-lg text-primary">dashboard</span>
+                                <span>Dashboard</span>
+                            </a>
+                            <a href="{{ route('user.settings') }}" class="flex items-center gap-2.5 px-4 py-2 text-sm text-text-light dark:text-text-dark hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-heading-light dark:hover:text-white transition-colors">
+                                <span class="material-symbols-outlined text-lg text-gray-500 dark:text-gray-400">settings</span>
+                                <span>Account Settings</span>
+                            </a>
+                            <a href="{{ route('user.withdrawals') }}" class="flex items-center gap-2.5 px-4 py-2 text-sm text-text-light dark:text-text-dark hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-heading-light dark:hover:text-white transition-colors">
+                                <span class="material-symbols-outlined text-lg text-emerald-500">payments</span>
+                                <span>Withdrawals</span>
+                            </a>
+                            @if(auth()->user() && (auth()->user()->is_admin || auth()->user()->hasRole('admin')))
+                                <a href="{{ url('/admin') }}" class="flex items-center gap-2.5 px-4 py-2 text-sm font-semibold text-primary hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors">
+                                    <span class="material-symbols-outlined text-lg">admin_panel_settings</span>
+                                    <span>Admin Panel</span>
+                                </a>
+                            @endif
+                        </div>
+                        <div class="border-t border-border-light dark:border-border-dark my-1"></div>
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button type="submit" class="flex w-full items-center gap-2.5 px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors text-left cursor-pointer">
+                                <span class="material-symbols-outlined text-lg">logout</span>
+                                <span>Sign Out</span>
+                            </button>
+                        </form>
                     </div>
                 </div>
 
@@ -581,7 +631,7 @@
 @stack('scripts')
 
 {{-- Cookie Consent Banner --}}
-<livewire:cookie-consent />
+@include('partials.cookie-consent')
 
 {{-- Custom Footer Code from Settings --}}
 {!! setting('footer_code', '') !!}

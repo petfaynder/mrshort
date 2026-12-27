@@ -243,7 +243,12 @@ class BattlePass extends Component
         }
 
         if ($result['status'] === 'upgraded') {
-            Auth::user()?->refresh();
+            $freshUser = Auth::user()?->fresh();
+            if ($freshUser) {
+                try {
+                    app(\App\Services\GamificationService::class)->updateGoalProgress($freshUser, 'try_premium', 1);
+                } catch (\Throwable $e) {}
+            }
             $this->showUpgradeModal = false;
             $msg = 'Premium Battle Pass unlocked!';
             session()->flash('success', $msg);

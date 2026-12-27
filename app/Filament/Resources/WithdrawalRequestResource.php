@@ -95,24 +95,36 @@ class WithdrawalRequestResource extends Resource
                             ->relationship('user', 'name')
                             ->label('Kullanıcı')
                             ->required()
-                            ->searchable(),
+                            ->searchable()
+                            ->disabledOn('edit'),
                         Forms\Components\TextInput::make('amount')
                             ->label('Tutar')
                             ->numeric()
                             ->prefix('$')
-                            ->required(),
+                            ->required()
+                            ->disabledOn('edit'),
                         Forms\Components\Select::make('status')
                             ->label('Durum')
-                            ->options([
-                                'pending'   => 'Beklemede',
-                                'approved'  => 'Onaylandı',
-                                'completed' => 'Tamamlandı',
-                                'cancelled' => 'İptal Edildi',
-                            ])
+                            ->options(fn (string $operation): array => $operation === 'create'
+                                ? [
+                                    'pending'   => 'Beklemede',
+                                    'approved'  => 'Onaylandı',
+                                    'completed' => 'Tamamlandı',
+                                ]
+                                : [
+                                    'pending'   => 'Beklemede',
+                                    'approved'  => 'Onaylandı',
+                                    'completed' => 'Tamamlandı',
+                                    'cancelled' => 'İptal Edildi',
+                                ])
+                            ->default('pending')
+                            ->disabled(fn ($record): bool => (bool) $record?->balance_refunded)
+                            ->helperText('Bakiye iadesi yapılmış taleplerin durumu yeniden aktif edilemez.')
                             ->required(),
                         Forms\Components\TextInput::make('payment_method')
                             ->label('Ödeme Yöntemi')
-                            ->required(),
+                            ->required()
+                            ->disabledOn('edit'),
                     ])->columns(2),
 
                 Forms\Components\Section::make('💳 Ödeme Hesabı Detayları')
@@ -215,7 +227,7 @@ class WithdrawalRequestResource extends Resource
                     }),
 
                 Tables\Columns\TextColumn::make('unique_ips')
-                    ->label('Unique IP')
+                    ->label('Tekil IP')
                     ->state(fn (WithdrawalRequest $record): int => (int) ($record->unique_ips_count ?? 0))
                     ->numeric(),
                     
@@ -263,7 +275,7 @@ class WithdrawalRequestResource extends Resource
                     ->falseLabel('İşaretsizler')
                     ->placeholder('Tümü'),
                 Tables\Filters\Filter::make('high_risk')
-                    ->label('Yüksek Riskli (Score > 40)')
+                    ->label('Yüksek Riskli (Skor > 40)')
                     ->query(fn (Builder $query): Builder => $query->where('fraud_score', '>', 40)),
             ])
             ->actions([

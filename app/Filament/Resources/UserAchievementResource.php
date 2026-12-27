@@ -36,16 +36,20 @@ class UserAchievementResource extends Resource
         return $form
             ->schema([
                 Forms\Components\Select::make('user_id')
+                    ->label('Kullanıcı')
                     ->relationship('user', 'name')
                     ->required(),
                 Forms\Components\Select::make('goal_id')
+                    ->label('Hedef')
                     ->relationship('goal', 'title')
                     ->required(),
                 Forms\Components\TextInput::make('current_value')
+                    ->label('Mevcut Değer')
                     ->required()
                     ->numeric()
                     ->default(0),
-                Forms\Components\DateTimePicker::make('completed_at'),
+                Forms\Components\DateTimePicker::make('completed_at')
+                    ->label('Tamamlanma Tarihi'),
             ]);
     }
 
@@ -106,8 +110,10 @@ class UserAchievementResource extends Resource
                 Tables\Filters\Filter::make('created_at')
                     ->form([
                         Forms\Components\DatePicker::make('created_from')
+                            ->label('Başlangıç Tarihi')
                             ->placeholder('Başlangıç Tarihi'),
                         Forms\Components\DatePicker::make('created_until')
+                            ->label('Bitiş Tarihi')
                             ->placeholder('Bitiş Tarihi'),
                     ])
                     ->query(function (Builder $query, array $data): Builder {

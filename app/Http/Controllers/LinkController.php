@@ -961,7 +961,7 @@ class LinkController extends Controller
         // Record step start timestamp (keep earliest start timestamp for current step so refresh doesn't cheat or break)
         if ($pendingData) {
             $pendingData['campaign_template_id'] = $campaignTemplate->id;
-            $pendingData['steps_started'][$stepNumber] = now()->timestamp;
+            $pendingData['steps_started'][$stepNumber] ??= now()->timestamp;
             session()->put($pendingKey, $pendingData);
         }
 

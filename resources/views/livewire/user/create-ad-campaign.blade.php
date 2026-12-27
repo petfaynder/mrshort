@@ -1,24 +1,15 @@
 <div x-data="{ showConfirmModal: @entangle('showConfirmModal'), countrySearch: '' }">
-    <x-slot name="header">
-        <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8">
-            <div>
-                <h1 class="text-3xl font-bold text-[#111827] dark:text-[#F9FAFB]">Create New Campaign</h1>
-                <p class="text-md text-[#6B7280] dark:text-[#9CA3AF] mt-1">Set up your new campaign to start reaching your audience.</p>
-            </div>
-            <div class="flex items-center gap-4 mt-4 sm:mt-0">
-                <button class="text-[#6B7280] dark:text-[#9CA3AF] hover:text-[#111827] dark:hover:text-[#F9FAFB]">
-                    <span class="material-symbols-outlined">notifications</span>
-                </button>
-                <div class="flex items-center gap-2">
-                    <img alt="User avatar" class="w-8 h-8 rounded-full" src="https://ui-avatars.com/api/?name={{ urlencode(Auth::user()->name) }}&size=40&background=0D8ABC&color=fff"/>
-                    <div>
-                        <p class="text-sm font-semibold text-[#111827] dark:text-[#F9FAFB]">{{ Auth::user()->name }}</p>
-                        <p class="text-xs text-[#6B7280] dark:text-[#9CA3AF]">Balance: ${{ number_format(Auth::user()->earnings, 2) }}</p>
-                    </div>
-                </div>
-            </div>
-        </header>
-    </x-slot>
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
+        <div>
+            <h1 class="text-2xl sm:text-3xl font-bold text-[#111827] dark:text-[#F9FAFB]">Create Pop-Under Campaign</h1>
+            <p class="text-sm sm:text-base text-[#6B7280] dark:text-[#9CA3AF] mt-1">Set up your new campaign to start reaching your audience.</p>
+        </div>
+        <a href="{{ route('user.ads.index') }}"
+           class="inline-flex items-center gap-1.5 self-start sm:self-auto px-4 py-2 rounded-lg border border-[#E5E7EB] dark:border-[#374151] bg-[#FFFFFF] dark:bg-[#1F2937] text-sm font-semibold text-[#111827] dark:text-[#F9FAFB] hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+            <span class="material-symbols-outlined text-base">arrow_back</span>
+            <span>Back to Campaigns</span>
+        </a>
+    </div>
 
     <div class="grid grid-cols-1 xl:grid-cols-3 gap-8">
         <!-- Left Column: Form -->
@@ -431,6 +422,8 @@
                                     Cryptomus (Crypto)
                                 @elseif($payment_method === 'card')
                                     Credit Card (Gumroad)
+                                @elseif($payment_method === 'bank_transfer')
+                                    Bank Transfer / Wire
                                 @else
                                     Not Selected
                                 @endif
@@ -455,7 +448,7 @@
     <!-- Confirmation Modal -->
     <div x-show="showConfirmModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-70 backdrop-blur-sm" style="display: none;">
         <div class="w-full max-w-2xl transform rounded-xl bg-[#1F2937] shadow-2xl transition-all border border-[#374151] p-8 relative">
-            <button @click="showConfirmModal = false" class="absolute top-4 right-4 text-[#111827] hover:text-white">
+            <button type="button" @click="showConfirmModal = false" class="absolute top-4 right-4 text-gray-400 hover:text-white transition-colors">
                  <span class="material-symbols-outlined">close</span>
             </button>
             

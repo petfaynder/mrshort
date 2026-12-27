@@ -290,3 +290,67 @@ input[type="range"]::-moz-range-thumb {
     overflow: hidden;
     transition: height 0.3s ease-in-out;
 }
+
+/* ── Achievement Badges & Collection Effects ── */
+.achieved-glow-common {
+    box-shadow: 0 0 15px rgba(96, 165, 250, 0.35), inset 0 0 12px rgba(96, 165, 250, 0.1);
+}
+
+.achieved-glow-rare {
+    box-shadow: 0 0 18px rgba(203, 213, 225, 0.4), inset 0 0 14px rgba(203, 213, 225, 0.12);
+}
+
+.achieved-glow-legendary {
+    box-shadow: 0 0 24px rgba(251, 191, 36, 0.45), inset 0 0 16px rgba(251, 191, 36, 0.15);
+}
+
+.locked-card {
+    opacity: 0.72;
+    filter: saturate(0.75);
+}
+
+.locked-card:hover {
+    opacity: 0.92;
+    filter: saturate(1);
+}
+
+.featured-shine {
+    background: linear-gradient(
+        110deg,
+        transparent 25%,
+        rgba(255, 255, 255, 0.08) 45%,
+        rgba(255, 255, 255, 0.16) 50%,
+        rgba(255, 255, 255, 0.08) 55%,
+        transparent 75%
+    );
+    background-size: 200% 100%;
+}
+
+@keyframes pulseGold {
+    0%,
+    100% {
+        box-shadow: 0 0 16px rgba(251, 191, 36, 0.35), inset 0 0 10px rgba(251, 191, 36, 0.1);
+    }
+
+    50% {
+        box-shadow: 0 0 28px rgba(251, 191, 36, 0.65), inset 0 0 18px rgba(251, 191, 36, 0.22);
+    }
+}
+
+.animate-pulse-gold {
+    animation: pulseGold 3s ease-in-out infinite;
+}
+
+@keyframes shine {
+    0% {
+        background-position: 200% 0;
+    }
+
+    100% {
+        background-position: -200% 0;
+    }
+}
+
+.animate-shine {
+    animation: shine 6s linear infinite;
+}

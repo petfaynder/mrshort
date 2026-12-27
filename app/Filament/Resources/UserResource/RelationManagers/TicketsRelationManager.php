@@ -15,6 +15,10 @@ class TicketsRelationManager extends RelationManager
 
     protected static ?string $title = 'Destek Talepleri';
 
+    protected static ?string $modelLabel = 'Destek Talebi';
+
+    protected static ?string $pluralModelLabel = 'Destek Talepleri';
+
     protected static ?string $icon = 'heroicon-o-ticket';
 
     public function form(Form $form): Form
@@ -74,6 +78,13 @@ class TicketsRelationManager extends RelationManager
                 Tables\Columns\TextColumn::make('status')
                     ->label('Durum')
                     ->badge()
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
+                        'open' => 'Açık',
+                        'in_progress' => 'İşlemde',
+                        'resolved' => 'Çözüldü',
+                        'closed' => 'Kapatıldı',
+                        default => $state,
+                    })
                     ->color(fn (string $state): string => match ($state) {
                         'open' => 'danger',
                         'in_progress' => 'warning',
@@ -83,9 +94,16 @@ class TicketsRelationManager extends RelationManager
                 Tables\Columns\TextColumn::make('priority')
                     ->label('Öncelik')
                     ->badge()
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
+                        'high' => 'Yüksek',
+                        'medium' => 'Orta',
+                        'low' => 'Düşük',
+                        default => $state,
+                    })
                     ->color(fn (string $state): string => match ($state) {
                         'high' => 'danger',
                         'medium' => 'warning',
+                        'low' => 'success',
                         default => 'gray',
                     }),
                 Tables\Columns\TextColumn::make('created_at')

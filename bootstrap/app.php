@@ -28,12 +28,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'check.maintenance' => \App\Http\Middleware\CheckMaintenanceMode::class,
         ]);
         
-        // Add maintenance check first (prepend), then deactivated check
-        $middleware->web(prepend: [
-            \App\Http\Middleware\CheckMaintenanceMode::class,
-        ]);
-        
         $middleware->web(append: [
+            \App\Http\Middleware\CheckMaintenanceMode::class,
             \App\Http\Middleware\CaptureReferralCode::class,
             \App\Http\Middleware\CheckDeactivatedAccount::class,
             \App\Http\Middleware\SecurityHeaders::class,

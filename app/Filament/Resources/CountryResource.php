@@ -54,13 +54,15 @@ class CountryResource extends Resource
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('name')
+                    ->label('Ülke Adı')
                     ->searchable()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('iso_code')
+                    ->label('ISO Kodu')
                     ->searchable()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('cpmTier.name')
-                    ->label('CPM Tier')
+                    ->label('CPM Seviyesi')
                     ->searchable()
                     ->sortable(),
             ])

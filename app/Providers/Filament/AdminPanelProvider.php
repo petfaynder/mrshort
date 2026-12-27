@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Http\Middleware\AuthenticateAdminSession;
+use App\Filament\Http\Middleware\SetAdminLocale;
 use App\Filament\Resources\DashboardResource\Pages\Dashboard;
 use Filament\Enums\ThemeMode;
 use Filament\Http\Middleware\Authenticate;
@@ -13,6 +14,7 @@ use Filament\Pages\Auth\Login;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
@@ -51,6 +53,10 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->font('Plus Jakarta Sans')
             ->maxContentWidth('full')
+            ->renderHook(
+                PanelsRenderHook::HEAD_END,
+                fn (): string => '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />'
+            )
             ->navigationGroups([
                 NavigationGroup::make()
                     ->label('Yayıncılar & Linkler')
@@ -84,6 +90,7 @@ class AdminPanelProvider extends PanelProvider
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,
                 StartSession::class,
+                SetAdminLocale::class,
                 AuthenticateAdminSession::class,
                 ShareErrorsFromSession::class,
                 VerifyCsrfToken::class,

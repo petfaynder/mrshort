@@ -302,7 +302,7 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
                 ->get()
                 ->sum(function ($item) {
                     $cfg = is_array($item->reward?->reward_config) ? $item->reward->reward_config : [];
-                    return (float) ($cfg['boost_percentage'] ?? $item->reward?->value ?? 0);
+                    return (float) ($cfg['boost_percentage'] ?? $cfg['priority_increase'] ?? $cfg['discount_percentage'] ?? $item->reward?->value ?? 0);
                 });
         } catch (\Throwable $e) {
             return 0.0;

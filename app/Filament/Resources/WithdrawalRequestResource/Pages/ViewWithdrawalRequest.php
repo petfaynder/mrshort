@@ -157,7 +157,7 @@ class ViewWithdrawalRequest extends ViewRecord
                                 TextEntry::make('user.name')
                                     ->label('Kullanıcı Adı'),
                                 TextEntry::make('user.email')
-                                    ->label('Email'),
+                                    ->label('E-posta'),
                                 TextEntry::make('created_at')
                                     ->label('Talep Tarihi')
                                     ->dateTime('d.m.Y H:i'),
@@ -212,7 +212,7 @@ class ViewWithdrawalRequest extends ViewRecord
                                     ->color(fn () => $stats['bot_percentage'] > 20 ? 'danger' : ($stats['bot_percentage'] > 10 ? 'warning' : 'success'))
                                     ->icon('heroicon-o-cpu-chip'),
                                 TextEntry::make('unique_ips')
-                                    ->label('Unique IP')
+                                    ->label('Tekil IP')
                                     ->state(fn () => number_format($stats['unique_ips']))
                                     ->icon('heroicon-o-globe-alt'),
                                 TextEntry::make('unique_countries')

@@ -31,60 +31,73 @@ class LinkSuggestionResource extends Resource
     {
         return $form
             ->schema([
-                Forms\Components\Section::make('Suggestion Content')
+                Forms\Components\Section::make('Öneri İçeriği')
                     ->schema([
                         Forms\Components\TextInput::make('title')
-                            ->label('Title')
+                            ->label('Başlık')
                             ->required()
                             ->maxLength(255)
-                            ->placeholder('e.g. Post at Peak Hours'),
+                            ->placeholder('Örn: Post at Peak Hours'),
                         Forms\Components\Textarea::make('text')
-                            ->label('Description')
+                            ->label('Açıklama')
                             ->required()
                             ->rows(3)
                             ->maxLength(500)
-                            ->placeholder('e.g. Share your links between 18:00–22:00 for best results.'),
+                            ->placeholder('Örn: Share your links between 18:00–22:00 for best results.'),
                     ]),
-                Forms\Components\Section::make('Appearance')
+                Forms\Components\Section::make('Görünüm Ayarları')
                     ->schema([
                         Forms\Components\TextInput::make('icon')
-                            ->label('Material Symbol Icon')
+                            ->label('Material Symbol İkonu')
                             ->required()
                             ->maxLength(50)
                             ->default('lightbulb')
-                            ->placeholder('e.g. trending_up, public, attach_money')
-                            ->helperText('Use Material Symbols icon name (fonts.google.com/icons)'),
+                            ->placeholder('Örn: trending_up, public, attach_money')
+                            ->helperText('Google Material Symbols ikon adını kullanın (fonts.google.com/icons)'),
                         Forms\Components\Select::make('color')
-                            ->label('Color Theme')
+                            ->label('Renk Teması')
                             ->required()
                             ->options([
-                                'green'  => '🟢 Green',
-                                'blue'   => '🔵 Blue',
-                                'amber'  => '🟡 Amber',
-                                'purple' => '🟣 Purple',
-                                'rose'   => '🔴 Rose',
-                                'cyan'   => '🔵 Cyan',
-                                'orange' => '🟠 Orange',
-                                'teal'   => '🟢 Teal',
-                                'indigo' => '🔵 Indigo',
-                                'pink'   => '🩷 Pink',
+                                'green'  => '🟢 Yeşil',
+                                'blue'   => '🔵 Mavi',
+                                'amber'  => '🟡 Kehribar',
+                                'purple' => '🟣 Mor',
+                                'rose'   => '🔴 Gül',
+                                'cyan'   => '🔵 Camgöbeği',
+                                'orange' => '🟠 Turuncu',
+                                'teal'   => '🟢 Turkuaz',
+                                'indigo' => '🔵 İndigo',
+                                'pink'   => '🩷 Pembe',
                             ])
                             ->default('blue'),
                         Forms\Components\Toggle::make('is_active')
-                            ->label('Active')
+                            ->label('Aktif')
                             ->default(true)
-                            ->helperText('Inactive suggestions will not appear on the dashboard'),
+                            ->helperText('Pasif öneriler kullanıcı panelinde gösterilmez'),
                         Forms\Components\TextInput::make('sort_order')
-                            ->label('Sort Order')
+                            ->label('Sıralama')
                             ->numeric()
                             ->default(0)
-                            ->helperText('Lower number = higher priority (used for admin sorting only)'),
+                            ->helperText('Küçük sayı = yüksek öncelik (yalnızca yönetim sıralaması için)'),
                     ])->columns(2),
             ]);
     }
 
     public static function table(Table $table): Table
     {
+        $colorLabels = [
+            'green'  => 'Yeşil',
+            'blue'   => 'Mavi',
+            'amber'  => 'Kehribar',
+            'purple' => 'Mor',
+            'rose'   => 'Gül',
+            'cyan'   => 'Camgöbeği',
+            'orange' => 'Turuncu',
+            'teal'   => 'Turkuaz',
+            'indigo' => 'İndigo',
+            'pink'   => 'Pembe',
+        ];
+
         return $table
             ->defaultSort('sort_order', 'asc')
             ->reorderable('sort_order')
@@ -94,12 +107,14 @@ class LinkSuggestionResource extends Resource
                     ->sortable()
                     ->width('60px'),
                 Tables\Columns\TextColumn::make('icon')
-                    ->label('Icon')
-                    ->formatStateUsing(fn (string $state): string => $state)
+                    ->label('İkon')
+                    ->formatStateUsing(fn (string $state): string => '<span class="material-symbols-outlined text-xl align-middle" title="' . e($state) . '">' . e($state) . '</span>')
+                    ->html()
                     ->width('80px'),
                 Tables\Columns\TextColumn::make('color')
-                    ->label('Color')
+                    ->label('Renk')
                     ->badge()
+                    ->formatStateUsing(fn (string $state): string => $colorLabels[$state] ?? $state)
                     ->color(fn (string $state): string => match ($state) {
                         'green'  => 'success',
                         'blue'   => 'info',
@@ -113,55 +128,45 @@ class LinkSuggestionResource extends Resource
                         'pink'   => 'danger',
                         default  => 'gray',
                     })
-                    ->width('90px'),
+                    ->width('100px'),
                 Tables\Columns\TextColumn::make('title')
-                    ->label('Title')
+                    ->label('Başlık')
                     ->searchable()
                     ->sortable()
                     ->weight('bold')
                     ->limit(40),
                 Tables\Columns\TextColumn::make('text')
-                    ->label('Description')
+                    ->label('Açıklama')
                     ->searchable()
                     ->limit(60)
                     ->wrap()
                     ->toggleable(),
                 Tables\Columns\ToggleColumn::make('is_active')
-                    ->label('Active')
+                    ->label('Aktif')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('sort_order')
-                    ->label('Order')
+                    ->label('Sıra')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('created_at')
-                    ->label('Created')
+                    ->label('Oluşturulma')
                     ->dateTime('d M Y')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
                 Tables\Filters\TernaryFilter::make('is_active')
-                    ->label('Status')
-                    ->placeholder('All')
-                    ->trueLabel('Active Only')
-                    ->falseLabel('Inactive Only'),
+                    ->label('Durum')
+                    ->placeholder('Tümü')
+                    ->trueLabel('Sadece Aktifler')
+                    ->falseLabel('Sadece Pasifler'),
                 Tables\Filters\SelectFilter::make('color')
-                    ->options([
-                        'green'  => 'Green',
-                        'blue'   => 'Blue',
-                        'amber'  => 'Amber',
-                        'purple' => 'Purple',
-                        'rose'   => 'Rose',
-                        'cyan'   => 'Cyan',
-                        'orange' => 'Orange',
-                        'teal'   => 'Teal',
-                        'indigo' => 'Indigo',
-                        'pink'   => 'Pink',
-                    ]),
+                    ->label('Renk')
+                    ->options($colorLabels),
             ])
             ->actions([
-                Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+                Tables\Actions\EditAction::make()->label('Düzenle'),
+                Tables\Actions\DeleteAction::make()->label('Sil'),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
@@ -170,16 +175,16 @@ class LinkSuggestionResource extends Resource
             ])
             ->headerActions([
                 Tables\Actions\Action::make('seedDefaults')
-                    ->label('Seed 50 Default Suggestions')
+                    ->label('Varsayılan Önerileri Yükle')
                     ->icon('heroicon-o-arrow-down-tray')
                     ->color('gray')
                     ->requiresConfirmation()
-                    ->modalHeading('Seed Default Suggestions')
-                    ->modalDescription('This will load 50 default suggestions from the config file. Existing suggestions will NOT be overwritten.')
+                    ->modalHeading('Varsayılan Önerileri Yükle')
+                    ->modalDescription('Yapılandırma dosyasındaki 50 varsayılan öneri yüklenecektir. Mevcut önerilerin üzerine yazılmaz.')
                     ->action(function () {
                         if (LinkSuggestion::count() > 0) {
                             Notification::make()
-                                ->title('Table already has data. Clear all suggestions first if you want to re-seed.')
+                                ->title('Tabloda zaten veri mevcut. Yeniden yüklemek için önce tüm önerileri temizleyin.')
                                 ->warning()
                                 ->send();
                             return;
@@ -198,7 +203,7 @@ class LinkSuggestionResource extends Resource
                         }
 
                         Notification::make()
-                            ->title('Seeded ' . count($suggestions) . ' default suggestions.')
+                            ->title(count($suggestions) . ' varsayılan öneri başarıyla yüklendi.')
                             ->success()
                             ->send();
                     }),

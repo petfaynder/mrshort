@@ -303,6 +303,33 @@ class CreateAdCampaign extends Component
                 return;
             }
             $campaign->update(['payment_status' => 'paid']);
+        }
+
+        // Consume active discount_coupon item(s) once applied to a created campaign
+        if ($this->discount_percent > 0) {
+            $activeCoupons = $user->inventory()
+                ->where('is_active', true)
+                ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+                ->whereHas('reward', fn ($q) => $q->where('type', 'discount_coupon'))
+                ->get();
+
+            foreach ($activeCoupons as $couponItem) {
+                if ((int) $couponItem->quantity > 1) {
+                    $couponItem->update([
+                        'quantity' => (int) $couponItem->quantity - 1,
+                        'is_active' => false,
+                    ]);
+                } else {
+                    $couponItem->update([
+                        'quantity' => 0,
+                        'is_active' => false,
+                        'expires_at' => now(),
+                    ]);
+                }
+            }
+        }
+
+        if ($this->payment_method === 'balance') {
             session()->flash('success', 'Your ad campaign has been paid from your balance ($' . number_format($finalCost, 2) . ') and submitted for admin review.');
             return redirect()->route('user.ads.index');
         }

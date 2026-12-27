@@ -167,8 +167,8 @@ class TicketResource extends Resource
                                         ]);
 
                                         Notification::make()
-                                            ->title('Destek Talebinize Yanıt Verildi')
-                                            ->body("\"{$record->subject}\" başlıklı talebinize yeni bir yanıt gönderildi.")
+                                            ->title('Support Ticket Reply')
+                                            ->body("A new reply has been posted to your ticket \"{$record->subject}\".")
                                             ->info()
                                             ->sendToDatabase($record->user);
                                     }

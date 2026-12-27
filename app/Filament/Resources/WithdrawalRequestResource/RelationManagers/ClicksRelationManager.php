@@ -36,7 +36,7 @@ class ClicksRelationManager extends RelationManager
             ? "📊 Toplam: " . number_format($total) .
               " | 🤖 Bot: {$bots} (" . round($bots / $total * 100, 1) . "%) " .
               " | 🌍 Ülke: {$countries} " .
-              " | 🔗 Unique IP: " . number_format($uniqueIps)
+              " | 🔗 Tekil IP: " . number_format($uniqueIps)
             : "Henüz tıklama yok";
 
         return $table
@@ -67,13 +67,13 @@ class ClicksRelationManager extends RelationManager
                         default => 'gray',
                     }),
                 Tables\Columns\TextColumn::make('os')
-                    ->label('OS')
+                    ->label('İşletim Sistemi')
                     ->placeholder('Bilinmiyor'),
                 Tables\Columns\TextColumn::make('browser')
                     ->label('Tarayıcı')
                     ->placeholder('Bilinmiyor'),
                 Tables\Columns\TextColumn::make('referrer')
-                    ->label('Referrer')
+                    ->label('Yönlendiren')
                     ->placeholder('Doğrudan')
                     ->limit(30)
                     ->tooltip(fn ($state) => $state),
@@ -99,8 +99,8 @@ class ClicksRelationManager extends RelationManager
                 Tables\Filters\SelectFilter::make('device_type')
                     ->label('Cihaz Türü')
                     ->options([
-                        'Desktop' => 'Desktop',
-                        'Mobile' => 'Mobile',
+                        'Desktop' => 'Masaüstü',
+                        'Mobile' => 'Mobil',
                         'Tablet' => 'Tablet',
                         'Other' => 'Diğer',
                     ]),

@@ -3,7 +3,6 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Clusters\Gamification;
-
 use App\Filament\Resources\DailyChallengePoolResource\Pages;
 use App\Models\DailyChallengePool;
 use Filament\Forms;
@@ -101,6 +100,12 @@ class DailyChallengePoolResource extends Resource
                 Tables\Columns\TextColumn::make('difficulty')
                     ->label('Zorluk')
                     ->badge()
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
+                        'easy' => 'Kolay',
+                        'medium' => 'Orta',
+                        'hard' => 'Zor',
+                        default => $state,
+                    })
                     ->color(fn (string $state): string => match ($state) {
                         'easy' => 'success',
                         'medium' => 'warning',
@@ -116,12 +121,14 @@ class DailyChallengePoolResource extends Resource
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('difficulty')
+                    ->label('Zorluk')
                     ->options([
                         'easy' => 'Kolay',
                         'medium' => 'Orta',
                         'hard' => 'Zor',
                     ]),
-                Tables\Filters\TernaryFilter::make('is_active'),
+                Tables\Filters\TernaryFilter::make('is_active')
+                    ->label('Aktif'),
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
@@ -148,5 +155,3 @@ class DailyChallengePoolResource extends Resource
         ];
     }
 }
-
-

@@ -28,7 +28,7 @@
                             ? route('links.stats', $link->code)
                             : url('/stats/' . $link->code);
                     @endphp
-                    <tr class="border-b border-border-light dark:border-border-dark hover:bg-gray-50 dark:hover:bg-gray-800/50" x-data="{ copied: false }">
+                    <tr wire:key="recent-desktop-{{ $link->id }}" class="border-b border-border-light dark:border-border-dark hover:bg-gray-50 dark:hover:bg-gray-800/50" x-data="{ copied: false }">
                         <td class="p-3 text-primary font-semibold text-sm">
                             <div class="flex items-center gap-2">
                                 <a href="{{ $shortUrl }}" target="_blank" rel="noopener noreferrer" class="hover:underline">{{ $shortUrl }}</a>
@@ -105,7 +105,7 @@
                     ? route('links.stats', $link->code)
                     : url('/stats/' . $link->code);
             @endphp
-            <div class="p-3 bg-background-light dark:bg-background-dark rounded-lg border border-border-light dark:border-border-dark" x-data="{ copied: false }">
+            <div wire:key="recent-mobile-{{ $link->id }}" class="p-3 bg-background-light dark:bg-background-dark rounded-lg border border-border-light dark:border-border-dark" x-data="{ copied: false }">
                 <div class="flex items-start justify-between gap-2 mb-2">
                     <a href="{{ $shortUrl }}" target="_blank" rel="noopener noreferrer"
                        class="text-primary font-semibold text-sm hover:underline truncate min-w-0">

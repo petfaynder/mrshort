@@ -41,7 +41,10 @@ class WithdrawalRequest extends Model
                     && in_array($newStatus, ['cancelled', 'rejected'], true)
                     && !$withdrawal->balance_refunded
                 ) {
-                    $withdrawal->user?->refundEarnings((float) $withdrawal->amount);
+                    $origUserId = $withdrawal->getOriginal('user_id') ?: $withdrawal->user_id;
+                    $origAmount = (float) ($withdrawal->getOriginal('amount') ?? $withdrawal->amount);
+                    $targetUser = $origUserId ? User::find($origUserId) : $withdrawal->user;
+                    $targetUser?->refundEarnings($origAmount);
                     $withdrawal->balance_refunded = true;
                     LinkClick::where('withdrawal_id', $withdrawal->id)->update(['withdrawal_id' => null]);
                 }
@@ -51,10 +54,13 @@ class WithdrawalRequest extends Model
         // Safety net: if a pending/approved withdrawal is deleted before completion, refund balance ONCE & release clicks
         static::deleting(function (self $withdrawal) {
             if (
-                in_array($withdrawal->status, ['pending', 'approved'], true)
+                in_array($withdrawal->getOriginal('status') ?: $withdrawal->status, ['pending', 'approved'], true)
                 && !$withdrawal->balance_refunded
             ) {
-                $withdrawal->user?->refundEarnings((float) $withdrawal->amount);
+                $origUserId = $withdrawal->getOriginal('user_id') ?: $withdrawal->user_id;
+                $origAmount = (float) ($withdrawal->getOriginal('amount') ?? $withdrawal->amount);
+                $targetUser = $origUserId ? User::find($origUserId) : $withdrawal->user;
+                $targetUser?->refundEarnings($origAmount);
                 $withdrawal->balance_refunded = true;
             }
             LinkClick::where('withdrawal_id', $withdrawal->id)->update(['withdrawal_id' => null]);

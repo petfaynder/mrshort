@@ -250,10 +250,17 @@ class Settings extends Component
             $paymentAccountValue = trim((string) $this->paparaNumber);
         }
 
-        Auth::user()->update([
+        $user = Auth::user();
+        $user->update([
             'payment_method'  => $this->paymentMethod,
             'payment_account' => $paymentAccountValue,
         ]);
+
+        if (!empty($user->name) && !empty($user->email) && !empty($this->paymentMethod) && !empty($paymentAccountValue)) {
+            try {
+                app(\App\Services\GamificationService::class)->updateGoalProgress($user->fresh(), 'profile_completion', 1);
+            } catch (\Throwable $e) {}
+        }
 
         $msg = 'Payment settings updated successfully.';
         session()->flash('success', $msg);

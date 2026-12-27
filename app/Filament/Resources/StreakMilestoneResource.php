@@ -3,7 +3,6 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Clusters\Gamification;
-
 use App\Filament\Resources\StreakMilestoneResource\Pages;
 use App\Models\StreakMilestone;
 use App\Models\GamificationReward;
@@ -23,22 +22,22 @@ class StreakMilestoneResource extends Resource
 
     protected static ?string $navigationLabel = 'Seri Hedefleri';
 
-    protected static ?string $modelLabel = 'Streak Milestone';
+    protected static ?string $modelLabel = 'Seri Hedefi';
 
-    protected static ?string $pluralModelLabel = 'Streak Milestones';
+    protected static ?string $pluralModelLabel = 'Seri Hedefleri';
 
     public static function form(Form $form): Form
     {
         return $form
             ->schema([
-                Forms\Components\Section::make('Milestone Ayarları')
+                Forms\Components\Section::make('Hedef Ayarları')
                     ->schema([
                         Forms\Components\TextInput::make('days_required')
                             ->label('Gün Sayısı')
                             ->numeric()
                             ->required()
                             ->unique(ignoreRecord: true)
-                            ->helperText('Bu milestone için gereken ardışık gün sayısı'),
+                            ->helperText('Bu seri hedefi için gereken ardışık gün sayısı'),
                         Forms\Components\Toggle::make('is_active')
                             ->label('Aktif')
                             ->default(true),
@@ -109,7 +108,8 @@ class StreakMilestoneResource extends Resource
             ])
             ->defaultSort('days_required')
             ->filters([
-                Tables\Filters\TernaryFilter::make('is_active'),
+                Tables\Filters\TernaryFilter::make('is_active')
+                    ->label('Aktif'),
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
@@ -136,5 +136,3 @@ class StreakMilestoneResource extends Resource
         ];
     }
 }
-
-

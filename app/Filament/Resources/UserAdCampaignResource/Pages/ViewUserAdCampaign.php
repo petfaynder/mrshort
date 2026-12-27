@@ -21,24 +21,42 @@ class ViewUserAdCampaign extends ViewRecord
                 ->color('success')
                 ->visible(fn () => $this->record->approval_status !== 'approved')
                 ->requiresConfirmation()
-                ->modalDescription(fn () => ($this->record->payment_status !== 'paid')
-                    ? 'DİKKAT: Bu kampanyanın ödeme durumu henüz "Ödendi" değil (' . ($this->record->payment_status ?? 'unpaid') . '). Yine de onaylamak istiyor musunuz?'
-                    : 'Kampanya onaylanacak ve ödeme yapıldığı için otomatik olarak yayına alınacaktır.')
+                ->modalDescription(function (): string {
+                    if ($this->record->payment_provider === 'bank_transfer' && $this->record->payment_status === 'pending') {
+                        return 'Bu kampanya Banka Havalesi / EFT ile oluşturulmuş (Ref: ' . ($this->record->external_payment_id ?: 'Belirtilmemiş') . '). Onayladığınızda ödeme durumu "Ödendi" olarak işaretlenecek ve kampanya yayına alınacaktır.';
+                    }
+
+                    return ($this->record->payment_status !== 'paid')
+                        ? 'DİKKAT: Bu kampanyanın ödeme durumu henüz "Ödendi" değil (' . ($this->record->payment_status ?? 'unpaid') . '). Yine de onaylamak istiyor musunuz?'
+                        : 'Kampanya onaylanacak ve ödeme yapıldığı için otomatik olarak yayına alınacaktır.';
+                })
                 ->action(function () {
-                    $shouldActivate = ($this->record->payment_status === 'paid') && !$this->record->isDepleted();
-                    $this->record->update([
+                    $isBankTransferPending = $this->record->payment_provider === 'bank_transfer' && $this->record->payment_status === 'pending';
+                    $effectivePaid = ($this->record->payment_status === 'paid') || $isBankTransferPending;
+                    $shouldActivate = $effectivePaid && !$this->record->isDepleted();
+
+                    $updatePayload = [
                         'approval_status' => 'approved',
                         'approved_at' => now(),
                         'rejection_reason' => null,
                         'is_active' => $shouldActivate,
-                    ]);
+                    ];
+
+                    if ($isBankTransferPending) {
+                        $updatePayload['payment_status'] = 'paid';
+                        $updatePayload['paid_at'] = now();
+                    }
+
+                    $this->record->update($updatePayload);
 
                     UserAdCampaignResource::bustCaches();
 
                     if ($this->record->user) {
                         Notification::make()
-                            ->title('Reklam Kampanyanız Onaylandı')
-                            ->body("\"{$this->record->name}\" adlı reklam kampanyanız onaylandı ve yayına alındı.")
+                            ->title('Ad Campaign Approved')
+                            ->body($shouldActivate
+                                ? "Your ad campaign \"{$this->record->name}\" has been approved and is now active."
+                                : "Your ad campaign \"{$this->record->name}\" has been approved.")
                             ->success()
                             ->sendToDatabase($this->record->user);
                     }
@@ -49,7 +67,7 @@ class ViewUserAdCampaign extends ViewRecord
                         ->send();
 
                     $this->record->refresh();
-                    $this->refreshFormData(['approval_status', 'rejection_reason', 'is_active']);
+                    $this->refreshFormData(['approval_status', 'rejection_reason', 'is_active', 'payment_status']);
                 }),
 
             Actions\Action::make('reject')
@@ -68,27 +86,38 @@ class ViewUserAdCampaign extends ViewRecord
                 ])
                 ->action(function (array $data) {
                     $refundedAmount = 0.0;
-                    if (!empty($data['refund_balance']) && $this->record->payment_status === 'paid') {
-                        $refundedAmount = (float) $this->record->refundUnusedBalance($data['rejection_reason'] ?? 'rejected_by_admin');
-                        $this->record->refresh();
-                    }
-
-                    $this->record->update([
+                    $updatePayload = [
                         'approval_status' => 'rejected',
                         'rejection_reason' => $data['rejection_reason'],
                         'is_active' => false,
-                        'payment_status' => $refundedAmount > 0 ? 'refunded' : $this->record->payment_status,
-                    ]);
+                        'payment_status' => $this->record->payment_status,
+                    ];
+
+                    if ($this->record->payment_status === 'paid') {
+                        if (!empty($data['refund_balance'])) {
+                            $refundedAmount = (float) $this->record->refundUnusedBalance($data['rejection_reason'] ?? 'rejected_by_admin');
+                            $this->record->refresh();
+                            $updatePayload['payment_status'] = $refundedAmount > 0 ? 'refunded' : $this->record->payment_status;
+                        } else {
+                            $rules = is_array($this->record->targeting_rules) ? $this->record->targeting_rules : [];
+                            $rules['refunded_at'] = now()->toIso8601String();
+                            $rules['refunded_amount'] = 0;
+                            $rules['refund_forfeited'] = true;
+                            $updatePayload['targeting_rules'] = $rules;
+                        }
+                    }
+
+                    $this->record->update($updatePayload);
 
                     UserAdCampaignResource::bustCaches();
 
                     if ($this->record->user) {
-                        $body = "\"{$this->record->name}\" kampanyanız reddedildi: {$data['rejection_reason']}";
+                        $body = "Your ad campaign \"{$this->record->name}\" was rejected. Reason: {$data['rejection_reason']}";
                         if ($refundedAmount > 0) {
-                            $body .= ' ($' . number_format($refundedAmount, 2) . ' bakiyenize iade edildi.)';
+                            $body .= ' ($' . number_format($refundedAmount, 2) . ' has been refunded to your account balance.)';
                         }
                         Notification::make()
-                            ->title('Reklam Kampanyanız Reddedildi')
+                            ->title('Ad Campaign Rejected')
                             ->body($body)
                             ->danger()
                             ->sendToDatabase($this->record->user);

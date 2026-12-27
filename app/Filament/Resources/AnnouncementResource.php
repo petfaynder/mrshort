@@ -63,22 +63,29 @@ class AnnouncementResource extends Resource
         return $table
             ->columns([
                 TextColumn::make('title')
+                    ->label('Başlık')
                     ->searchable(),
                 TextColumn::make('published_at')
+                    ->label('Yayın Tarihi')
                     ->dateTime()
                     ->sortable(),
                 TextColumn::make('expires_at')
+                    ->label('Bitiş Tarihi')
                     ->dateTime()
                     ->sortable(),
                 IconColumn::make('is_active')
+                    ->label('Aktif')
                     ->boolean(),
                 IconColumn::make('is_notification')
+                    ->label('Bildirim')
                     ->boolean(),
                 TextColumn::make('created_at')
+                    ->label('Oluşturulma')
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('updated_at')
+                    ->label('Güncellenme')
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),

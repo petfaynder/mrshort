@@ -37,7 +37,7 @@
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
 :root{
-  --primary:#DC2626;--accent:#EF4444;--accent2:#F87171;
+  --primary:#DC2626;--primary-color:#DC2626;--primary-hover:#B91C1C;--accent:#EF4444;--accent2:#F87171;
   --bg:#0A0000;--header-bg:rgba(10,0,0,0.96);--card-bg:rgba(16,4,4,0.9);
   --border:rgba(220,38,38,0.2);--text:#F5F0F0;--muted:rgba(245,240,240,0.62);
   --subtle-text:rgba(245,240,240,0.65);--ad-bg:rgba(8,0,0,0.8);

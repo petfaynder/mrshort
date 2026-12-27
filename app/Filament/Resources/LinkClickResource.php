@@ -51,14 +51,14 @@ class LinkClickResource extends Resource
         }
 
         if ($record->is_skipped) {
-            return ['label' => 'Sampled Out', 'color' => 'warning', 'icon' => 'heroicon-o-funnel'];
+            return ['label' => 'Örnekleme Dışı', 'color' => 'warning', 'icon' => 'heroicon-o-funnel'];
         }
 
         if ($record->cpm_rate > 0) {
-            return ['label' => 'Paid', 'color' => 'success', 'icon' => 'heroicon-o-check-circle'];
+            return ['label' => 'Ödendi', 'color' => 'success', 'icon' => 'heroicon-o-check-circle'];
         }
 
-        return ['label' => 'Unpaid', 'color' => 'danger', 'icon' => 'heroicon-o-x-circle'];
+        return ['label' => 'Ödenmedi', 'color' => 'danger', 'icon' => 'heroicon-o-x-circle'];
     }
 
     public static function table(Table $table): Table
@@ -78,13 +78,13 @@ class LinkClickResource extends Resource
 
                 // Created
                 Tables\Columns\TextColumn::make('created_at')
-                    ->label('Created')
+                    ->label('Tarih')
                     ->dateTime('d M Y, H:i')
                     ->sortable(),
                 
-                // Reason badge (Paid / Sampled Out / Unpaid / Bot)
+                // Reason badge (Ödendi / Örnekleme Dışı / Ödenmedi / Bot)
                 Tables\Columns\TextColumn::make('reason')
-                    ->label('Reason')
+                    ->label('Durum')
                     ->state(function (LinkClick $record): string {
                         return self::getClickReason($record)['label'];
                     })
@@ -101,7 +101,7 @@ class LinkClickResource extends Resource
 
                 // User
                 Tables\Columns\TextColumn::make('link.user.name')
-                    ->label('User')
+                    ->label('Kullanıcı')
                     ->url(fn (LinkClick $record): ?string => $record->link?->user 
                         ? route('filament.admin.resources.users.edit', $record->link->user) 
                         : null)
@@ -117,7 +117,7 @@ class LinkClickResource extends Resource
                 
                 // Link Code
                 Tables\Columns\TextColumn::make('link.code')
-                    ->label('Link')
+                    ->label('Kısa Kod')
                     ->description(fn (LinkClick $record): string => 'ID: ' . ($record->link_id ?? '—'))
                     ->searchable()
                     ->sortable()
@@ -126,34 +126,34 @@ class LinkClickResource extends Resource
 
                 // IP Address
                 Tables\Columns\TextColumn::make('ip_address')
-                    ->label('IP')
+                    ->label('IP Adresi')
                     ->searchable()
                     ->copyable()
                     ->toggleable(),
 
                 // Country
                 Tables\Columns\TextColumn::make('country')
-                    ->label('Country')
+                    ->label('Ülke')
                     ->searchable()
                     ->sortable(),
                 
                 // City
                 Tables\Columns\TextColumn::make('city')
-                    ->label('City')
+                    ->label('Şehir')
                     ->searchable()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 
                 // CPM Rate
                 Tables\Columns\TextColumn::make('cpm_rate')
-                    ->label('CPM Rate')
+                    ->label('CPM Oranı')
                     ->numeric(decimalPlaces: 4)
                     ->sortable()
                     ->color(fn (LinkClick $record): string => $record->cpm_rate > 0 ? 'success' : 'gray'),
 
                 // Publisher Earn (per click)
                 Tables\Columns\TextColumn::make('publisher_earn')
-                    ->label('Publisher Earn')
+                    ->label('Yayıncı Kazancı')
                     ->state(function (LinkClick $record): string {
                         if ($record->is_skipped || $record->cpm_rate <= 0) return '$0.0000';
                         return '$' . number_format($record->cpm_rate / 1000, 4);
@@ -177,28 +177,28 @@ class LinkClickResource extends Resource
 
                 // Device
                 Tables\Columns\TextColumn::make('device_type')
-                    ->label('Device')
+                    ->label('Cihaz')
                     ->sortable()
                     ->toggleable(),
 
                 // OS
                 Tables\Columns\TextColumn::make('os')
-                    ->label('OS')
+                    ->label('İşletim Sistemi')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 // Browser
                 Tables\Columns\TextColumn::make('browser')
-                    ->label('Browser')
+                    ->label('Tarayıcı')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 // Referer Domain (parsed from full URL)
                 Tables\Columns\TextColumn::make('referrer')
-                    ->label('Referer Domain')
+                    ->label('Yönlendiren')
                     ->state(function (LinkClick $record): string {
                         if (!$record->referrer || $record->referrer === 'Direct Access') {
-                            return 'Direct';
+                            return 'Doğrudan';
                         }
                         return parse_url($record->referrer, PHP_URL_HOST) ?? $record->referrer;
                     })
@@ -208,7 +208,7 @@ class LinkClickResource extends Resource
 
                 // Skipped icon
                 Tables\Columns\IconColumn::make('is_skipped')
-                    ->label('Skipped')
+                    ->label('Atlandı mı?')
                     ->boolean()
                     ->trueIcon('heroicon-o-funnel')
                     ->falseIcon('heroicon-o-minus')
@@ -219,19 +219,19 @@ class LinkClickResource extends Resource
 
                 // Bot icon  
                 Tables\Columns\IconColumn::make('is_bot')
-                    ->label('Bot')
+                    ->label('Bot mu?')
                     ->boolean()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                // Reason filter (Paid / Sampled Out / Unpaid / Bot)
+                // Reason filter (Ödendi / Örnekleme Dışı / Ödenmedi / Bot)
                 SelectFilter::make('reason')
-                    ->label('Reason')
+                    ->label('Durum')
                     ->options([
-                        'paid'        => '🟢 Paid',
-                        'sampled_out' => '🟡 Sampled Out',
-                        'unpaid'      => '🔴 Unpaid',
+                        'paid'        => '🟢 Ödendi',
+                        'sampled_out' => '🟡 Örnekleme Dışı',
+                        'unpaid'      => '🔴 Ödenmedi',
                         'bot'         => '🤖 Bot',
                     ])
                     ->query(function (Builder $query, array $data): Builder {
@@ -285,15 +285,15 @@ class LinkClickResource extends Resource
                     ->searchable(),
 
                 TernaryFilter::make('is_bot')
-                    ->label('Bot Status')
-                    ->placeholder('All Clicks')
-                    ->trueLabel('Only Bots')
-                    ->falseLabel('Real Users'),
+                    ->label('Bot Durumu')
+                    ->placeholder('Tümü')
+                    ->trueLabel('Sadece Botlar')
+                    ->falseLabel('Gerçek Ziyaretçiler'),
 
                 Filter::make('created_at')
                     ->form([
-                        DatePicker::make('created_from')->label('From'),
-                        DatePicker::make('created_until')->label('To'),
+                        DatePicker::make('created_from')->label('Başlangıç'),
+                        DatePicker::make('created_until')->label('Bitiş'),
                     ])
                     ->query(function (Builder $query, array $data): Builder {
                         return $query
@@ -310,8 +310,8 @@ class LinkClickResource extends Resource
                 Filter::make('ip_search')
                     ->form([
                         \Filament\Forms\Components\TextInput::make('ip')
-                            ->label('IP Address')
-                            ->placeholder('e.g. 192.168.1.1'),
+                            ->label('IP Adresi')
+                            ->placeholder('Örn: 192.168.1.1'),
                     ])
                     ->query(function (Builder $query, array $data): Builder {
                         return $query->when(

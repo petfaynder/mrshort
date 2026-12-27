@@ -36,9 +36,11 @@ class GamificationGoalResource extends Resource
         return $form
             ->schema([
                 Forms\Components\TextInput::make('title')
+                    ->label('Başlık')
                     ->required()
                     ->maxLength(255),
                 Forms\Components\Textarea::make('description')
+                    ->label('Açıklama')
                     ->maxLength(65535),
                 Forms\Components\Select::make('type')
                     ->options([
@@ -54,6 +56,7 @@ class GamificationGoalResource extends Resource
                     ->label('Hedef Türü Konfigürasyonu')
                     ->nullable(),
                 Forms\Components\TextInput::make('target_value')
+                    ->label('Hedef Değer')
                     ->required()
                     ->numeric(),
                 Forms\Components\Select::make('difficulty_level')
@@ -99,6 +102,14 @@ class GamificationGoalResource extends Resource
                     ->searchable(),
                 Tables\Columns\TextColumn::make('type')
                     ->label('Tür')
+                    ->formatStateUsing(fn (?string $state): string => match ($state) {
+                        'shorten_links' => 'Link Kısaltma',
+                        'clicks' => 'Tıklama Alma',
+                        'shares' => 'Link Paylaşma',
+                        'referrals' => 'Referans Getirme',
+                        'earn_money' => 'Gelir Elde Etme',
+                        default => (string) $state,
+                    })
                     ->searchable(),
                 Tables\Columns\TextColumn::make('target_value')
                     ->label('Hedef Değer')
@@ -106,9 +117,23 @@ class GamificationGoalResource extends Resource
                     ->sortable(),
                 Tables\Columns\TextColumn::make('difficulty_level')
                     ->label('Zorluk Seviyesi')
+                    ->formatStateUsing(fn (?string $state): string => match ($state) {
+                        'easy' => 'Kolay',
+                        'medium' => 'Orta',
+                        'hard' => 'Zor',
+                        'expert' => 'Uzman',
+                        default => (string) $state,
+                    })
                     ->searchable(),
                 Tables\Columns\TextColumn::make('category')
                     ->label('Kategori')
+                    ->formatStateUsing(fn (?string $state): string => match ($state) {
+                        'daily' => 'Günlük',
+                        'weekly' => 'Haftalık',
+                        'one_time' => 'Tek Seferlik',
+                        'event_based' => 'Etkinlik Bazlı',
+                        default => (string) $state,
+                    })
                     ->searchable(),
                 Tables\Columns\TextColumn::make('reward.name')
                     ->label('Ödül')
@@ -128,10 +153,12 @@ class GamificationGoalResource extends Resource
                     ->label('Kullanıcı')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('created_at')
+                    ->label('Oluşturulma')
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('updated_at')
+                    ->label('Güncellenme')
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),

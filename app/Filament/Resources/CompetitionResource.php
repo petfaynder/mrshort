@@ -3,7 +3,6 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Clusters\Gamification;
-
 use App\Filament\Resources\CompetitionResource\Pages;
 use App\Models\Competition;
 use App\Models\GamificationReward;
@@ -134,12 +133,15 @@ class CompetitionResource extends Resource
             ])
             ->defaultSort('start_date', 'desc')
             ->filters([
-                Tables\Filters\TernaryFilter::make('is_active'),
+                Tables\Filters\TernaryFilter::make('is_active')
+                    ->label('Aktif'),
                 Tables\Filters\SelectFilter::make('type')
+                    ->label('Yarışma Türü')
                     ->options([
                         'clicks' => 'Tıklama',
                         'links' => 'Link',
                         'referrals' => 'Referans',
+                        'earnings' => 'Kazanç',
                     ]),
             ])
             ->actions([
@@ -179,5 +181,3 @@ class CompetitionResource extends Resource
         ];
     }
 }
-
-

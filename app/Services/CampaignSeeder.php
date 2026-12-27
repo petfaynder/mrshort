@@ -73,10 +73,10 @@ class CampaignSeeder
     {
         $templates = [
             [
-                'name' => 'Hızlı Başlat',
+                'name' => 'Quick Start',
                 'slug' => 'quick_start',
                 'category' => 'quick_start',
-                'description' => 'Yeni başlayanlar için optimize edilmiş temel kampanya şablonu',
+                'description' => 'Optimized starter ad transition template for general publisher traffic.',
                 'steps' => [
                     [
                         'step_type' => 'interstitial',
@@ -106,10 +106,10 @@ class CampaignSeeder
                 ],
             ],
             [
-                'name' => 'Marka Bilinirliği',
+                'name' => 'Brand Awareness',
                 'slug' => 'brand_awareness',
                 'category' => 'brand_awareness',
-                'description' => 'Marka bilinirliğini artırmaya odaklanan kampanya şablonu',
+                'description' => 'High-visibility banner and pop-under campaign template.',
                 'steps' => [
                     [
                         'step_type' => 'banner_page',
@@ -147,10 +147,10 @@ class CampaignSeeder
                 ],
             ],
             [
-                'name' => 'Potansiyel Müşteri Kazanımı',
+                'name' => 'Lead Generation',
                 'slug' => 'lead_generation',
                 'category' => 'lead_generation',
-                'description' => 'Potansiyel müşteri kazanımına yönelik kampanya şablonu',
+                'description' => 'Conversion-focused interstitial campaign template.',
                 'steps' => [
                     [
                         'step_type' => 'interstitial',

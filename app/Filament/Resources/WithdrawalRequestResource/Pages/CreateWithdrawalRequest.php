@@ -41,6 +41,10 @@ class CreateWithdrawalRequest extends CreateRecord
                 throw new Halt();
             }
 
+            if (($data['status'] ?? 'pending') === 'cancelled') {
+                $data['status'] = 'pending';
+            }
+
             return static::getModel()::create($data);
         });
     }

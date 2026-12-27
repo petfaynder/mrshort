@@ -456,4 +456,146 @@ class ProductionReadinessEndToEndTest extends TestCase
         $this->assertEqualsWithDelta(15.00, $publisher->fresh()->earnings, 0.001);
         $this->assertNull($clickRecord->fresh()->withdrawal_id);
     }
+
+    public function test_all_user_dashboard_pages_maintenance_deactivated_coupons_and_admin_locale(): void
+    {
+        $this->artisan('app:ensure-defaults')->assertExitCode(0);
+
+        $this->assertFileExists(public_path('images/banners/728x90.png'));
+        $this->assertFileExists(public_path('images/banners/300x250.png'));
+        $this->assertGreaterThan(1000, filesize(public_path('images/banners/728x90.png')));
+        $this->assertGreaterThan(1000, filesize(public_path('images/banners/300x250.png')));
+
+        $publisher = User::factory()->create([
+            'link_earnings' => 100.00,
+            'referral_earnings' => 0.00,
+            'gamification_points' => 5000,
+            'status' => 'active',
+        ]);
+
+        // 1. Activate 25% Discount Coupon & Ad Priority Booster; verify booster percent & single-use coupon consumption
+        $couponReward = GamificationReward::where('type', 'discount_coupon')->firstOrFail();
+        $adPriorityReward = GamificationReward::where('type', 'ad_priority')->firstOrFail();
+
+        UserInventory::create([
+            'user_id' => $publisher->id,
+            'reward_id' => $couponReward->id,
+            'quantity' => 1,
+            'is_active' => true,
+        ]);
+        UserInventory::create([
+            'user_id' => $publisher->id,
+            'reward_id' => $adPriorityReward->id,
+            'quantity' => 1,
+            'is_active' => true,
+            'expires_at' => now()->addDays(7),
+        ]);
+
+        $this->assertEqualsWithDelta(25.0, $publisher->fresh()->getActiveBoosterPercent('discount_coupon'), 0.01);
+        $this->assertEqualsWithDelta(10.0, $publisher->fresh()->getActiveBoosterPercent('ad_priority'), 0.01);
+
+        Livewire::actingAs($publisher)
+            ->test(CreateAdCampaign::class)
+            ->set('name', 'Discounted Campaign #1')
+            ->set('popup_url', 'https://advertiser-one.example.com')
+            ->set('desired_clicks', 1000)
+            ->set('selectedCountries', ['US'])
+            ->set('selectedAgeRanges', ['18-24'])
+            ->set('selectedDevices', ['desktop'])
+            ->set('selectedOs', ['windows'])
+            ->set('run_until_budget_depleted', true)
+            ->set('payment_method', 'balance')
+            ->call('createCampaign');
+
+        $campaign1 = AdCampaign::where('user_id', $publisher->id)->latest('id')->firstOrFail();
+        $this->assertEqualsWithDelta(25.0, (float) ($campaign1->targeting_rules['discount_percent'] ?? 0), 0.01);
+        // Coupon must now be consumed (0% active discount remaining)
+        $this->assertEqualsWithDelta(0.0, $publisher->fresh()->getActiveBoosterPercent('discount_coupon'), 0.01);
+
+        // 2. Forfeited Rejection Refund Guard: rejecting with refunded_at stamped & refunded_amount = 0 never refunds on update or delete
+        $balanceBeforeForfeit = $publisher->fresh()->earnings;
+        $forfeitedRules = $campaign1->targeting_rules;
+        $forfeitedRules['refunded_at'] = now()->toIso8601String();
+        $forfeitedRules['refunded_amount'] = 0;
+        $forfeitedRules['refund_forfeited'] = true;
+        $campaign1->update([
+            'approval_status' => 'rejected',
+            'rejection_reason' => 'Policy violation',
+            'targeting_rules' => $forfeitedRules,
+        ]);
+        $this->assertEqualsWithDelta($balanceBeforeForfeit, $publisher->fresh()->earnings, 0.001);
+
+        // 3. Every single User Dashboard page renders HTTP 200 with clean English UI (zero Turkish template/nav leaks)
+        $userPages = [
+            '/dashboard',
+            '/profile',
+            '/user/links',
+            '/user/hidden-links',
+            '/user/withdrawals',
+            '/user/tools',
+            '/user/referrals',
+            '/user/contact',
+            '/user/reports',
+            '/user/settings',
+            '/user/achievements',
+            '/user/inventory',
+            '/user/leaderboard',
+            '/user/daily-spin',
+            '/user/mystery-boxes',
+            '/user/competition',
+            '/user/battle-pass',
+            '/user/teams',
+            '/user/vip',
+            '/user/ads',
+            '/user/ads/create',
+            '/user/ads/' . $campaign1->id . '/edit',
+        ];
+
+        foreach ($userPages as $uri) {
+            $res = $this->actingAs($publisher)->get($uri);
+            $res->assertOk();
+            $res->assertDontSee('Reklamlarım');
+            $res->assertDontSee('Yeni Kampanya');
+            $res->assertDontSee('Varsayılan Global Reklam Akışı');
+        }
+
+        // 4. Deactivated User Appeal Flow (no 403 trap on /dashboard or /user/contact, blocked on API)
+        $deactivated = User::factory()->create([
+            'status' => 'deactivated',
+            'deactivated_at' => now(),
+            'deactivation_reason' => 'Automated traffic review',
+        ]);
+        $deactivatedToken = $deactivated->createToken('Blocked Token')->plainTextToken;
+
+        $this->actingAs($deactivated)->get('/dashboard')
+            ->assertOk()
+            ->assertSee('Contact Support to Appeal')
+            ->assertSee(route('user.contact'), false);
+
+        $this->actingAs($deactivated)->get('/user/contact')->assertOk();
+        $this->actingAs($deactivated)->get('/user/withdrawals')->assertRedirect(route('dashboard'));
+        $this->withHeader('Authorization', 'Bearer ' . $deactivatedToken)
+            ->postJson('/api/shorten', ['url' => 'https://example.com'])
+            ->assertForbidden();
+
+        // Reset Sanctum guard switch before resuming web-guard assertions in the same PHPUnit process
+        $this->flushHeaders();
+        \Illuminate\Support\Facades\Auth::forgetGuards();
+        \Illuminate\Support\Facades\Auth::shouldUse('web');
+
+        // 5. Maintenance Mode Session Order (Admin accesses / and /dashboard; Guests get 503; /admin sets 'tr' locale)
+        $admin = User::factory()->create(['is_admin' => true, 'status' => 'active']);
+        SiteSetting::updateOrCreate(
+            ['key' => 'maintenance_mode'],
+            ['group' => 'general', 'value' => '1', 'type' => 'boolean']
+        );
+        SiteSetting::clearCache();
+
+        \Illuminate\Support\Facades\Auth::guard('web')->logout();
+        $this->get('/')->assertStatus(503);
+        $this->actingAs($admin, 'web')->get('/')->assertOk();
+        $this->actingAs($admin, 'web')->get('/dashboard')->assertOk();
+        $this->actingAs($admin, 'web')->get('/admin')->assertOk();
+        $this->assertSame('tr', app()->getLocale());
+    }
 }

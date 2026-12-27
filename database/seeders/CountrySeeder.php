@@ -218,6 +218,6 @@ class CountrySeeder extends Seeder
             return $country + ['created_at' => $now, 'updated_at' => $now];
         }, $countries);
 
-        DB::table('countries')->insert($data);
+        DB::table('countries')->insertOrIgnore($data);
     }
 }

@@ -161,6 +161,20 @@ class DmcaComplaintForm extends Component
                 'status' => 'pending',
             ]);
 
+            cache()->forget('admin_nav_pending_dmca');
+
+            try {
+                \App\Services\EmailService::sendAdminNotification('dmca', [
+                    'link_code' => $link->code,
+                    'complaint_type' => $this->complaintType,
+                    'reporter_name' => $this->reporterName,
+                    'reporter_email' => $this->reporterEmail,
+                    'description' => $this->description,
+                ]);
+            } catch (\Throwable $e) {
+                // Non-blocking
+            }
+
             $this->submitted = true;
         } catch (\Exception $e) {
             Log::error('DMCA complaint submission failed', ['error' => $e->getMessage()]);

@@ -599,8 +599,8 @@ class UserResource extends Resource
                         ->action(function (User $record, array $data): void {
                             $ticket = Ticket::create([
                                 'user_id' => $record->id,
-                                'subject' => '[Yönetici Mesajı] ' . $data['subject'],
-                                'message' => 'Yönetici tarafından başlatılan bildirim mesajı.',
+                                'subject' => '[Admin Notice] ' . $data['subject'],
+                                'message' => 'Official message from platform administration.',
                                 'status' => 'in_progress',
                                 'category' => 'general',
                                 'priority' => 'high',
