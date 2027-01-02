@@ -15,14 +15,14 @@ chmod -R 775 storage bootstrap/cache
 # Ensure public storage symlink exists
 php artisan storage:link --force >/dev/null 2>&1 || true
 
-# Run pending database migrations safely (retry up to 5 times if MySQL is starting)
+# Run pending database migrations safely (retry up to 30 times / 90s for full VPS host reboots when Swarm DNS & MySQL are booting)
 attempt=1
 until php artisan migrate --force; do
-    if [ "$attempt" -ge 5 ]; then
-        echo "[entrypoint] WARNING: migrate --force failed after 5 attempts; starting services anyway."
+    if [ "$attempt" -ge 30 ]; then
+        echo "[entrypoint] WARNING: migrate --force failed after 30 attempts; starting services anyway."
         break
     fi
-    echo "[entrypoint] Waiting for database (attempt $attempt/5)..."
+    echo "[entrypoint] Waiting for database (attempt $attempt/30)..."
     attempt=$((attempt + 1))
     sleep 3
 done
